@@ -304,7 +304,9 @@ export function buildChunkProps(
       if (zone < 0) continue;
       const def = ZONE_DEFS[zone];
       let flowerChance: number;
-      if (def.biome === 'plains') {
+      if (road.season === 'winter') {
+        flowerChance = 0;
+      } else if (def.biome === 'plains') {
         flowerChance = road.season === 'spring' ? (def.lake ? 0.12 : 0.09) : road.season === 'summer' ? 0.12 : 0.18;
       } else if (def.biome === 'mountain') {
         flowerChance = 0.22;

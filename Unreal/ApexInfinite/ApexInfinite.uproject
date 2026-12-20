@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Category": "Games",
-  "Description": "Apex Infinite native driving prototype",
+  "Description": "无尽驾驶",
   "Modules": [
     {
       "Name": "ApexInfinite",

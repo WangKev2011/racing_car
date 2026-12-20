@@ -323,6 +323,12 @@ interface FieldConfig {
 }
 
 const FIELD_CONFIG: Record<WeatherKind, FieldConfig> = {
+  snow: {
+    max: 460, boxX: 24, boxZ: 24, boxY: 16, yBase: -1.5,
+    sizeMin: .065, sizeMax: .18, additive: false, baseOpacity: .94,
+    windX: [.25, .9], windZ: [-.25, .3], velY: [-2.4, -.95],
+    swirl: .35, swirlFreq: .65, nearStart: 1.2, nearEnd: 3, maxSize: 16,
+  },
   petals: {
     max: 340,
     boxX: 26,
@@ -553,6 +559,7 @@ export interface WeatherHandle {
 
 export function createWeather(textures: WorldTextures, seed: number): WeatherHandle {
   const texOf: Record<WeatherKind, THREE.Texture> = {
+    snow: textures.mote,
     petals: textures.petal,
     motes: textures.mote,
     leaves: textures.leaf,
@@ -561,7 +568,7 @@ export function createWeather(textures: WorldTextures, seed: number): WeatherHan
   const sharedColors = { uColorA: { value: new THREE.Color() }, uColorB: { value: new THREE.Color() } };
   const group = new THREE.Group();
   group.name = 'weather';
-  const kinds: WeatherKind[] = ['petals', 'motes', 'leaves', 'dust'];
+  const kinds: WeatherKind[] = ['petals', 'motes', 'leaves', 'dust', 'snow'];
   const fields = {} as Record<WeatherKind, ParticleField>;
   for (let i = 0; i < kinds.length; i++) {
     const k = kinds[i];

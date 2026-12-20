@@ -1006,7 +1006,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildPauseLayer()
                     [
                         SNew(SVerticalBox)
 
-                        // Header: purposeful amber micro-bar + APEX INFINITE eyebrow + 已暂停 display title
+                        // Header: purposeful amber micro-bar + 无尽驾驶 eyebrow + 已暂停 display title
                         + SVerticalBox::Slot()
                         .AutoHeight()
                         [
@@ -1028,7 +1028,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildPauseLayer()
                             .VAlign(VAlign_Center)
                             [
                                 SNew(STextBlock)
-                                .Text(FText::FromString(TEXT("APEX INFINITE")))
+                                .Text(FText::FromString(TEXT("无尽驾驶")))
                                 .Font(FontBold(10))
                                 .ColorAndOpacity(ColAccent)
                             ]

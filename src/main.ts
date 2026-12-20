@@ -1207,7 +1207,7 @@ function boot(): void {
     const game = new ApexInfiniteGame(params);
     game.start();
   } catch (err) {
-    console.error('[APEX INFINITE] failed to start', err);
+    console.error('[无尽驾驶] failed to start', err);
     const detail = err instanceof Error ? err.message : String(err);
     const webglIssue = /webgl|context/i.test(detail);
     showFatalError(

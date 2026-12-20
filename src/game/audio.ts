@@ -1,7 +1,7 @@
 import type { AudioDriveState, AudioEngine } from './types';
 
 /* ================================================================== */
-/*  APEX INFINITE — procedural supercar audio (pure Web Audio)         */
+/*  无尽驾驶 — procedural supercar audio (pure Web Audio)         */
 /*                                                                     */
 /*  Graph (built once in init(), updated per frame via AudioParams):   */
 /*                                                                     */

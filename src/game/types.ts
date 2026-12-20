@@ -7,7 +7,8 @@ export type { TouchControl };
 /* ------------------------------------------------------------------ */
 
 export type CarId = 'aventador' | 'huayra' | 'veyron';
-export type SeasonId = 'spring' | 'summer' | 'autumn';
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
+export type SeasonId = (typeof SEASONS)[number];
 export type BiomeId = 'plains' | 'mountain' | 'desert';
 export type TransmissionMode = 'auto';
 export type CameraMode = 'chase' | 'hood' | 'cockpit' | 'cinematic';

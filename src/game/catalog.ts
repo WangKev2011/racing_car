@@ -133,6 +133,7 @@ export const SEASON_LABELS: Record<SeasonId, { zh: string; en: string; glyph: st
   spring: { zh: '春', en: 'SPRING', glyph: '✿' },
   summer: { zh: '夏', en: 'SUMMER', glyph: '☀' },
   autumn: { zh: '秋', en: 'AUTUMN', glyph: '🍁' },
+  winter: { zh: '冬', en: 'WINTER', glyph: '❄' },
 };
 
 export const BIOME_LABELS: Record<BiomeId, { zh: string; en: string }> = {

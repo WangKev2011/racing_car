@@ -1,9 +1,9 @@
 {
-  "name": "apex-infinite",
+  "name": "endless-driving",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "APEX INFINITE — 无尽超跑公路驾驶体验",
+  "description": "无尽驾驶 — 穿越四季的超跑驾驶体验",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs",

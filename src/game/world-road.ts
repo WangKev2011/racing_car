@@ -103,7 +103,8 @@ interface ZoneSeedRow {
   lake: boolean;
 }
 
-const SEASON_ZH: Record<SeasonId, string> = { spring: '春', summer: '夏', autumn: '秋' };
+const SEASON_ZH: Record<SeasonId, string> = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
+export const WINTER_PALETTE = ZONE_COUNT;
 const BIOME_ZH: Record<BiomeId, string> = { plains: '平原', mountain: '山地', desert: '沙漠' };
 
 const ZONE_ROWS: ZoneSeedRow[] = [
@@ -332,6 +333,7 @@ interface RoadPhases {
 export class RoadPath implements Road {
   season: SeasonId = 'spring';
   palette(zone: number): number {
+    if (this.season === 'winter') return WINTER_PALETTE;
     const biome = ZONE_DEFS[zone].biome;
     if (biome === 'desert') return this.season === 'autumn' ? 8 : 5;
     if (this.season === 'spring' && zone === 2) return 2;

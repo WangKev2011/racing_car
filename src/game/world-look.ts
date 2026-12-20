@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { ZONE_DEFS } from './world-road';
+import { WINTER_PALETTE, ZONE_DEFS } from './world-road';
 
 /* ------------------------------------------------------------------ */
 /*  Palette definitions (one look per zone)                            */
 /* ------------------------------------------------------------------ */
 
-export type WeatherKind = 'petals' | 'motes' | 'leaves' | 'dust';
+export type WeatherKind = 'petals' | 'motes' | 'leaves' | 'dust' | 'snow';
 
 export interface ZoneLook {
   /* sky & atmosphere */
@@ -480,6 +480,21 @@ export const ZONE_LOOKS: ZoneLook[] = [
 /*  Pre-converted linear colour tables                                 */
 /* ------------------------------------------------------------------ */
 
+// All nine road sections keep their geometry while winter coats their terrain.
+ZONE_LOOKS[WINTER_PALETTE] = {
+  ...ZONE_LOOKS[1],
+  skyTop: 0x7195bc, skyHorizon: 0xdde7ee, fogColor: 0xd4dfe8,
+  sunColor: 0xfff4df, sunElevation: 26, sunIntensity: 2.3,
+  hemiGround: 0xb9c8d4, cloudAmount: .72,
+  groundA: 0xc2d3df, groundB: 0xeff3f4, groundC: 0xa6bac7, fieldColor: 0xdfe7eb,
+  rock: 0x78838e, snow: 0xf4f7fb, snowAmount: 1, shoulder: 0xbdcbd1,
+  leafA: 0xc2cfd6, leafB: 0x99acb4, leafC: 0x83969e,
+  coniferA: 0x536d65, coniferB: 0x879e99, coniferC: 0xc1d1d2,
+  grass: 0xb8bbac, bush: 0xb0bdbb, cactus: 0x8a9e94,
+  haze: 0xe0e8ee, hazePeak: 0xa3b4c4,
+  weather: 'snow', particleA: 0xffffff, particleB: 0xe0efff,
+};
+
 export interface ZoneColors {
   skyTop: THREE.Color;
   skyHorizon: THREE.Color;
@@ -551,7 +566,7 @@ function buildZoneColors(i: number): ZoneColors {
     particleB: new THREE.Color(L.particleB),
     haze: new THREE.Color(L.haze),
     hazePeak: new THREE.Color(L.hazePeak),
-    accent: new THREE.Color(ZONE_DEFS[i].accent),
+    accent: new THREE.Color(i === WINTER_PALETTE ? '#c1def2' : ZONE_DEFS[i].accent),
   };
 }
 

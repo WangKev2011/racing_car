@@ -29,7 +29,7 @@ function layout() {
   <section class="garage">
     <header>
       <svg class="mark" viewBox="0 0 60 36"><path d="M0 34 26 2h10L10 34Zm16 0L40 5l18 29H29l7-8h8l-5-8-13 16Z"/></svg>
-      <b>APEX INFINITE</b>
+      <b>无尽驾驶</b>
       ${button('help','驾驶指南','?')}
     </header>
     <div class="identity"><strong class="brand"></strong><h1></h1></div>

@@ -2,6 +2,7 @@ import { roadFinish } from './surface';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import type { EnvironmentInfo, QualityLevel, Road, RoadSample, World, WorldOptions } from './types';
+import { SEASONS } from './types';
 import { RoadPath, ZONE_DEFS, blendAt, computeBlend, hashInts, mulberry32, type RoadBlend } from './world-road';
 import { blendLook, createLookRuntime, weatherAt, type LookRuntime, type WeatherKind } from './world-look';
 import { canopyTexture, buildPropGeometries, buildTextures, type PropGeometries, type WorldTextures } from './world-geo';
@@ -689,8 +690,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, o
       return sample.y + sampler.relHeight(s,lateral)*blend;
     },
     changeSeason(direction) {
-      const seasons = ['spring','summer','autumn'] as const;
-      road.season = seasons[(seasons.indexOf(road.season) + direction + 3) % 3];
+      road.season = SEASONS[(SEASONS.indexOf(road.season) + direction + SEASONS.length) % SEASONS.length];
       lastEnvA = -1;
       envTimer = 0;
       return road.season;

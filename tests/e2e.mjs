@@ -340,14 +340,14 @@ check('automatic gearbox upshifts through gears at WOT', s.transmission === 'aut
 /* =============================== SEASONS =============================== */
 console.log('\n--- Seasons (Q/E) and route biomes ---');
 const seasonSteps = [];
-for (const [key, expected, expectedHud] of [['e', 'summer', '夏季'], ['e', 'autumn', '秋季'], ['e', 'spring', '春季'], ['q', 'autumn', '秋季'], ['q', 'summer', '夏季'], ['q', 'spring', '春季']]) {
+for (const [key, expected, expectedHud] of [['e', 'summer', '夏季'], ['e', 'autumn', '秋季'], ['e', 'winter', '冬季'], ['e', 'spring', '春季'], ['q', 'winter', '冬季'], ['q', 'autumn', '秋季'], ['q', 'summer', '夏季'], ['q', 'spring', '春季']]) {
   await page.keyboard.press(key);
   const ok = await until((m) => window.__APEX__.snapshot().season === m, expected, 4000).then(() => true).catch(() => false);
   const q = await snap();
   const hud = await page.locator('.season b').textContent();
   seasonSteps.push({ key, ok, expected, expectedHud, season: q.season, hud, zone: q.zoneName, gear: q.gear, transmission: q.transmission });
 }
-check('E cycles spring→summer→autumn→spring and Q cycles back', seasonSteps.every((x) => x.ok && x.season === x.expected && x.hud === x.expectedHud && x.zone.startsWith(x.expectedHud[0])), seasonSteps.map((x) => `${x.key}:${x.season}/${x.hud}/${x.zone}`).join(' | '));
+check('E cycles all four seasons and Q cycles back', seasonSteps.every((x) => x.ok && x.season === x.expected && x.hud === x.expectedHud && x.zone.startsWith(x.expectedHud[0])), seasonSteps.map((x) => `${x.key}:${x.season}/${x.hud}/${x.zone}`).join(' | '));
 check('Q/E change season without changing gear or gearbox mode', seasonSteps.every((x) => x.gear === seasonSteps[0].gear && x.transmission === 'auto'), `gear=${seasonSteps[0].gear} trans=auto`);
 await page.keyboard.press('e');
 await until(() => window.__APEX__.snapshot().season === 'summer');

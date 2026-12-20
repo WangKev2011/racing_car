@@ -20,5 +20,7 @@ const page = read('index.html').toString()
     return '<script type="application/json" id="local-textures">'+JSON.stringify(scenery)+'</script>\n<script type="module">'+js+'</script>'
   })
 if (!page.includes('id="local-textures"') || page.includes('./assets/')) throw new Error('Incomplete offline build')
-writeFileSync('dist/APEX-INFINITE.html',page)
+writeFileSync('dist/无尽驾驶.html',page)
+// Existing local shortcuts still open the renamed game.
+writeFileSync('dist/APEX-INFINITE.html','<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=无尽驾驶.html"><title>无尽驾驶</title><a href="无尽驾驶.html">打开无尽驾驶</a>')
 
