@@ -1,0 +1,29 @@
+{
+  "name": "apex-infinite",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "APEX INFINITE — 无尽超跑公路驾驶体验",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test:smoke": "tsx scripts/physics-smoke.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:visual": "node tests/visual-tour.mjs"
+  },
+  "dependencies": {
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "0.187.0",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  }
+}

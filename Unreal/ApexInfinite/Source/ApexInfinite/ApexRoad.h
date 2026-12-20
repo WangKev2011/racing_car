@@ -1,0 +1,105 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ApexRoad.generated.h"
+
+class UProceduralMeshComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UDirectionalLightComponent;
+class USkyAtmosphereComponent;
+class USkyLightComponent;
+class UExponentialHeightFogComponent;
+class UStaticMeshComponent;
+
+USTRUCT()
+struct FApexRoadTile
+{
+    GENERATED_BODY()
+    int32 Index=MIN_int32, Season=-1;
+    TArray<double> StationRows;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Ground;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Lake;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Props;
+};
+
+USTRUCT()
+struct FApexTerrainGridTile
+{
+    GENERATED_BODY()
+    int32 TileX=MIN_int32, TileY=MIN_int32, Season=-1;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
+};
+
+UCLASS()
+class APEXINFINITE_API AApexRoad : public AActor
+{
+    GENERATED_BODY()
+public:
+    AApexRoad();
+    virtual void BeginPlay() override;
+    /** Arc-length road API (S = station in cm, Lat = signed lateral offset in cm, +right). */
+    static FVector RoadPointAt(double S, double Lat = 0.0);
+    static double StationAt(FVector World, double HintS);
+    /** Nearest road branch station within the local road search radius, falling back to branch-safe StationAt off-road. */
+    static double NearestStation(FVector World, double HintS);
+    static double HeadingAt(double S);
+    static double CurvatureAt(double S);
+    static double GroundAt(double S, double Lat, int32 InSeason);
+    double WheelGroundZ(const FVector& Point, double StationHint) const;
+    /** Actual rendered guardrail beam segments near station S (world endpoints). */
+    void GetRailSegments(double S, TArray<TPair<FVector, FVector>>& Out) const;
+    /** Legacy X-parameterized wrappers kept for migration compatibility. */
+    static double CenterY(double X);
+    static double Elevation(double X);
+    static double CenterYDerivative(double X);
+    static double CenterYCurvature(double X);
+    static double GroundZ(double X,double Y,int32 Season);
+    void Stream(double S);
+    void NextSeason(int32 Direction);
+    void SetSunShadows(bool bEnabled);
+    int32 Season = 0;
+private:
+    void RebuildWorld(int32 NewCell);
+    void UpdateAtmosphere(double FocusX);
+
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Surface;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Water;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Broadleaf;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Conifer;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bush;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cactus;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Rock;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Grass;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Flower;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Decor;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Horizon;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HorizonMaterial;
+    UPROPERTY() TArray<FApexRoadTile> Tiles;
+    UPROPERTY() TArray<FApexTerrainGridTile> TerrainTiles;
+
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
+    UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
+    UPROPERTY() TObjectPtr<USkyLightComponent> SkyLightComp;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
+
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TerrainMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AsphaltMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PaintMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RoadDetailMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PropMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TrunkMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StemMaterial;
+
+    int32 Cell = MIN_int32;
+    double LastFocusS = 0.0;
+    bool bStarted = false;
+    mutable double RailCacheHint = -1e30;
+    mutable double RailCacheStart = 0.0;
+    mutable double RailCacheEnd = 0.0;
+    mutable TArray<TPair<FVector, FVector>> RailCache;
+    int32 TerrainGridFocusX = MIN_int32;
+    int32 TerrainGridFocusY = MIN_int32;
+    int32 TerrainGridSeason = -1;
+};

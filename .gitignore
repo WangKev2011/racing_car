@@ -1,0 +1,14 @@
+node_modules
+dist
+.npm-cache
+qa
+/output/
+*.log
+.DS_Store
+
+Unreal/**/Intermediate/
+Unreal/**/Binaries/
+Unreal/**/DerivedDataCache/
+Unreal/**/Saved/
+Unreal/**/.vs/
+Unreal/**/*.pdb

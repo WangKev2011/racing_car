@@ -1,0 +1,43 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+#include "ApexPreferences.generated.h"
+
+class UPlayerInput;
+
+USTRUCT()
+struct FApexMix
+{
+    GENERATED_BODY()
+    UPROPERTY() float Master=1.f;
+    UPROPERTY() float Motor=1.f;
+    UPROPERTY() float Tires=1.f;
+    UPROPERTY() float Wind=1.f;
+    UPROPERTY() float Road=1.f;
+};
+
+struct FApexBinding
+{
+    FName Name;
+    const TCHAR* Label;
+    FKey DefaultKey;
+    bool bAxis;
+};
+
+UCLASS(Config=GameUserSettings)
+class UApexPreferences : public UObject
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(Config) FApexMix Mix;
+    UPROPERTY(Config) bool bMuted=false;
+    UPROPERTY(Config) bool bSunShadows=true;
+    UPROPERTY(Config) bool bRayReflections=false;
+    UPROPERTY(Config) TMap<FName,FKey> KeyOverrides;
+
+    static TConstArrayView<FApexBinding> Bindings();
+    FKey KeyFor(FName Name) const;
+    FString KeyLabel(FName Name) const;
+    bool AssignKey(FName Name,FKey Key,FString& Error);
+    void ApplyKeys(UPlayerInput* Input) const;
+};
