@@ -232,7 +232,6 @@ void AApexCar::ApplyCar()
     // define the correct scale and ground pivot for the body-only close-view shell.
     const FBox Box=Mesh->GetBoundingBox().TransformBy(FTransform(ImportedMeshRotation).ToMatrixWithScale());
     const double Scale=LengthCm[CarIndex]/FMath::Max(1.,Box.GetSize().X);
-    if(Road) Road->FitCarWidth(Box.GetSize().Y*Scale);
     const FVector Pivot(Box.GetCenter().X,Box.GetCenter().Y,Box.Min.Z);
     Body->SetRelativeTransform(FTransform(ImportedMeshRotation,ImportedMeshOffset-Pivot*Scale,FVector(Scale)));
     const FString RigDir=FString::Printf(TEXT("/Game/Cars/Rig/%s/"),*Id);
@@ -343,7 +342,7 @@ void AApexCar::ResetToRoad()
 }
 double AApexCar::TrackHalfWidthCm() const
 {
-    return Road ? Road->HalfWidthCm() : AApexRoad::DefaultHalfWidthCm;
+    return ApexRegions::HalfWidthCm(StationCm);
 }
 
 void AApexCar::ResetAtStation(double Station)
@@ -500,7 +499,7 @@ void AApexCar::Step(double H)
     const double HalfWidth=TrackHalfWidthCm();
     // Gravel feedback starts at the actual edge. Keep the compacted verge
     // drivable so a slide does not lose its steering assist mid-corner.
-    constexpr double FirmShoulderLimitCm=580.;
+    constexpr double FirmShoulderLimitCm=ApexRegions::PavedHalfWidthCm;
     const bool OffRoad=RoadDistanceSq>FirmShoulderLimitCm*FirmShoulderLimitCm;
     bOnShoulder=RoadDistanceSq>HalfWidth*HalfWidth;
     const double MaxSpeed=(OffRoad?105.:TopSpeed[CarIndex])/.036;

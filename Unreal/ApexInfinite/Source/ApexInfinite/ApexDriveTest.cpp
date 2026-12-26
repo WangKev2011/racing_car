@@ -129,8 +129,12 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     for (const FApexRailSegment& Rail : ApexPath::RailSegments())
         TestTrue(TEXT("Rainforest is clear of rail geometry and colliders"),
             Rail.EndS <= ApexRegions::StartCm(ApexRegions::Rainforest));
-    TestTrue(TEXT("Factory Divo has a 3.65 m surfaced road"),
-        FMath::IsNearlyEqual(Car->TrackHalfWidthCm()*2.,365.37,1.));
+    for(double S:{0.,260000.,470000.,667500.,900000.})
+        TestEqual(TEXT("Paved road width in cm"),ApexRegions::HalfWidthCm(S)*2.,1160.);
+    for(double S:{692500.,724000.,875000.})
+        TestEqual(TEXT("Rainforest road width in cm"),ApexRegions::HalfWidthCm(S)*2.,880.);
+    for(double S:{680000.,887500.})
+        TestEqual(TEXT("Taper midpoint in cm"),ApexRegions::HalfWidthCm(S)*2.,1020.);
     const double Flat=ApexPath::ElevationAt(680000.);
     for(double S=-15000.;S<=915000.;S+=500.)
     {
@@ -162,7 +166,7 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->Road->Stream(Station);
         double Highest=-1.e8;
         for(double Ahead=0;Ahead<=7000.;Ahead+=500.)
-            for(double Lat:{-430.,-Car->TrackHalfWidthCm(),0.,Car->TrackHalfWidthCm(),430.})
+            for(double Lat:{-430.,-ApexRegions::HalfWidthCm(Station+Ahead),0.,ApexRegions::HalfWidthCm(Station+Ahead),430.})
                 Highest=FMath::Max(Highest,TerrainAboveLane(Car->Road,AApexRoad::RoadPointAt(Station+Ahead,Lat)));
         TestTrue(FString::Printf(TEXT("Rendered terrain clears lanes near %.0f m (max offset %.1f cm)"),Station*.01,Highest),Highest<2.);
     }
@@ -771,15 +775,8 @@ bool FApexNewCarsDriveTest::RunTest(const FString&)
             Car->FrontAxleX()>50. && Car->RearAxleX()<-50. &&
             Car->FrontHalfTrack()>60. && Car->RearHalfTrack()>60. && Car->WheelRadius()>20.f);
         TestTrue(TEXT("Supplied car body paint is editable"),Car->PaintMaterials.Num()>0);
-        // Independent widths in cm, from the canonical glTF metadata.
-        constexpr double Widths[]={219.22,209.85,205.65,202.57,227.85,209.96,210.31,235.88};
-        static_assert(UE_ARRAY_COUNT(Widths)==ApexTune::CarCount);
-        const double Lane=Car->TrackHalfWidthCm()*2.;
-        AddInfo(FString::Printf(TEXT("%s road %.2f cm, side clearance %.2f cm"),*Car->ModelName(),Lane,(Lane-Widths[Model])*.5));
-        TestTrue(TEXT("Each side clears one third of the imported car width"),
-            FMath::Abs((Lane-Widths[Model])*.5-Widths[Model]/3.)<1.);
-
         Car->ResetAtStation(75000.);
+        TestEqual(TEXT("Every car uses the original paved width"),Car->TrackHalfWidthCm()*2.,1160.);
         Car->SetThrottle(1);Car->SetBrake(0);Car->SetBoost(0);Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
         int32 LaunchTicks=0;
         while(Car->SpeedKmh()<100. && LaunchTicks<900){Advance(1);++LaunchTicks;}

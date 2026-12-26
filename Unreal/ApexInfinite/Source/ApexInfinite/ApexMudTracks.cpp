@@ -64,7 +64,6 @@ void UApexMudTracks::MakeRow(FRow& Row, const FVector& Left, const FVector& Righ
     const FApexRoadFrame CarFrame=ApexPath::FrameAt(Hint);
     const FVector Forward(CarFrame.Right.Y,-CarFrame.Right.X,0.);
     const double Curvature=ApexPath::Curvature(Hint);
-    const double SafeHalfWidth=CastChecked<AApexCar>(GetOwner())->TrackHalfWidthCm()-24.;
     for(int32 Wheel=0;Wheel<2;++Wheel)
     {
         FVector P=Wheel ? Right : Left;
@@ -74,6 +73,7 @@ void UApexMudTracks::MakeRow(FRow& Row, const FVector& Left, const FVector& Righ
         const FApexRoadFrame Frame=ApexPath::FrameAt(S);
         const auto Blend=ApexRegions::BlendAt(S);
         const double Soil=Blend.Weight(ApexRegions::Rainforest);
+        const double SafeHalfWidth=Blend.HalfWidthCm()-24.;
         Row.Contact[Wheel]=ApexRegions::Index(S)==ApexRegions::Rainforest && Soil>.25 &&
             FVector::DistSquared2D(P,Frame.Center)<FMath::Square(SafeHalfWidth) && FMath::Abs(P.Z-Frame.Center.Z)<25.;
         P.Z=Frame.Center.Z;

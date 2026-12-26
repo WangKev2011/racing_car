@@ -75,14 +75,14 @@ float3 snowInfo = Texture2DSample(SnowD, SnowDSampler, UV*.82).rgb;
 float offset = abs(UV.x*4.8 - 5.8);
 float jitter = .044*sin(UV.y*2.10172548)+.08*sin(UV.y*.43039819)+.065*(mudInfo.r-.5);
 float wheel = 1.-smoothstep(.19,.61,abs(offset-.82+jitter));
-float edges = smoothstep(1.26,1.84,offset+(snowInfo.r-.5)*.49);
+float edges = smoothstep(4.45,5.65,offset+(snowInfo.r-.5)*.49);
 float ice = saturate(Zone.x) * saturate(.66 + .46*edges - .55*wheel + .11*(snowInfo.r-.5));
 float earth = saturate(Zone.y);
 float moisture = (1.-smoothstep(.22,.64,mudInfo.b)) * (.31+.68*wheel);
 // The cell is derived from lap distance, not world UVs, so a pool does not
 // slide under the car or get sliced at the 200 m streaming tile boundaries.
 float passWeight = saturate(Route.x);
-float verge = passWeight*smoothstep(1.38,1.93,offset+.12*(mudInfo.g-.5));
+float verge = passWeight*smoothstep(4.15,5.6,offset+.12*(mudInfo.g-.5));
 float pool=0., shore=0.;
 [branch] if (earth>.04)
 {

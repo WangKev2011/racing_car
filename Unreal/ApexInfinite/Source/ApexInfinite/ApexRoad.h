@@ -57,11 +57,6 @@ public:
     static double CenterYCurvature(double X);
     static double GroundZ(double X,double Y,int32 Season);
     void Stream(double S);
-    // Allow one third of the measured width on each side, including mirrors.
-    static constexpr double RoadWidthRatio = 5. / 3.;
-    static constexpr double DefaultHalfWidthCm = 219.22 * RoadWidthRatio * .5;
-    void FitCarWidth(double CarWidthCm);
-    double HalfWidthCm() const { return LaneHalfWidth; }
     FApexGrassPress GrassPress;
     void ConfigureLighting(int32 Quality, bool bShadows, bool bRayLighting);
     /** World transforms of currently streamed chapel landmark instances and their mesh (used by tests). */
@@ -111,7 +106,6 @@ private:
     double AtmosBlend = 0.0;
     int32 Cell = MIN_int32;
     double LastFocusS = 0.0;
-    double LaneHalfWidth = DefaultHalfWidthCm; // Replaced by the active imported mesh bounds.
     bool bStarted = false;
     mutable double RailCacheHint = -1e30;
     mutable double RailCacheStart = 0.0;

@@ -64,9 +64,9 @@ Press **C** for the cockpit view. The instruments show speed, RPM, gear and shif
 | 沙漠 · Desert | 5.24 km | 红砂坡和岩拱 | Red dunes and rock arches |
 | 雾泽雨林 · Misty Rainforest | 6.98 km | 浅水飞溅、压弯的草叶和两道泥印 | Water spraying off the tires, grass bending under the wheels and twin tracks in the mud |
 
-路宽按含后视镜车宽的 5/3 调整，约为 3.38–3.93 米。车身居中时，两侧各留三分之一车宽。路肩可以行驶，主要建筑设有碰撞。
+秋名山、雪路和沙漠的路面宽 11.6 米，雨林土路宽 8.8 米。进入和离开雨林时路宽平滑过渡，换车不影响路宽。路肩可以行驶，主要建筑设有碰撞。
 
-The road scales to each car, ranging from 3.38 to 3.93 m. When you drive down the center, each side has clearance equal to a third of the car’s width, including the mirrors. You can drive on the shoulders, and major buildings block the car.
+The road is 11.6 m wide in Akina, the snow region and the desert. It narrows smoothly to 8.8 m in the rainforest and widens on exit. Changing cars keeps the same road width. You can drive on the shoulders, and major buildings block the car.
 
 ## 车库 · Garage
 

@@ -497,12 +497,12 @@ FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, dou
     }
     // gravel shoulder
     const double Jitter = (VNoise(S * 0.2, Lat * 0.2, SD + 212) - 0.5) * 1.2;
-    const double Sh = 1.0 - SmoothStep(2.1, 4.7, d + Jitter);
+    const double Sh = 1.0 - SmoothStep(Zone==ApexRegions::Rainforest ? 4.4 : 5.8, Zone==ApexRegions::Rainforest ? 6.7 : 8.4, d + Jitter);
     if (Sh > 0.001)
     {
         // Damp humus meets the mud. Dry pale gravel belongs on the paved passes.
         const FLinearColor Shoulder = Zone == ApexRegions::Rainforest
-            ? LerpColor(Hex(0x563b28),Hex(0x45652e),SmoothStep(1.9,4.6,d+Jitter))
+            ? LerpColor(Hex(0x563b28),Hex(0x45652e),SmoothStep(4.4,6.7,d+Jitter))
             : C.Shoulder;
         Out = LerpColor(Out, Shoulder, Sh * .94);
     }
@@ -652,17 +652,17 @@ FLayerW ZoneLayerWeights(int32 Zone, double S, double Lat, double HRel, double N
     }
     {
         const double Jitter = (VNoise(S * 0.2, Lat * 0.2, SD + 212) - 0.5) * 1.2;
-        const double Sh = 1.0 - SmoothStep(2.1, 4.7, d + Jitter);
+        const double Sh = 1.0 - SmoothStep(Zone==ApexRegions::Rainforest ? 4.4 : 5.8, Zone==ApexRegions::Rainforest ? 6.7 : 8.4, d + Jitter);
         if (Zone == ApexRegions::Rainforest)
         {
-            const double Duff = 1. - SmoothStep(1.95,4.45,d+Jitter);
+            const double Duff = 1. - SmoothStep(4.4,6.7,d+Jitter);
             W.MixTo(W.D,Duff);
             W.MixTo(W.G,(1.-Duff)*Sh*.72);
         }
         else if (Sh > 0.001)
         {
             W.MixTo(W.Gr, Sh * (Zone == ApexRegions::Akina ? .56 : .92));
-            W.MixTo(W.Gr, (1.-SmoothStep(2.,3.5,d)) * .55);
+            W.MixTo(W.Gr, (1.-SmoothStep(5.8,7.3,d)) * .55);
         }
     }
     W.Normalize();
@@ -1072,7 +1072,7 @@ struct FRoadRow
     FBlend Blend;
 };
 
-void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const TArray<FRoadRow>& Rows, double StartS, double EndS)
+void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const TArray<FRoadRow>& Rows, double StartS, double EndS)
 {
     static const double LatM[] = {-5.8, -4.2, -2.9, -1.4, 0.0, 1.4, 2.9, 4.2, 5.8};
     constexpr int32 Cols = UE_ARRAY_COUNT(LatM);
@@ -1103,7 +1103,7 @@ void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FS
         const FVector& Right = Rows[r].Frame.Right;
         const double SnowWeight = Rows[r].Blend.Weight(ApexRegions::Snow);
         const double MudWeight = Rows[r].Blend.Weight(ApexRegions::Rainforest);
-        const double WidthScale = HalfWidth/580.;
+        const double WidthScale = Rows[r].Blend.HalfWidthCm()/ApexRegions::PavedHalfWidthCm;
         const double dZ = TrackGrade(S);
         FVector N(-dZ * Right.Y, dZ * Right.X, 1.0);
         N.Normalize();
@@ -1159,19 +1159,31 @@ void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FS
         AddSegments(Strip, S0, S1, N, Lat0, Lat1, Z, Col);
     };
 
-    // A single narrow lane has two verge stripes and no false centre divider.
-    // The mountain's yellow line marks the uphill edge.
+    // The pass has paved shoulders and a solid yellow centre stripe.
     const FLinearColor Edge = Hex(0xf2f0e4);
+    const FLinearColor Centre = Hex(0xf6d46a);
     for (int32 r=0; r<RowCount-1; ++r)
     {
         const auto& A=Rows[r];
         const auto& B=Rows[r+1];
-        if(B.Station-A.Station<1.e-4 || A.Blend.Weight(ApexRegions::Rainforest)>.35) continue;
-        const double Inset=HalfWidth-11.;
-        const double Wear=.68+.30*VNoise(A.Station*.0027,.37,SeedInt+509);
-        const FLinearColor Mountain=LerpColor(Edge,Hex(0xf1b43d),A.Blend.Weight(ApexRegions::Akina));
-        AddBand(Paint,A.Frame,B.Frame,-Inset-4.,-Inset+4.,1.55,MulColor(Edge,Wear));
-        AddBand(Paint,A.Frame,B.Frame, Inset-4., Inset+4.,1.55,MulColor(Mountain,Wear));
+        if (B.Station-A.Station<1.e-4 || A.Blend.Weight(ApexRegions::Rainforest)>.22) continue;
+        const auto EdgeLine=[](const FRoadRow& Row)
+        {
+            const double Weight=Row.Blend.Weight(ApexRegions::Akina);
+            return FVector2D(Row.Blend.HalfWidthCm()-FMath::Lerp(37.5,165.,Weight),FMath::Lerp(7.5,5.,Weight));
+        };
+        const FVector2D From=EdgeLine(A),To=EdgeLine(B);
+        const double Wear=.72+.27*VNoise(A.Station*.0027,.37,SeedInt+509);
+        for (double Side : {-1.,1.})
+            AddRoadQuad(Paint,A.Frame.Point(Side*From.X-From.Y,1.8),B.Frame.Point(Side*To.X-To.Y,1.8),
+                B.Frame.Point(Side*To.X+To.Y,1.8),A.Frame.Point(Side*From.X+From.Y,1.8),MulColor(Edge,Wear));
+        if(ApexRegions::Index(A.Station)==ApexRegions::Akina)
+            AddBand(Paint,A.Frame,B.Frame,-10.,10.,2.,MulColor(Hex(0xf1b43d),Wear));
+    }
+    for(double S=StartS; S<EndS-.5; S+=1000.)
+    {
+        if(ApexRegions::Index(S)==ApexRegions::Akina || ApexRegions::Weight(ApexRegions::Rainforest,S)>.22) continue;
+        AddSegments(Paint,S+250.,S+720.,3,-7.,7.,2.,Centre);
     }
 
     // Asphalt surface details: dark repair patches, transverse tar seams and
@@ -1182,6 +1194,7 @@ void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FS
     {
         const double BaseS = double(Ci) * PropChunkCm;
         const FBlend Cover = ApexRegions::BlendAt(BaseS + .5 * PropChunkCm);
+        const double HalfWidth=Cover.HalfWidthCm();
         if (Cover.Weight(ApexRegions::Rainforest) > .30 || Cover.Weight(ApexRegions::Snow) > .30) continue;
         FApexRng Rng(ApexHash(Ci, SeedInt, 5301));
         if (Rng.Next() < 0.62)
@@ -1236,7 +1249,7 @@ void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FS
             if (Xc < StartS || Xc >= EndS || ApexRegions::Weight(ApexRegions::Rainforest,Xc)>.4) continue;
             const double Xa = Xc + 100.0;
             const double Xb = Xc - 110.0;
-            const double WingLat = HalfWidth*.52;
+            const double WingLat = 165.;
             const double Thick = 20.0;
             for (int32 Side = -1; Side <= 1; Side += 2)
             {
@@ -1271,6 +1284,7 @@ void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FS
         const FApexRoadFrame FB = ApexPath::FrameAt(X0 + KerbStep);
         const int32 SegIndex = FMath::RoundToInt(X0 / KerbStep);
         const FLinearColor KerbCol = (SegIndex & 1) ? Hex(0xd23a2d) : Hex(0xf1eee4);
+        constexpr double HalfWidth=ApexRegions::PavedHalfWidthCm;
         AddBand(Paint, FA, FB, HalfWidth-19., HalfWidth, 2.6, KerbCol);
         AddBand(Paint, FA, FB, -HalfWidth, 19.-HalfWidth, 2.6, KerbCol);
         if (bAntiSkid) AddBand(RoadDetail, FA, FB, 19.-HalfWidth, HalfWidth-19., 0.82, Hex(0x57332d));
@@ -1302,19 +1316,18 @@ void BuildWetland(FStrip& WaterStrip, double Start, double End)
     }
 }
 
-void BuildTerrainSide(double HalfWidth, FStrip& Terrain, const TArray<FRoadRow>& Rows, bool bRight, int32 Season)
+void BuildTerrainSide(FStrip& Terrain, const TArray<FRoadRow>& Rows, bool bRight, int32 Season)
 {
     // Safe road-relative ribbon only (16.5 m): min curve radius is 22 m and the
     // tightest folded centerlines are 44 m apart, so these ribbons never fold
     // over each other or another leg. Surrounding terrain is a world XY grid.
     constexpr int32 Cols = UE_ARRAY_COUNT(ShoulderDistancesM);
-    const auto Lateral = [bRight,HalfWidth](int32 Col)
+    const auto Lateral = [bRight,&Rows](int32 Row,int32 Col)
     {
         const int32 I=bRight ? Col : Cols-1-Col;
-        const double Inner=HalfWidth*.01;
-        // Keep identical inner vertices and unchanged outer seam with the terrain grid.
-        const double D=I==0 ? Inner : I==1 ? Inner+.36 : I==2 ? FMath::Min(Inner+1.25,4.25) :
-            I==3 ? 4.5 : I==4 ? 6.35 : ShoulderDistancesM[I];
+        // Follow the road at the inner edge and retain the world-grid seam.
+        const double Inset=(ApexRegions::PavedHalfWidthCm-Rows[Row].Blend.HalfWidthCm())*.01;
+        const double D=ShoulderDistancesM[I]-Inset*FMath::Max(0.,1.-I*.20);
         return bRight ? D : -D;
     };
     const int32 RowCount = Rows.Num();
@@ -1329,15 +1342,14 @@ void BuildTerrainSide(double HalfWidth, FStrip& Terrain, const TArray<FRoadRow>&
         const double SM = S * 0.01;
         for (int32 c = 0; c < Cols; ++c)
         {
-            const double LatM = Lateral(c);
+            const double LatM = Lateral(r,c);
             const int32 I = r * Cols + c;
             HRel[I] = RelHeight(SM, LatM, Season, Rows[r].Blend);
             const FVector XY = Rows[r].Frame.Point(LatM * 100.0);
             double Z = Rows[r].Elevation + HRel[I] * 100.0;
             FApexRoadNearest Hit;
             if (ApexPath::NearestRoad(XY, S, Hit)) Z = CarveHeight(Z, Hit);
-            if (FMath::Abs(LatM)<4.5)
-                Z=FMath::Lerp(Rows[r].Elevation,Z,SmoothStep(HalfWidth*.01,4.5,FMath::Abs(LatM)));
+            if (c==(bRight ? 0 : Cols-1)) Z=Rows[r].Frame.Center.Z;
             if (FMath::Abs(LatM) > 14.)
             {
                 const double GridZ = WorldTerrainTriangleZ(XY, S, Season);
@@ -1362,7 +1374,7 @@ void BuildTerrainSide(double HalfWidth, FStrip& Terrain, const TArray<FRoadRow>&
             FVector N = FVector::CrossProduct(PX, PL).GetSafeNormal();
             if (N.IsNearlyZero()) N = FVector::UpVector;
             if (N.Z < 0.0) N = -N;
-            const double LatM = Lateral(c);
+            const double LatM = Lateral(r,c);
             const FLinearColor Col = TerrainColor(SM, LatM, HRel[I], N.Z, Rows[r].Blend);
             const FLayerW W = TerrainLayers(SM, LatM, HRel[I], N.Z, Rows[r].Blend);
             FLinearColor ColA = Col; ColA.A = float(W.Lt);
@@ -2046,7 +2058,7 @@ void BuildRailGeometry(FStrip& Rail, double StartS, double EndS)
     });
 }
 
-void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
+void BuildProps(double StartS, double EndS, int32 Season,
     const TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Components, const TArray<FRoadRow>& Rows)
 {
     FPropBatch Batches[PropSlot::Count];
@@ -2127,6 +2139,7 @@ void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
         const double BaseS = double(Ci) * PropChunkCm;
         // The final stretch returns to the valley before the garage.
         const FBlend BatchMix = ApexRegions::BlendAt(BaseS + PropChunkCm * .5);
+        const double HalfWidth=BatchMix.HalfWidthCm();
         const int32 Region = BatchMix.T < .5 ? BatchMix.A : BatchMix.B;
         Season=Climate[Region];
         double Frac[3] = {};
@@ -2351,7 +2364,7 @@ void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
             for(int32 I=0; I<TuftCount; ++I)
             {
                 const double St=BaseS+Verge.Next()*PropChunkCm;
-                const double L=(Verge.Next()<.5?-1.:1.)*(HalfWidth+Verge.Range(18.,278.));
+                const double L=(Verge.Next()<.5?-1.:1.)*(ApexRegions::HalfWidthCm(St)+Verge.Range(18.,278.));
                 const double H=Verge.Range(.42,1.35);
                 const FVector P=ApexPath::FrameAt(St).Point(L,-5.8);
                 const auto Tint=Region==ApexRegions::Akina ? FLinearColor(.98f,1.08f,.54f) :
@@ -2407,13 +2420,13 @@ void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
             {
                 const double Center=BaseS + Tufts.Range(250.,PropChunkCm-250.);
                 const double Side=Tufts.Next()<.5 ? -1. : 1.;
-                const double EdgeCm=HalfWidth+Tufts.Range(-37.,17.);
+                const double EdgeCm=ApexRegions::HalfWidthCm(Center)+Tufts.Range(-37.,17.);
                 const int32 Num=2+int32(Tufts.Next()*5.);
                 for(int32 J=0; J<Num; ++J)
                 {
                     const double St=Center+Tufts.Range(-156.,156.);
                     const double L=Side*(EdgeCm+Tufts.Range(-28.,54.));
-                    const double H=Tufts.Range(.56,1.24)*FMath::Clamp((FMath::Abs(L)-HalfWidth+55.)/70.,.51,1.);
+                    const double H=Tufts.Range(.56,1.24)*FMath::Clamp((FMath::Abs(L)-ApexRegions::HalfWidthCm(St)+55.)/70.,.51,1.);
                     const FVector P=ApexPath::FrameAt(St).Point(L,-2.8);
                     Batches[J%2?PropSlot::GrassB:PropSlot::Grass].Add(
                         FTransform(FRotator(0.,Tufts.Range(0.,360.),-Side*10.),P,FVector(H,H,H*1.22)),
@@ -2424,7 +2437,7 @@ void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
             for(int32 I=0; I<106; ++I)
             {
                 const double St=BaseS + Tufts.Next()*PropChunkCm;
-                const double L=(Tufts.Next()<.5 ? -1.:1.)*(HalfWidth+Tufts.Range(17.,205.));
+                const double L=(Tufts.Next()<.5 ? -1.:1.)*(ApexRegions::HalfWidthCm(St)+Tufts.Range(17.,205.));
                 const double H=Tufts.Range(.61,1.52);
                 Batches[I%2?PropSlot::Grass:PropSlot::GrassB].Add(
                     FTransform(FRotator(0.,Tufts.Range(0.,360.),0.),ApexPath::FrameAt(St).Point(L,-6.8),FVector(H,H,H*1.14)),
@@ -2656,7 +2669,7 @@ void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
         const double Yaw = ApexPath::HeadingDeg(S);
         for (int32 Side = -1; Side <= 1; Side += 2)
         {
-            const double LatM = double(Side) * (HalfWidth*.01+1.15);
+            const double LatM = double(Side) * (ApexRegions::HalfWidthCm(S)*.01+.64);
             const FVector BaseP = ApexPath::PointAt(S, LatM * 100.0);
             const FVector P(BaseP.X, BaseP.Y, CarvedTerrainZ(S, LatM, Season) + 40.0);
             Batches[PropSlot::Decor].Add(FTransform(FRotator(0.0, Yaw, 0.0), P, FVector(0.10, 0.10, 0.80)), Hex(0xf0ede2));
@@ -2813,7 +2826,7 @@ double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
     const double S = StationAt(Point, StationHint);
     const FVector Delta = Point - ApexPath::CenterAt(S);
     const double Distance = Delta.Size2D();
-    const double HalfWidth=HalfWidthCm();
+    const double HalfWidth=ApexRegions::HalfWidthCm(S);
     if (Distance < HalfWidth-15.) return ApexPath::ElevationAt(S);
 
     const int32 TX = FMath::FloorToInt(Point.X/TerrainGridTileCm);
@@ -3222,17 +3235,6 @@ void AApexRoad::GetLandmarkInstances(const FString& AssetName, TArray<FTransform
     }
 }
 
-void AApexRoad::FitCarWidth(double CarWidthCm)
-{
-    if (!ensure(FMath::IsFinite(CarWidthCm) && CarWidthCm>140. && CarWidthCm<300.)) return;
-    const double NewWidth = CarWidthCm * RoadWidthRatio * .5;
-    if(FMath::IsNearlyEqual(NewWidth,LaneHalfWidth,.001)) return;
-    LaneHalfWidth=NewWidth;
-    GrassPress.Reset();
-    Cell=MIN_int32;
-    for(auto& Tile:Tiles) Tile.Index=MIN_int32;
-}
-
 void AApexRoad::Stream(double FocusX)
 {
     LastFocusS = FocusX;
@@ -3315,7 +3317,7 @@ void AApexRoad::RebuildWorld(int32 NewCell)
         for (double S : Tile.StationRows) Rows.Add({S, ApexPath::FrameAt(S), ApexPath::ElevationAt(S), ApexRegions::BlendAt(S)});
         {
             FStrip Asphalt, Paint, RoadDetail, Rail, Sign;
-            BuildRoadGeometry(LaneHalfWidth, Asphalt, RoadDetail, Paint, Rows, Start, End);
+            BuildRoadGeometry(Asphalt, RoadDetail, Paint, Rows, Start, End);
             Roadside::AppendSites(Paint, Sign, Start, End, Season);
             BuildRailGeometry(Rail, Start, End);
             Asphalt.Commit(Tile.Ground, RoadSection::Asphalt);
@@ -3327,10 +3329,10 @@ void AApexRoad::RebuildWorld(int32 NewCell)
         FStrip Marsh, Terrain;
         BuildWetland(Marsh,Start,End);
         Marsh.Commit(Tile.Ground, RoadSection::Wetland);
-        BuildTerrainSide(LaneHalfWidth,Terrain, Rows, false, Season);
-        BuildTerrainSide(LaneHalfWidth,Terrain, Rows, true, Season);
+        BuildTerrainSide(Terrain, Rows, false, Season);
+        BuildTerrainSide(Terrain, Rows, true, Season);
         Terrain.Commit(Tile.Ground, RoadSection::Shoulder);
-        BuildProps(LaneHalfWidth,Start, End, Climate[ApexRegions::Index((Start+End)*.5)], Tile.Props, Rows);
+        BuildProps(Start, End, Climate[ApexRegions::Index((Start+End)*.5)], Tile.Props, Rows);
         for (int32 Slot : {PropSlot::Grass,PropSlot::GrassB,PropSlot::Flower,PropSlot::FlowerB,
             PropSlot::Fern,PropSlot::Bush,PropSlot::Calathea,PropSlot::Anthurium})
             GrassPress.Bind(Tile.Props[Slot].Get(),Slot==PropSlot::Bush);

@@ -58,7 +58,6 @@ void FApexWheelSpray::Update(UProceduralMeshComponent& Mesh,const AApexCar& Car,
 {
     const double S=Car.RoadStation();
     const int32 Before=Emitted;
-    const double HalfWidth=Car.TrackHalfWidthCm();
     const FVector Forward=Car.GetActorForwardVector().GetSafeNormal2D(), Side=Car.GetActorRightVector().GetSafeNormal2D();
     const FVector Front=Car.GetActorLocation()+Car.GetActorForwardVector()*Car.FrontAxleX();
     const FVector Half=Car.GetActorRightVector()*Car.FrontHalfTrack();
@@ -77,7 +76,7 @@ void FApexWheelSpray::Update(UProceduralMeshComponent& Mesh,const AApexCar& Car,
             const double Lat=FVector::DotProduct(P-Frame.Center,Frame.Right);
             const double Station=Hint+FVector::DotProduct(P-Frame.Center,Along);
             if(FMath::Abs(P.Z-Frame.Center.Z)>22.) continue;
-            const bool OnTrack=FMath::Abs(Lat)<=HalfWidth;
+            const bool OnTrack=FMath::Abs(Lat)<=ApexRegions::HalfWidthCm(Station);
             const float Depth=float(OnTrack ? PuddleDepth(Station,Lat)
                 : ApexWetland::Sample(Station,Lat<0. ? -1. : 1.).Depth(Lat));
             if(Depth<.02f) { Carry[W]=0.f; continue; }

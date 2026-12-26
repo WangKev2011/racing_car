@@ -7,6 +7,8 @@ namespace ApexRegions
 {
     enum : int32 { Akina, Snow, Desert, Rainforest, Count };
     inline constexpr double Starts[] = {0., 260000., 470000., 680000.};
+    inline constexpr double PavedHalfWidthCm=580.;
+    inline constexpr double MudHalfWidthCm=440.;
     inline constexpr double TransitionCm = 12500.;
     static_assert(UE_ARRAY_COUNT(Starts)==Count);
 
@@ -33,6 +35,11 @@ namespace ApexRegions
         {
             return (A == Region ? 1. - T : 0.) + (B == Region ? T : 0.);
         }
+
+        double HalfWidthCm() const
+        {
+            return FMath::Lerp(PavedHalfWidthCm, MudHalfWidthCm, Weight(Rainforest));
+        }
     };
 
     // Compute this once per road row or terrain vertex. The same two weights
@@ -51,6 +58,11 @@ namespace ApexRegions
             if (S < End) return {I - 1, I, FMath::SmoothStep(Start, End, S)};
         }
         return {Rainforest, Rainforest, 0.};
+    }
+
+    inline double HalfWidthCm(double StationCm)
+    {
+        return BlendAt(StationCm).HalfWidthCm();
     }
 
     inline double Weight(int32 Region, double StationCm)
