@@ -1,0 +1,18 @@
+{
+  "id": "nettle_plant",
+  "name": "Nettle Plant",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/nettle_plant",
+  "resolution": "2k",
+  "gltf": "nettle_plant_2k.gltf",
+  "include_urls": {
+    "textures/nettle_plant_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_nor_gl_2k.jpg",
+    "nettle_plant.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/nettle_plant/nettle_plant.bin",
+    "textures/nettle_plant_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_diff_2k.jpg",
+    "textures/nettle_plant_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_arm_2k.jpg"
+  }
+}

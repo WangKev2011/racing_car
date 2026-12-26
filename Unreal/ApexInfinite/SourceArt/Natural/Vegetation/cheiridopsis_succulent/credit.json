@@ -1,0 +1,18 @@
+{
+  "id": "cheiridopsis_succulent",
+  "name": "Cheiridopsis Succulent",
+  "authors": {
+    "James Ray Cock": "modeling",
+    "Jenelle van Heerden": "Photography"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/cheiridopsis_succulent",
+  "resolution": "2k",
+  "gltf": "cheiridopsis_succulent_2k.gltf",
+  "include_urls": {
+    "textures/cheiridopsis_succulent_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_nor_gl_2k.jpg",
+    "textures/cheiridopsis_succulent_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_diff_2k.jpg",
+    "textures/cheiridopsis_succulent_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_arm_2k.jpg",
+    "cheiridopsis_succulent.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/cheiridopsis_succulent/cheiridopsis_succulent.bin"
+  }
+}

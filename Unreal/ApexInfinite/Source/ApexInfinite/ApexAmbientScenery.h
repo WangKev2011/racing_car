@@ -17,20 +17,6 @@ struct FApexAmbientParticle
     FRotator Rotation = FRotator::ZeroRotator;
     FRotator RotationRate = FRotator::ZeroRotator;
     float Scale = 1.f;
-    FLinearColor Color = FLinearColor::White;
-};
-
-struct FApexAmbientBalloonSlot
-{
-    int32 Component = 0;
-    int32 Instance = 0;
-    int32 Zone = 5;
-    double LocalX = 0.0;
-    double Lateral = 0.0;
-    double Altitude = 0.0;
-    double Scale = 5.0;
-    double Phase = 0.0;
-    double YawPhase = 0.0;
 };
 
 /**
@@ -60,8 +46,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> BalloonMaterials;
 
     TArray<FApexAmbientParticle> ParticleStates;
-    TArray<FApexAmbientBalloonSlot> BalloonSlots;
-    TWeakObjectPtr<AActor> CachedPawn;
+    TArray<FTransform> ParticleTransforms;
+    TWeakObjectPtr<AApexCar> CachedCar;
     float ElapsedTime = 0.f;
     int32 ActiveEffect = -1;
     int32 ActivationSerial = 0;
@@ -73,7 +59,7 @@ private:
     AApexCar* ResolveCar();
     int32 ResolveEffect(const AApexCar* Car, double FocusX) const;
     UInstancedStaticMeshComponent* ComponentForEffect(int32 Effect) const;
-    void ActivateEffect(int32 Effect, const FVector& BoxCenter);
-    void UpdateParticles(float Dt, const FVector& BoxCenter, const AApexCar* Car);
-    void UpdateBalloons(float Dt, double FocusX);
+    void ActivateEffect(int32 Effect);
+    void UpdateParticles(float Dt, const FVector& BoxCenter, const FVector& CamLocation, const AApexCar* Car);
+    void UpdateBalloons(double FocusS);
 };

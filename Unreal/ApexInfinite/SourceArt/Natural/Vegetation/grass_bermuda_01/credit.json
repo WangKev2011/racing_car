@@ -1,0 +1,17 @@
+{
+  "id": "grass_bermuda_01",
+  "name": "Grass Bermuda 01",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/grass_bermuda_01",
+  "resolution": "2k",
+  "gltf": "grass_bermuda_01_2k.gltf",
+  "include_urls": {
+    "textures/grass_bermuda_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_nor_gl_2k.jpg",
+    "textures/grass_bermuda_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_diff_2k.jpg",
+    "textures/grass_bermuda_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_arm_2k.jpg",
+    "grass_bermuda_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_bermuda_01/grass_bermuda_01.bin"
+  }
+}

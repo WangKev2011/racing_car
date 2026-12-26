@@ -1,9 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ApexTuning.h"
 #include "Widgets/SCompoundWidget.h"
 
 class AApexPlayerController;
+class SButton;
+class SVerticalBox;
+enum class EApexMenuModal : uint8;
 struct FButtonStyle;
 struct FSlateBrush;
 
@@ -29,13 +33,25 @@ public:
     bool GetPausePanelBounds(FVector2f& OutLocalPos, FVector2f& OutSize) const;
     bool ArePauseControlsReady() const;
     bool IsCarHighlightValid() const { return CarGlideHighlight.IsValid(); }
-    float GetCarGlidePosition() const { return CarGlidePos; }
+    float GetCarGlidePosition() const { return CarGlidePos.X; }
 
 private:
     void InitStyles();
     TSharedRef<SWidget> BuildGarageLayer();
+    TSharedRef<SWidget> BuildCarSelector();
+    TSharedRef<SWidget> BuildRegionSelector(bool bPauseRail);
+    TSharedRef<SWidget> BuildPaintSwatches();
     TSharedRef<SWidget> BuildHoverKeyGuide();
     TSharedRef<SWidget> BuildPauseLayer();
+    TSharedRef<SWidget> BuildTuneSliders();
+    TSharedRef<SWidget> BuildTuneEditor(bool bWorkshop);
+    TSharedRef<SWidget> BuildTuneSlots();
+    TSharedRef<SWidget> BuildPaintEditor();
+    TSharedRef<SWidget> BuildTunePrompt();
+    TSharedRef<SButton> TuneButton(const TCHAR* Label, TFunction<void(AApexPlayerController&)> Action, bool bPrimary = false);
+    TSharedPtr<SWidget> PromptCancelButton;
+    EApexMenuModal LastFocusModal{};
+    bool bLastPromptOpen = false;
     TSharedRef<SWidget> BuildHelpModal();
     TSharedRef<SWidget> BuildSettingsModal();
     TSharedRef<SWidget> BuildAudioSliders();
@@ -43,8 +59,11 @@ private:
     int32 SettingsPage=0;
     FName ListeningFor=NAME_None;
     FString BindingMessage;
-    TSharedRef<SWidget> MakeKeyRow(const FString& KeyText, const FString& ActionText);
-    TSharedRef<SWidget> MakeCompactKeyPair(const FString& KeyText, const FString& ActionText);
+    TSharedRef<SWidget> MakeModal(EApexMenuModal Modal, float Width, const TCHAR* Title,
+        const TCHAR* CloseLabel, TSharedRef<SVerticalBox> Rows);
+    TSharedRef<SButton> MakeMuteButton(bool bPauseRail);
+    TSharedRef<SWidget> BuildPauseTelemetry();
+    void AddPauseActions(SVerticalBox& Rail);
     TSharedRef<SWidget> MakeSettingRow(const FString& Label, TSharedRef<SWidget> Controls);
     TSharedRef<SWidget> MakeTogglePill(const FString& Label, TFunction<bool()> IsActive, TFunction<void()> OnClick);
 
@@ -54,8 +73,8 @@ private:
 
     // Liquid glass continuous gliding vehicle selector state
     bool bGlideInitialized = false;
-    float CarGlidePos = 0.f;
-    float CarGlideVel = 0.f;
+    FVector2f CarGlidePos = FVector2f::ZeroVector;
+    FVector2f CarGlideVel = FVector2f::ZeroVector;
 
     // Compact hover key guide with automatic dismissal
     bool bHoverGuideOpen = false;
@@ -65,7 +84,7 @@ private:
     float HoverGuideAlpha = 0.f;
 
     TSharedPtr<SWidget> CarTrackOverlay;
-    TSharedPtr<SWidget> CarTabWidgets[3];
+    TSharedPtr<SWidget> CarTabWidgets[ApexTune::CarCount];
     TSharedPtr<SWidget> CarGlideHighlight;
     TSharedPtr<SWidget> SwatchSlotWidgets[6];
     TSharedPtr<SWidget> SwatchRingWidgets[6];

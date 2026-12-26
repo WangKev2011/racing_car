@@ -1,51 +1,17 @@
 #include "ApexHUD.h"
 #include "ApexPreferences.h"
-#include "ApexSeasons.h"
+#include "ApexRegions.h"
 #include "ApexCar.h"
 #include "ApexPlayerController.h"
 #include "ApexRoad.h"
+#include "CanvasItem.h"
+#include "GlobalRenderResources.h"
+#include "Containers/StaticArray.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 
-namespace
-{
-// Liang-Barsky 2D line segment clipping against an axis-aligned rectangle.
-bool ClipSegment(FVector2f& A, FVector2f& B, float MinX, float MinY, float MaxX, float MaxY)
-{
-    const float Dx = B.X - A.X;
-    const float Dy = B.Y - A.Y;
-    float T0 = 0.f;
-    float T1 = 1.f;
-
-    auto Clip = [&](float P, float Q) -> bool
-    {
-        if (FMath::IsNearlyZero(P)) return Q >= 0.f;
-        const float R = Q / P;
-        if (P < 0.f)
-        {
-            if (R > T1) return false;
-            if (R > T0) T0 = R;
-        }
-        else
-        {
-            if (R < T0) return false;
-            if (R < T1) T1 = R;
-        }
-        return true;
-    };
-
-    if (!Clip(-Dx, A.X - MinX)) return false;
-    if (!Clip(Dx, MaxX - A.X)) return false;
-    if (!Clip(-Dy, A.Y - MinY)) return false;
-    if (!Clip(Dy, MaxY - A.Y)) return false;
-
-    const FVector2f OrigA = A;
-    A = FVector2f(OrigA.X + T0 * Dx, OrigA.Y + T0 * Dy);
-    B = FVector2f(OrigA.X + T1 * Dx, OrigA.Y + T1 * Dy);
-    return true;
-}
-}
+#include "ApexRouteMap.h"
 
 void AApexHUD::DrawHUD()
 {
@@ -58,81 +24,75 @@ void AApexHUD::DrawHUD()
 
     const EApexPlayState State = ApexPC ? ApexPC->GetPlayState() : EApexPlayState::Driving;
 
-    // Keep HUD completely clear in Garage mode.
-    if (State == EApexPlayState::Garage)
+    if (State != EApexPlayState::Driving) return;
+    if (Car->CurrentCameraIndex() == 1)
     {
+        DrawWindshield(Car);
         return;
     }
-
     const float Scale = FMath::Clamp(Canvas->ClipY / 820.f, 0.65f, 1.35f);
+    DrawRouteMinimap(Car, Scale);
+    DrawOdometer(Car, Scale);
+    DrawRightGauge(Car, ApexPC, Scale);
+}
 
-    // Upper route preview minimap is shown in Driving only (upper HUD stays clear in Garage & Pause).
-    if (State == EApexPlayState::Driving)
-    {
-        DrawRouteMinimap(Car, Scale);
-        DrawOdometer(Car, Scale);
-    }
+void AApexHUD::DrawPanel(float X, float Y, float W, float H, float Scale)
+{
+    const FLinearColor Border(1.f, 1.f, 1.f, .18f);
+    DrawRect(FLinearColor(.02f, .03f, .05f, .44f), X, Y, W, H);
+    DrawLine(X, Y, X+W, Y, Border, Scale);
+    DrawLine(X+W, Y, X+W, Y+H, Border, Scale);
+    DrawLine(X+W, Y+H, X, Y+H, Border, Scale);
+    DrawLine(X, Y+H, X, Y, Border, Scale);
+}
 
-    // Minimal right transparent gauge during Driving.
-    if (State == EApexPlayState::Driving)
-    {
-        DrawRightGauge(Car, ApexPC, Scale);
-    }
+void AApexHUD::DrawCorner(float X, float Y, float DX, float DY, float Scale)
+{
+    const FLinearColor Amber(1.f, .58f, .16f, .82f);
+    DrawLine(X, Y, X+DX*Scale, Y, Amber, 2.f*Scale);
+    DrawLine(X, Y, X, Y+DY*Scale, Amber, 2.f*Scale);
 }
 
 void AApexHUD::DrawRightGauge(const AApexCar* Car, const AApexPlayerController* PC, float Scale)
 {
     const float CX = Canvas->ClipX - 118.f * Scale;
     const float CY = Canvas->ClipY - 104.f * Scale;
-    const float RpmFrac = FMath::Clamp(Car->RPM() / 8700.f, 0.f, 1.f);
+    const float RpmFrac = FMath::Clamp(Car->RPM() / Car->RedlineRPM(), 0.f, 1.f);
 
     // Subtle translucent ring arc guide (no opaque backing box).
     constexpr int32 ArcSegs = 40;
     constexpr float StartDeg = 140.f;
     constexpr float SweepDeg = 246.f;
-    for (int32 I = 0; I < ArcSegs; ++I)
+    // Only the needle moves; the unit vectors for the dial never change.
+    static const auto Directions = [] {
+        TStaticArray<FVector2f, ArcSegs+1> Points;
+        for (int32 I=0; I<=ArcSegs; ++I)
+        {
+            const float Angle=FMath::DegreesToRadians(StartDeg+SweepDeg*(float(I)/ArcSegs));
+            Points[I]=FVector2f(FMath::Cos(Angle), FMath::Sin(Angle));
+        }
+        return Points;
+    }();
+    const float R = 70.f * Scale;
+    for (int32 I=0; I<ArcSegs; ++I)
     {
-        const float A0 = FMath::DegreesToRadians(StartDeg + (SweepDeg * I) / ArcSegs);
-        const float A1 = FMath::DegreesToRadians(StartDeg + (SweepDeg * (I + 1)) / ArcSegs);
-        const float R = 70.f * Scale;
-        DrawLine(
-            CX + FMath::Cos(A0) * R, CY + FMath::Sin(A0) * R,
-            CX + FMath::Cos(A1) * R, CY + FMath::Sin(A1) * R,
-            FLinearColor(0.06f, 0.08f, 0.12f, 0.30f), 14.f * Scale);
+        const auto& A=Directions[I];
+        const auto& B=Directions[I+1];
+        DrawLine(CX+A.X*R, CY+A.Y*R, CX+B.X*R, CY+B.Y*R,
+            FLinearColor(.06f, .08f, .12f, .30f), 14.f*Scale);
     }
-
-    // Crisp segmented RPM ticks sweeping ivory -> warm amber -> redline crimson.
-    for (int32 I = 0; I <= ArcSegs; ++I)
+    for (int32 I=0; I<=ArcSegs; ++I)
     {
-        const float Frac = float(I) / float(ArcSegs);
-        const float Angle = FMath::DegreesToRadians(StartDeg + SweepDeg * Frac);
-        const FVector2f Dir(FMath::Cos(Angle), FMath::Sin(Angle));
-        const bool bMajor = (I % 5 == 0);
+        const float Frac = float(I) / ArcSegs;
+        const FVector2f& Dir = Directions[I];
+        const bool bMajor = I % 5 == 0;
         const float Inner = (bMajor ? 69.f : 74.f) * Scale;
         const float Outer = 83.f * Scale;
-
-        FLinearColor TickCol;
-        if (Frac <= RpmFrac)
-        {
-            if (Frac >= 0.87f)
-            {
-                TickCol = FLinearColor(0.98f, 0.18f, 0.16f, 0.96f);
-            }
-            else if (Frac >= 0.72f)
-            {
-                TickCol = FLinearColor(1.0f, 0.62f, 0.16f, 0.94f);
-            }
-            else
-            {
-                TickCol = FLinearColor(0.95f, 0.96f, 0.98f, 0.90f);
-            }
-        }
-        else
-        {
-            TickCol = (Frac >= 0.87f)
-                ? FLinearColor(0.85f, 0.20f, 0.18f, 0.26f)
-                : FLinearColor(0.75f, 0.80f, 0.88f, 0.22f);
-        }
+        const bool bRed = Frac >= .87f;
+        FLinearColor TickCol(.95f, .96f, .98f, .90f);
+        if (Frac > RpmFrac) TickCol = bRed ? FLinearColor(.85f,.20f,.18f,.26f) : FLinearColor(.75f,.80f,.88f,.22f);
+        else if (bRed) TickCol = FLinearColor(.98f,.18f,.16f,.96f);
+        else if (Frac >= .72f) TickCol = FLinearColor(1.f,.62f,.16f,.94f);
 
         DrawLine(
             CX + Dir.X * Inner, CY + Dir.Y * Inner,
@@ -189,25 +149,10 @@ void AApexHUD::DrawRightGauge(const AApexCar* Car, const AApexPlayerController* 
 
 void AApexHUD::DrawOdometer(const AApexCar* Car, float Scale)
 {
-    // Sits to the right of the route minimap in the top-left cluster.
-    const float MapW = 166.f * Scale;
-    const float MapH = 166.f * Scale;
-    const float OdoX = 22.f * Scale + MapW + 12.f * Scale;
-    const float OdoY = 20.f * Scale;
-    const float OdoW = 152.f * Scale;
+    const float OdoX = 200.f * Scale, OdoY = 20.f * Scale;
     const float OdoH = 72.f * Scale;
-
-    DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.44f), OdoX, OdoY, OdoW, OdoH);
-
-    const FLinearColor BorderCol(1.f, 1.f, 1.f, 0.18f);
-    DrawLine(OdoX, OdoY, OdoX + OdoW, OdoY, BorderCol, 1.f * Scale);
-    DrawLine(OdoX + OdoW, OdoY, OdoX + OdoW, OdoY + OdoH, BorderCol, 1.f * Scale);
-    DrawLine(OdoX + OdoW, OdoY + OdoH, OdoX, OdoY + OdoH, BorderCol, 1.f * Scale);
-    DrawLine(OdoX, OdoY + OdoH, OdoX, OdoY, BorderCol, 1.f * Scale);
-
-    const FLinearColor Accent(1.f, 0.58f, 0.16f, 0.82f);
-    DrawLine(OdoX, OdoY + OdoH, OdoX, OdoY + OdoH - 10.f * Scale, Accent, 2.f * Scale);
-    DrawLine(OdoX, OdoY + OdoH, OdoX + 10.f * Scale, OdoY + OdoH, Accent, 2.f * Scale);
+    DrawPanel(OdoX, OdoY, 152.f * Scale, OdoH, Scale);
+    DrawCorner(OdoX, OdoY+OdoH, 10.f, -10.f, Scale);
 
     UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
     UFont* LargeFont = GEngine ? GEngine->GetLargeFont() : nullptr;
@@ -221,11 +166,152 @@ void AApexHUD::DrawOdometer(const AApexCar* Car, float Scale)
     const FString OdoStr = FString::Printf(TEXT("%.2f KM"), Car->TotalKm());
     if (LargeFont)
     {
-        float W = 0.f, H = 0.f;
-        GetTextSize(OdoStr, W, H, LargeFont, 1.25f * Scale);
         DrawText(OdoStr, FLinearColor(0.f, 0.f, 0.f, 0.55f), OdoX + 9.f * Scale + 1.5f, OdoY + 25.f * Scale + 1.5f, LargeFont, 1.25f * Scale);
         DrawText(OdoStr, FLinearColor(1.0f, 0.64f, 0.18f, 0.98f), OdoX + 9.f * Scale, OdoY + 25.f * Scale, LargeFont, 1.25f * Scale);
     }
+}
+
+void AApexHUD::DrawWindshield(const AApexCar* Car)
+{
+    // Fixed to the driver's glass. Match horizontal cockpit FOV on narrower
+    // displays, and cap the vertical footprint for ultrawide windshields.
+    const float S=FMath::Min(Canvas->ClipX/1600.f,Canvas->ClipY/900.f);
+    if (S<=0.f) return;
+    const float EyeX=.5f*Canvas->ClipX+168.f*S;
+    const float EyeY=.5f*Canvas->ClipY-(Car->CurrentCarIndex()==0 ? 92.f : 109.f)*S;
+    using V=FVector2D;
+    const V Eye(EyeX,EyeY);
+    const FLinearColor Cyan(.12f,.91f,1.f,.94f), Ice(.86f,1.f,1.f,.98f);
+    const FLinearColor Shade(.002f,.018f,.041f,.78f);
+    const FLinearColor Amber(1.f,.64f,.13f,.99f);
+    const auto Turn=ApexRouteMap::UpcomingTurn(Car->RoadStation());
+    const bool bClose=Turn.Direction!=0 && Turn.Metres<60;
+
+    // A single translucent mesh allows real alpha on the canvas. Thick debug
+    // lines would ignore alpha and leave opaque streaks on the windshield.
+    FCanvasTriangleItem Glass(V::ZeroVector,V::ZeroVector,V::ZeroVector,GWhiteTexture);
+    Glass.BlendMode=SE_BLEND_Translucent;
+    Glass.TriangleList.Reset(600);
+    auto Tri=[&](V A,V B,V C,FLinearColor CA,FLinearColor CB,FLinearColor CC)
+    {
+        auto& T=Glass.TriangleList.AddDefaulted_GetRef();
+        T.V0_Pos=Eye+A*S; T.V1_Pos=Eye+B*S; T.V2_Pos=Eye+C*S;
+        T.V0_UV=T.V1_UV=T.V2_UV=V::ZeroVector;
+        T.V0_Color=CA; T.V1_Color=CB; T.V2_Color=CC;
+    };
+    auto Stroke=[&](V A,V B,double Width,FLinearColor Color)
+    {
+        const V Dir=(B-A).GetSafeNormal();
+        const V N=V(-Dir.Y,Dir.X)*(.5*Width);
+        A-=Dir*.35; B+=Dir*.35;
+        Tri(A-N,A+N,B+N,Color,Color,Color);
+        Tri(B+N,B-N,A-N,Color,Color,Color);
+    };
+
+    // Soft falloff across the combiner keeps white snow and bright sky from
+    // washing out the route without a hard rectangular panel.
+    constexpr int32 Slices=28;
+    const V Mid(46.,-38.);
+    V Prev(192.,-38.);
+    const FLinearColor Ink(.002f,.013f,.025f,.63f), Edge(.002f,.013f,.025f,0.f);
+    for (int32 I=1;I<=Slices;++I)
+    {
+        const double Angle=2.*UE_DOUBLE_PI*I/Slices;
+        const V Next=Mid+V(146.*FMath::Cos(Angle),83.*FMath::Sin(Angle));
+        Tri(Mid,Prev,Next,Ink,Edge,Edge);
+        Prev=Next;
+    }
+
+    // Ground in metres -> perspective plane -> shallow cylindrical glass.
+    // Keep the projection in the vehicle frame even when sliding sideways.
+    auto Project=[](FVector2f P)
+    {
+        const float Depth=1.f/(1.f-.006f*P.Y);
+        const float X=P.X*1.15f*Depth;
+        return FVector2f(X,P.Y*Depth+.00065f*X*X+.046f*X);
+    };
+    const FLinearColor Grid(.19f,.77f,.94f,.22f);
+    for (float Y : {-12.f,-40.f,-86.f,-166.f})
+    {
+        float Extent=46.f-.065f*Y;
+        V A(Project({-Extent,Y}));
+        for (int32 I=1;I<=6;++I)
+        {
+            const V B(Project({Extent*(I/3.f-1.f),Y}));
+            Stroke(A,B,1.,Grid);
+            A=B;
+        }
+    }
+    for (float X : {-38.f,-19.f,19.f,38.f})
+        Stroke(V(Project({X,8.f})),V(Project({X,-191.f})),.95,Grid);
+
+    struct FStroke { V A,B; float Width,Opacity; bool bAhead; };
+    constexpr int32 Samples=70;
+    TArray<FStroke,TInlineAllocator<Samples>> Route;
+    ApexRouteMap::Trace(*Car,{0.f,0.f},{.01f,.01f},{-165.f,-252.f},{165.f,20.f},
+        2000.,26000.,Samples,[&](FVector2f A,FVector2f B,double Station,float Progress)
+        {
+            A=Project(A); B=Project(B);
+            if (!ApexRouteMap::ClipSegment(A,B,-60.f,-100.f,60.f,19.f)) return;
+            const float Depth=FMath::Clamp(1.f+.006f*(A.Y+B.Y)*.5f,.40f,1.f);
+            const float Alpha=(1.f-FMath::SmoothStep(.69f,1.f,Progress))*
+                (1.f-FMath::SmoothStep(46.f,62.f,FMath::Abs(A.X)));
+            Route.Add({V(A),V(B),8.f*Depth,Alpha,Station>=Car->RoadStation()});
+        });
+    // Draw farther road first so the approaching leg wins at a hairpin.
+    for (int32 Layer=0;Layer<3;++Layer)
+    {
+        for (int32 I=Route.Num()-1;I>=0;--I)
+        {
+            const FStroke& Seg=Route[I];
+            FLinearColor Color=Layer==0 ? Shade : Layer==1 ? Cyan : Ice;
+            Color.A*=Seg.Opacity*(Seg.bAhead ? 1.f : .35f);
+            Stroke(Seg.A,Seg.B,Layer==0 ? Seg.Width+4. : Layer==1 ? Seg.Width : Seg.Width*.40,Color);
+        }
+    }
+
+    // Two facets around the exact driver origin, with a contrasting silhouette.
+    for (double Side : {-1.,1.})
+    {
+        const FLinearColor Tip=Side<0. ? Ice : Cyan;
+        Tri({0.,-16.},{Side*13.,11.},{0.,6.},Shade,Shade,Shade);
+        Tri({0.,-12.},{Side*9.,8.},{0.,4.},Ice,Tip,Tip);
+    }
+    // The upcoming bend stays readable even when it is beyond the projection.
+    const FLinearColor Cue=bClose ? Amber : Ice;
+    const double D=Turn.Direction;
+    const V Arrow(109.,-75.);
+    for (int32 Pass=0;Pass<2;++Pass)
+    {
+        const FLinearColor Color=Pass ? Cue : Shade;
+        const float Width=Pass ? 4.f : 7.f;
+        const V Tip=Arrow+V(D*12.,-10.);
+        const V Elbow=Arrow+V(-D*8.,-10.);
+        Stroke(Elbow,Arrow+V(-D*8.,10.),Width,Color);
+        if (D!=0.) Stroke(Elbow,Tip,Width,Color);
+        for (double Side : {-1.,1.})
+            Stroke(Tip,Tip+(D==0. ? V(Side*8.,8.) : V(-D*8.,Side*8.)),Width,Color);
+    }
+    Canvas->DrawItem(Glass);
+
+    if (!GEngine) return;
+    auto Label=[&](const FString& Value,float Y,UFont* Font,float Size,FLinearColor Color)
+    {
+        if (!Font) return;
+        float W=0.f,H=0.f;
+        GetTextSize(Value,W,H,Font,Size*S);
+        const float X=EyeX+109.f*S-W*.5f, Top=EyeY+Y*S-H*.5f;
+        for (V Offset : {V(-1.,0.),V(1.,0.),V(0.,-1.),V(0.,1.5)})
+            DrawText(Value,Shade,X+float(Offset.X)*S,Top+float(Offset.Y)*S,Font,Size*S);
+        DrawText(Value,Color,X,Top,Font,Size*S);
+    };
+    const FString Instruction=Turn.Direction==0 ? TEXT("直行") : Turn.Metres==0 ?
+        (Turn.Direction<0 ? TEXT("左弯") : TEXT("右弯")) : FString::Printf(TEXT("%d m"),Turn.Metres);
+    Label(Instruction,-47.f,GEngine->GetLargeFont(),1.45f,Cue);
+    const double Station=AApexPlayerController::DisplayStationCm(Car->RoadStation());
+    const int32 Region=ApexRegions::Index(Station);
+    Label(FString::Printf(TEXT("%02d  %s"),Region+1,ApexRegions::Name(Region)),-21.f,GEngine->GetSmallFont(),1.06f,Cyan);
+    Label(FString::Printf(TEXT("%.2f KM"),Station*.00001),-3.f,GEngine->GetSmallFont(),.95f,Ice);
 }
 
 void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
@@ -235,40 +321,25 @@ void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
     const float MapW = 166.f * Scale;
     const float MapH = 166.f * Scale;
 
-    // Compact translucent radar glass backdrop + crisp hairline frame.
-    DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.44f), MapX, MapY, MapW, MapH);
-
-    const FLinearColor BorderCol(1.f, 1.f, 1.f, 0.18f);
-    DrawLine(MapX, MapY, MapX + MapW, MapY, BorderCol, 1.f * Scale);
-    DrawLine(MapX + MapW, MapY, MapX + MapW, MapY + MapH, BorderCol, 1.f * Scale);
-    DrawLine(MapX + MapW, MapY + MapH, MapX, MapY + MapH, BorderCol, 1.f * Scale);
-    DrawLine(MapX, MapY + MapH, MapX, MapY, BorderCol, 1.f * Scale);
-
-    // Subtle amber corner accents.
-    const float Corner = 10.f * Scale;
-    const FLinearColor Accent(1.f, 0.58f, 0.16f, 0.82f);
-    DrawLine(MapX, MapY, MapX + Corner, MapY, Accent, 2.f * Scale);
-    DrawLine(MapX, MapY, MapX, MapY + Corner, Accent, 2.f * Scale);
-    DrawLine(MapX + MapW - Corner, MapY + MapH, MapX + MapW, MapY + MapH, Accent, 2.f * Scale);
-    DrawLine(MapX + MapW, MapY + MapH - Corner, MapX + MapW, MapY + MapH, Accent, 2.f * Scale);
+    DrawPanel(MapX, MapY, MapW, MapH, Scale);
+    DrawCorner(MapX, MapY, 10.f, 10.f, Scale);
+    DrawCorner(MapX+MapW, MapY+MapH, -10.f, -10.f, Scale);
 
     // Minimal header strip inside top of minimap card.
     UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
     if (SmallFont)
     {
-        static const TCHAR* Seasons[ApexSeasons::Count] = { TEXT("SPRING"), TEXT("SUMMER"), TEXT("AUTUMN"), TEXT("WINTER") };
-        const int32 SeasonIdx = ApexSeasons::Clamp(Car->CurrentSeason());
-        const FString Header = FString::Printf(TEXT("ROUTE  |  %s"), Seasons[SeasonIdx]);
-        DrawText(Header, FLinearColor(0.88f, 0.92f, 0.97f, 0.78f), MapX + 9.f * Scale, MapY + 6.f * Scale, SmallFont, 0.72f * Scale);
+        const double Station = AApexPlayerController::DisplayStationCm(Car->RoadStation());
+        const int32 Region = ApexRegions::Index(Station);
+        const FString Header = FString::Printf(TEXT("%02d  %s"), Region + 1, ApexRegions::Name(Region));
+        const FString Distance = FString::Printf(TEXT("%.2f KM"), Station * .00001);
+        float W = 0.f, H = 0.f;
+        GetTextSize(Distance, W, H, SmallFont, .80f * Scale);
+        DrawText(Header, FLinearColor::White, MapX + 9.f * Scale, MapY + 5.f * Scale, SmallFont, .84f * Scale);
+        DrawText(Distance, FLinearColor(1.f, .72f, .36f), MapX + MapW - W - 9.f * Scale, MapY + 5.f * Scale, SmallFont, .80f * Scale);
     }
 
     // Sample by distance along the route so both legs of a hairpin are visible.
-    const FVector CarLoc = Car->GetActorLocation();
-    const FVector Fwd3D = Car->GetActorForwardVector();
-    FVector2D Fwd(Fwd3D.X, Fwd3D.Y);
-    if (!Fwd.Normalize()) Fwd = FVector2D(1.f, 0.f);
-    const FVector2D Right(-Fwd.Y, Fwd.X);
-
     const float OriginX = MapX + MapW * 0.5f;
     const float OriginY = MapY + MapH * 0.73f;
     const float CmToPx = (MapH * 0.62f) / 37000.f;
@@ -279,55 +350,19 @@ void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
     const float ClipMaxY = MapY + MapH - 8.f * Scale;
 
     constexpr int32 Samples = 72;
-    constexpr double BackDistCm = -9000.0;
+    constexpr double BackDistCm = 9000.0;
     constexpr double AheadDistCm = 52000.0;
 
-    TArray<FVector2f> ScreenPts;
-    TArray<float> Curvatures;
-    ScreenPts.Reserve(Samples + 1);
-    Curvatures.Reserve(Samples + 1);
-
-    for (int32 I = 0; I <= Samples; ++I)
-    {
-        const double T = double(I) / double(Samples);
-        const double Station = Car->RoadStation() + FMath::Lerp(BackDistCm, AheadDistCm, T);
-        const FVector Offset = AApexRoad::RoadPointAt(Station) - CarLoc;
-        const double Dx = Offset.X;
-        const double Dy = Offset.Y;
-        const double ForwardCm = Dx * Fwd.X + Dy * Fwd.Y;
-        const double RightCm = Dx * Right.X + Dy * Right.Y;
-
-        ScreenPts.Add(FVector2f(
-            OriginX + float(RightCm) * CmToPx,
-            OriginY - float(ForwardCm) * CmToPx));
-
-        const float Bend = FMath::Clamp(float(FMath::Abs(AApexRoad::CurvatureAt(Station))*5500.), 0.f, 1.f);
-        Curvatures.Add(Bend);
-    }
-
-    // Collect all clipped route segments first so we render in two clean passes:
-    // Pass 1 draws the full dark casing underneath, Pass 2 draws the continuous
-    // luminous road ribbon on top (preventing segment overdraw / dotted gaps).
-    struct FRouteSeg
-    {
-        FVector2f A;
-        FVector2f B;
-        float Fade;
-        float Bend;
-    };
-    TArray<FRouteSeg> Segs;
-    Segs.Reserve(Samples);
-
-    for (int32 I = 0; I < Samples; ++I)
-    {
-        FVector2f A = ScreenPts[I];
-        FVector2f B = ScreenPts[I + 1];
-        if (!ClipSegment(A, B, ClipMinX, ClipMinY, ClipMaxX, ClipMaxY)) continue;
-
-        const float Progress = float(I) / float(Samples);
-        const float Fade = 1.f - FMath::Square(FMath::Max(0.f, (Progress - 0.55f) / 0.45f)) * 0.60f;
-        Segs.Add({ A, B, Fade, Curvatures[I] });
-    }
+    struct FRouteSeg { FVector2f A, B; float Fade, Bend; };
+    TArray<FRouteSeg, TInlineAllocator<Samples>> Segs;
+    ApexRouteMap::Trace(*Car, {OriginX, OriginY}, {CmToPx, CmToPx},
+        {ClipMinX, ClipMinY}, {ClipMaxX, ClipMaxY}, BackDistCm, AheadDistCm, Samples,
+        [&](FVector2f A, FVector2f B, double Station, float Progress)
+        {
+            const float Fade = 1.f - FMath::Square(FMath::Max(0.f, (Progress-.55f)/.45f))*.60f;
+            const float Bend = FMath::Clamp(float(FMath::Abs(AApexRoad::CurvatureAt(Station))*5500.), 0.f, 1.f);
+            Segs.Add({A, B, Fade, Bend});
+        });
 
     // Pass 1: continuous dark outer road casing.
     for (const FRouteSeg& Seg : Segs)
@@ -357,7 +392,6 @@ void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
     DrawLine(LeftWing.X, LeftWing.Y, Tail.X, Tail.Y, FLinearColor(0.98f, 0.99f, 1.f, 0.95f), 1.8f * Scale);
     DrawLine(RightWing.X, RightWing.Y, Tail.X, Tail.Y, FLinearColor(0.98f, 0.99f, 1.f, 0.95f), 1.8f * Scale);
 
-    // Subtle car model caption directly beneath minimap (only in Driving).
     if (SmallFont)
     {
         const FString Caption = Car->ModelName().ToUpper();

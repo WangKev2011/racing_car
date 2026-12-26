@@ -1,0 +1,18 @@
+{
+  "id": "flower_ursinia",
+  "name": "Flower Ursinia",
+  "authors": {
+    "Jenelle van Heerden": "photography",
+    "Rico Cilliers": "modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/flower_ursinia",
+  "resolution": "2k",
+  "gltf": "flower_ursinia_2k.gltf",
+  "include_urls": {
+    "textures/flower_ursinia_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_nor_gl_2k.jpg",
+    "flower_ursinia.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_ursinia/flower_ursinia.bin",
+    "textures/flower_ursinia_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_diff_2k.jpg",
+    "textures/flower_ursinia_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_arm_2k.jpg"
+  }
+}

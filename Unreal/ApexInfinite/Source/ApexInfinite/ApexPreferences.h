@@ -4,6 +4,7 @@
 #include "ApexPreferences.generated.h"
 
 class UPlayerInput;
+class FConfigFile;
 
 USTRUCT()
 struct FApexMix
@@ -32,10 +33,14 @@ public:
     UPROPERTY(Config) FApexMix Mix;
     UPROPERTY(Config) bool bMuted=false;
     UPROPERTY(Config) bool bSunShadows=true;
-    UPROPERTY(Config) bool bRayReflections=false;
+    // Both keys are saved explicitly. A legacy profile only has bRayReflections.
+    UPROPERTY(Config) bool bRayReflections=true;
+    UPROPERTY(Config) bool bRayLighting=true;
     UPROPERTY(Config) TMap<FName,FKey> KeyOverrides;
 
     static TConstArrayView<FApexBinding> Bindings();
+    virtual void PostInitProperties() override;
+    void LoadRayTracingPreference(const FConfigFile& Config);
     FKey KeyFor(FName Name) const;
     FString KeyLabel(FName Name) const;
     bool AssignKey(FName Name,FKey Key,FString& Error);

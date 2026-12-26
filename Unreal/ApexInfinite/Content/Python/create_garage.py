@@ -27,7 +27,7 @@ def mesh(name, asset, xyz, scale=(1,1,1)):
     actor.static_mesh_component.set_static_mesh(unreal.load_asset(asset))
     actor.set_actor_scale3d(unreal.Vector(*scale))
     return actor
-car = mesh("Aventador SVJ", "/Game/Cars/aventador/SM_aventador", (0,0,0))
+car = mesh("Bugatti Divo", "/Game/Cars/divo/SM_divo", (0,0,0))
 floor = mesh("Studio floor", "/Engine/BasicShapes/Cube", (0,0,-10), (48,48,.20))
 # Dark satin floor and matching photographic environment for the glazing.
 surface = assets.create_asset("MI_ShowFloor", "/Game/Studio", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())

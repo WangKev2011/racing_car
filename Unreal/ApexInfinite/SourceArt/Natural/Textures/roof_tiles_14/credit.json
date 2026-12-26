@@ -1,0 +1,17 @@
+﻿{
+  "id": "roof_tiles_14",
+  "name": "Roof Tiles 14",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/roof_tiles_14",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "roof_tiles_14_diffuse_2k.jpg",
+    "nor_dx": "roof_tiles_14_nor_dx_2k.jpg",
+    "arm": "roof_tiles_14_arm_2k.jpg",
+    "Rough": "roof_tiles_14_rough_2k.jpg",
+    "AO": "roof_tiles_14_ao_2k.jpg"
+  }
+}

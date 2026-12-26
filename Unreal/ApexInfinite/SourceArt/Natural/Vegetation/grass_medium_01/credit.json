@@ -1,0 +1,18 @@
+{
+  "id": "grass_medium_01",
+  "name": "Grass Medium 01",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/grass_medium_01",
+  "resolution": "2k",
+  "gltf": "grass_medium_01_2k.gltf",
+  "include_urls": {
+    "textures/grass_medium_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_nor_gl_2k.jpg",
+    "textures/grass_medium_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_diff_2k.jpg",
+    "textures/grass_medium_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_arm_2k.jpg",
+    "grass_medium_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_medium_01/grass_medium_01.bin"
+  }
+}

@@ -1,0 +1,17 @@
+﻿{
+  "id": "brown_mud_leaves_01",
+  "name": "Brown Mud Leaves 01",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/brown_mud_leaves_01",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "brown_mud_leaves_01_diffuse_2k.jpg",
+    "nor_dx": "brown_mud_leaves_01_nor_dx_2k.jpg",
+    "arm": "brown_mud_leaves_01_arm_2k.jpg",
+    "Rough": "brown_mud_leaves_01_rough_2k.jpg",
+    "AO": "brown_mud_leaves_01_ao_2k.jpg"
+  }
+}

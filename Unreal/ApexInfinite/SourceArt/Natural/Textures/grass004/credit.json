@@ -1,0 +1,10 @@
+﻿{
+    "license":  "CC0",
+    "maps":  [
+                 "grass004_diffuse_2k.jpg",
+                 "grass004_nor_dx_2k.jpg"
+             ],
+    "url":  "https://ambientcg.com/view?id=Grass004",
+    "id":  "Grass004",
+    "resolution":  "2K"
+}

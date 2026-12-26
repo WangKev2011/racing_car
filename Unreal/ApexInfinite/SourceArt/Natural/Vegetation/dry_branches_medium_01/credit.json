@@ -1,0 +1,17 @@
+{
+  "id": "dry_branches_medium_01",
+  "name": "Dry Branches Medium 01",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/dry_branches_medium_01",
+  "resolution": "2k",
+  "gltf": "dry_branches_medium_01_2k.gltf",
+  "include_urls": {
+    "textures/dry_branches_medium_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_nor_gl_2k.jpg",
+    "textures/dry_branches_medium_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_arm_2k.jpg",
+    "textures/dry_branches_medium_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_diff_2k.jpg",
+    "dry_branches_medium_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dry_branches_medium_01/dry_branches_medium_01.bin"
+  }
+}

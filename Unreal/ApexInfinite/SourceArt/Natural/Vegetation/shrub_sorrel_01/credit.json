@@ -1,0 +1,17 @@
+{
+  "id": "shrub_sorrel_01",
+  "name": "Shrub Sorrel 01",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/shrub_sorrel_01",
+  "resolution": "2k",
+  "gltf": "shrub_sorrel_01_2k.gltf",
+  "include_urls": {
+    "textures/shrub_sorrel_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_diff_2k.jpg",
+    "shrub_sorrel_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin",
+    "textures/shrub_sorrel_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_arm_2k.jpg",
+    "textures/shrub_sorrel_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_nor_gl_2k.jpg"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "apex-infinite-asset-tools",
+  "private": true,
+  "type": "module",
+  "description": "Offline UE source mesh generation and simplification",
+  "dependencies": {
+    "meshoptimizer": "1.1.1",
+    "three": "0.187.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "fern_02",
+  "name": "Fern 02",
+  "authors": {
+    "Rob Tuytel": "scanning",
+    "Rico Cilliers": "modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/fern_02",
+  "resolution": "2k",
+  "gltf": "fern_02_2k.gltf",
+  "include_urls": {
+    "textures/fern_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_diff_2k.jpg",
+    "textures/fern_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_arm_2k.jpg",
+    "fern_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+    "textures/fern_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_nor_gl_2k.jpg"
+  }
+}

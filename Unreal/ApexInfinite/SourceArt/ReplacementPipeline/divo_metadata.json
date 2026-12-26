@@ -1,0 +1,223 @@
+{
+  "id": "divo",
+  "display_name": "Bugatti Divo",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/bugati-divo/source/divo.blend",
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/divo.glb",
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0.0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.1922,
+    "length_z": 4.641,
+    "height_y": 1.2679,
+    "wheelbase_m": 2.719,
+    "front_track_m": 1.622,
+    "rear_track_m": 1.6226,
+    "applied_uniform_scale_from_blend": 0.09881
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.0961,
+      0.0,
+      -2.3205
+    ],
+    "max": [
+      1.0961,
+      1.2679,
+      2.3205
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": "SteeringWheel",
+    "steering_center_gltf": [
+      -0.39115,
+      0.812,
+      -0.529
+    ],
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Tire",
+      "Rim",
+      "BrakeRotor",
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "glass": [
+      "Glass_Windows",
+      "Glass_LampLens"
+    ],
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightEmissive"
+    ],
+    "all_materials": [
+      "BodyPaint",
+      "BrakeCaliper",
+      "CarbonWeave_Exterior",
+      "CarbonWeave_Interior",
+      "Divo_AlloyRim",
+      "Divo_Badges",
+      "Divo_BrakeDisc",
+      "Divo_DarkTrim",
+      "Divo_Interior",
+      "Divo_LampChrome",
+      "Divo_Tire",
+      "Divo_TrimGrille",
+      "Glass_LampLens",
+      "Glass_Windows",
+      "HeadlightEmissive",
+      "LicensePlate",
+      "TaillightEmissive"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.81102,
+        0.3762,
+        -1.33115
+      ],
+      "center_blender": [
+        -0.81102,
+        1.33115,
+        0.3762
+      ],
+      "radius_m": 0.37581,
+      "width_m": 0.38767,
+      "ground_contact_y_gltf": 0.00039
+    },
+    "FR": {
+      "center_gltf": [
+        0.81102,
+        0.3762,
+        -1.33115
+      ],
+      "center_blender": [
+        0.81102,
+        1.33115,
+        0.3762
+      ],
+      "radius_m": 0.37581,
+      "width_m": 0.38767,
+      "ground_contact_y_gltf": 0.00039
+    },
+    "RL": {
+      "center_gltf": [
+        -0.8113,
+        0.39478,
+        1.38786
+      ],
+      "center_blender": [
+        -0.8113,
+        -1.38786,
+        0.39478
+      ],
+      "radius_m": 0.39478,
+      "width_m": 0.40724,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RR": {
+      "center_gltf": [
+        0.8113,
+        0.39478,
+        1.38786
+      ],
+      "center_blender": [
+        0.8113,
+        -1.38786,
+        0.39478
+      ],
+      "radius_m": 0.39478,
+      "width_m": 0.40724,
+      "ground_contact_y_gltf": 0.0
+    }
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0.0,
+      2.38,
+      6.25
+    ],
+    "hood": [
+      0.0,
+      0.96,
+      -1.05
+    ],
+    "cockpit": [
+      -0.39,
+      1.02,
+      0.08
+    ],
+    "cinematic_offset": [
+      5.2,
+      3.1,
+      5.2
+    ],
+    "look_height": 0.78
+  },
+  "exhaust_tips_gltf": [
+    [
+      -0.22,
+      0.27,
+      2.28,
+      0.042
+    ],
+    [
+      -0.08,
+      0.27,
+      2.28,
+      0.042
+    ],
+    [
+      0.08,
+      0.27,
+      2.28,
+      0.042
+    ],
+    [
+      0.22,
+      0.27,
+      2.28,
+      0.042
+    ]
+  ],
+  "geometry_stats": {
+    "source_tris": 332244,
+    "duplicate_wheel_caliper_tris_removed": 20430,
+    "exported_tris": 222573,
+    "exported_verts": 211373,
+    "glb_size_bytes": 10031856,
+    "glb_size_mb": 9.567,
+    "embedded_images": 9
+  },
+  "textures_resolved": {
+    "Divo_LampChrome/HeadlightEmissive": "textures/1.png (512px JPEG embedded)",
+    "Divo_Badges": "textures/2.png (512px JPEG embedded)",
+    "Divo_TrimGrille": "textures/3.png (64x32 PNG embedded)",
+    "Divo_Tire/Divo_AlloyRim/Divo_BrakeDisc": "textures/4+5.png (1024px JPEG embedded) + textures/4+5.1.png (512px roughness derived)",
+    "CarbonWeave_Exterior/Interior": "textures/6+7+14+15+16.png (128px PNG embedded) + textures/6+7+14+15+16.1.png (128px roughness derived)",
+    "Divo_Interior": "textures/18.png (512px JPEG embedded) + textures/18.1.png (512px roughness derived)"
+  },
+  "limitations": [
+    "Source divo.blend stored world coordinates at ~10.15 units per meter with negative uniform object scales (-10.15..-11.23), -Y forward, and corrupted NinjaRipper custom split normals; rotated 180 deg Z, applied transforms to restore outward triangle winding, cleared custom split normals with angle-based smooth/sharp shading, and scaled uniformly by ~0.09881 to real Bugatti Divo length 4.641 m.",
+    "Excluded scene point/area lights and the duplicate inner cabin glass mesh (object '19' cabin layer) to prevent double-alpha sorting artifacts while keeping front projector lenses.",
+    "Source combined axle wheel meshes ('4' rear, '5' front) and brake calipers ('8'+'10' rear, '9'+'11' front) were deduplicated and split by axle, left/right side, and UV region into Wheel_FL/FR/RL/RR pivot hubs with Tire, Rim, BrakeRotor, and BrakeCaliper children.",
+    "The original steering wheel was extracted from the interior and carbon trim islands at the inclined column pivot.",
+    "Supplied .1.png maps were converted to glTF roughness channels rather than raw normal maps because their RGB channels encode material/gloss masks rather than tangent-space normals."
+  ]
+}

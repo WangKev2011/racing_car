@@ -1,5 +1,12 @@
 #include "ApexRoad.h"
+#include "ApexAkinaFoliage.h"
+#include "ApexRegions.h"
+#include "ApexWetland.h"
+#include "ApexSnowPeaks.h"
+#include "ApexPassDetails.h"
+#include "ApexStructureCollision.h"
 #include "Algo/BinarySearch.h"
+#include "Containers/StaticArray.h"
 #include "ApexSeasons.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -7,17 +14,18 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
 #include "ApexRoadPath.h"
+#include <initializer_list>
 
 namespace
 {
 constexpr double ApexPi = 3.14159265358979323846;
-constexpr double ZoneLenM = 1000.0;
 constexpr double CycleLenM = 9000.0;
-constexpr double BlendHalfM = 90.0;
+
 constexpr double ChunkLenCm = 20000.0;   // streaming cell, 200 m
 constexpr double PropChunkCm = 10000.0;  // deterministic prop chunk, 100 m
 constexpr int32 SeedInt = 20260417;
@@ -34,6 +42,19 @@ FLinearColor LerpColor(const FLinearColor& A, const FLinearColor& B, double T)
 FLinearColor MulColor(const FLinearColor& C, double S)
 {
     return FLinearColor(C.R * float(S), C.G * float(S), C.B * float(S), 1.f);
+}
+// Normalise a palette hue to unit luminance and soften it toward white so
+// photographic foliage textures keep their natural chroma while still
+// carrying the seasonal / zone colour identity through per-instance tinting.
+FLinearColor TintFromHue(const FLinearColor& Source, double Variation, double Strength = 0.62)
+{
+    const double Lum = FMath::Max(0.02, 0.2126 * Source.R + 0.7152 * Source.G + 0.0722 * Source.B);
+    auto Ch = [&](double C)
+    {
+        const double H = FMath::Clamp(C / Lum, 0.15, 2.6);
+        return float(FMath::Clamp(1.0 + (H - 1.0) * Strength, 0.12, 2.6) * Variation);
+    };
+    return FLinearColor(Ch(Source.R), Ch(Source.G), Ch(Source.B), 1.f);
 }
 double SmoothStep(double E0, double E1, double X)
 {
@@ -133,52 +154,52 @@ const FLook& LookAt(int32 Index)
 {
     static const FLook Looks[] = {
         // 0 spring plains (blossom)
-        {Hex(0xfff1d6),3.05,32,47, Hex(0xcfe4ff),Hex(0x6f9c62),0.58, Hex(0xd8e9f6),0.0019, Hex(0xffffff),Hex(0xc6d5e8),
+        {Hex(0xfff1d6),3.05,34.2,47.9, Hex(0xcfe4ff),Hex(0x6f9c62),0.58, Hex(0xd8e9f6),0.0019, Hex(0xffffff),Hex(0xc6d5e8),
          Hex(0x6b913e),Hex(0x9ab458),Hex(0xb2b667),Hex(0xc5b278),Hex(0x8f8882),Hex(0xf2f6fb),Hex(0x93836f),
          Hex(0xff9cc6),Hex(0xffd0e2),Hex(0x729844), Hex(0x2f8060),Hex(0x3f9670),Hex(0x58a880),
          Hex(0x5fb84e),Hex(0xff78ae),Hex(0xffe98a),Hex(0x4f9a5c),Hex(0x52ab52), Hex(0xd6e4f2),Hex(0xbdb4d6),0.30,0.72},
         // 1 spring mountain
-        {Hex(0xfff4e0),2.85,52,41, Hex(0xc6e0f8),Hex(0x4f8256),0.62, Hex(0xcfe6ef),0.0026, Hex(0xf8fcff),Hex(0xbfd0de),
+        {Hex(0xfff4e0),2.85,34.2,45, Hex(0xc6e0f8),Hex(0x4f8256),0.62, Hex(0xcfe6ef),0.0026, Hex(0xf8fcff),Hex(0xbfd0de),
          Hex(0x35853f),Hex(0x61ad50),Hex(0x22623a),Hex(0xa6dd82),Hex(0x8a8682),Hex(0xf2f6fb),Hex(0x857f75),
          Hex(0x6cc65e),Hex(0x3f9e52),Hex(0xb4e784), Hex(0x186a4a),Hex(0x268858),Hex(0x40a070),
          Hex(0x4fae60),Hex(0xfff0a8),Hex(0xffb6d2),Hex(0x4f9a5c),Hex(0x4fa65c), Hex(0xc4dce8),Hex(0x93aec2),0.95,1.0},
         // 2 spring lake
-        {Hex(0xfff9e4),3.15,24,53, Hex(0xd0eeff),Hex(0x5f9f8c),0.60, Hex(0xd0edf0),0.0017, Hex(0xffffff),Hex(0xc4d9e6),
+        {Hex(0xfff9e4),3.15,34.2,48.5, Hex(0xd0eeff),Hex(0x5f9f8c),0.60, Hex(0xd0edf0),0.0017, Hex(0xffffff),Hex(0xc4d9e6),
          Hex(0x46a75c),Hex(0x78c572),Hex(0xf286b0),Hex(0xffbcdc),Hex(0x8f9894),Hex(0xf2f7fb),Hex(0x929786),
          Hex(0x7fd274),Hex(0xffc2dc),Hex(0x4bb37e), Hex(0x2f8872),Hex(0x3f9e82),Hex(0x58b294),
          Hex(0x5cba72),Hex(0xff8cbc),Hex(0xfff2b0),Hex(0x4f9a5c),Hex(0x62b884), Hex(0xc8e4ee),Hex(0xa6c1d8),0.20,0.70},
         // 3 summer plains (wheat)
-        {Hex(0xfff3cc),3.40,38,60, Hex(0xc8e2ff),Hex(0xa88f44),0.60, Hex(0xcde4f6),0.0019, Hex(0xffffff),Hex(0xbdd0e4),
+        {Hex(0xfff3cc),3.40,35.9,44, Hex(0xc8e2ff),Hex(0xa88f44),0.60, Hex(0xcde4f6),0.0019, Hex(0xffffff),Hex(0xbdd0e4),
          Hex(0xb98f26),Hex(0xd4a934),Hex(0x6aa845),Hex(0xe3b944),Hex(0x9a917e),Hex(0xf2f6fb),Hex(0xa78f60),
          Hex(0x4f9e3e),Hex(0x74bd4c),Hex(0x348a3e), Hex(0x2f7f52),Hex(0x1f6e44),Hex(0x4a9460),
          Hex(0xc9a83a),Hex(0xffd24a),Hex(0xffe38a),Hex(0x5f9c50),Hex(0x7a9a42), Hex(0xc2daf0),Hex(0xa4bcda),0.20,0.72},
-        // 4 summer mountain
-        {Hex(0xfff6dc),3.35,48,56, Hex(0xbfdcff),Hex(0x447a58),0.62, Hex(0xc4e2f4),0.0025, Hex(0xffffff),Hex(0xb6c9e0),
-         Hex(0x2f7c3f),Hex(0x5aa84f),Hex(0x1d5c34),Hex(0x98d47e),Hex(0x807d7a),Hex(0xf2f7fc),Hex(0x7f7a70),
+        // 4 flooded rainforest, sun breaking through morning haze
+        {Hex(0xffe7bb),3.56,35.9,24, Hex(0xbfdee4),Hex(0x356b58),0.72, Hex(0x98ccc6),0.0065, Hex(0xffffff),Hex(0xb6c9e0),
+         Hex(0x28694b),Hex(0x589456),Hex(0x174a37),Hex(0x90be6e),Hex(0x807d7a),Hex(0xf2f7fc),Hex(0x7f7a70),
          Hex(0x2f9c50),Hex(0x5cc25c),Hex(0x1f864c), Hex(0x12603f),Hex(0x217c4f),Hex(0x38925f),
          Hex(0x49a852),Hex(0xffd24a),Hex(0xff8a5a),Hex(0x4f9a5c),Hex(0x3f9550), Hex(0xb6d4ec),Hex(0x7f9fc4),1.0,1.0},
-        // 5 summer desert
-        {Hex(0xfff5e4),3.20,28,43, Hex(0xd6e6fa),Hex(0xb19b7d),0.60, Hex(0xdcccb8),0.0023, Hex(0xffeccb),Hex(0xe8c193),
-         Hex(0xc5a47c),Hex(0xdabe97),Hex(0xa57a55),Hex(0xe0bd91),Hex(0x976e55),Hex(0xdab797),Hex(0xb79977),
-         Hex(0x8a9a4a),Hex(0xa08a48),Hex(0x6f8c42), Hex(0x5a7a45),Hex(0x4a6a3a),Hex(0x708a50),
-         Hex(0xbb9645),Hex(0xff7f3a),Hex(0xffb84a),Hex(0x3f8f4e),Hex(0x998a48), Hex(0xf2cd96),Hex(0xc99258),0.0,0.88},
+        // 5 summer desert: warm late-afternoon golden hour over the dunes
+        {Hex(0xffdcae),5.40,35.7,26, Hex(0xd4d4ee),Hex(0xd08a58),1.00, Hex(0xecc49a),0.0024, Hex(0xffe0bc),Hex(0xd09a6c),
+         Hex(0xd08c58),Hex(0xe6b078),Hex(0xb2653c),Hex(0xe8b678),Hex(0xa85f3c),Hex(0xe8c2a0),Hex(0xbc8458),
+         Hex(0x8a9a4a),Hex(0xb08a48),Hex(0x6f8c42), Hex(0x5a7a45),Hex(0x4a6a3a),Hex(0x708a50),
+         Hex(0xbb9645),Hex(0xff7f3a),Hex(0xffb84a),Hex(0x5f9a5e),Hex(0x998a48), Hex(0xf2cd96),Hex(0xc99258),0.0,0.88},
         // 6 autumn plains (maple)
-        {Hex(0xffd28e),2.95,40,29, Hex(0xd6d6ec),Hex(0xa87a48),0.60, Hex(0xf0d0aa),0.0024, Hex(0xffecd2),Hex(0xd9b696),
+        {Hex(0xffd28e),4.20,37.5,24, Hex(0xd6d6ec),Hex(0xa87a48),0.95, Hex(0xf0d0aa),0.0024, Hex(0xffecd2),Hex(0xd9b696),
          Hex(0xab7c36),Hex(0xcf9a46),Hex(0xc45e2c),Hex(0xdea44a),Hex(0x90806e),Hex(0xf4efe8),Hex(0x99825f),
          Hex(0xff7f2c),Hex(0xd93a24),Hex(0xffb837), Hex(0x536c40),Hex(0x3f5c32),Hex(0x6f7e42),
          Hex(0xbd944a),Hex(0xff6e2e),Hex(0xffc65a),Hex(0x7f7c40),Hex(0xa36c32), Hex(0xecc8a4),Hex(0xd2a17e),0.25,0.72},
         // 7 autumn mountain
-        {Hex(0xffbe78),2.80,46,22, Hex(0xdbc6d2),Hex(0x865a44),0.58, Hex(0xe9bf9a),0.0030, Hex(0xffdcbe),Hex(0xcf9f86),
+        {Hex(0xffcf91),4.65,53.,24, Hex(0xb9ccee),Hex(0x886450),.99, Hex(0xbecadf),0.0032, Hex(0xffdcbe),Hex(0xcf9f86),
          Hex(0x99522e),Hex(0xbd7c3e),Hex(0x6c3f28),Hex(0xd0944c),Hex(0x82705f),Hex(0xf0e6dc),Hex(0x876f5e),
-         Hex(0xd9371f),Hex(0xff7d2c),Hex(0xffb83f), Hex(0x3f5432),Hex(0x5c5c32),Hex(0xc07a2c),
+         Hex(0xf83a1e),Hex(0xff8223),Hex(0xffb44c), Hex(0x294f40),Hex(0x385747),Hex(0x4c6847),
          Hex(0xab743c),Hex(0xff8a48),Hex(0xffc866),Hex(0x7a6c3a),Hex(0x8a5230), Hex(0xe6bc9c),Hex(0xb98468),0.80,1.0},
-        // 8 autumn desert (gobi)
-        {Hex(0xffcc80),3.05,36,27, Hex(0xf0d6b6),Hex(0xb88852),0.60, Hex(0xeecb98),0.0028, Hex(0xffe4c2),Hex(0xd6b18c),
-         Hex(0xcc923e),Hex(0xe0ae60),Hex(0xa3663a),Hex(0xecbc6e),Hex(0xb56a3c),Hex(0xe8b878),Hex(0xac8252),
+        // 8 autumn desert (gobi): low amber sun with violet sky and warm dust haze
+        {Hex(0xffc78a),5.20,35.7,20, Hex(0xd0c8ea),Hex(0xc07e52),0.96, Hex(0xeeba8e),0.0026, Hex(0xffcf9e),Hex(0xc07a5a),
+         Hex(0xd08c48),Hex(0xe6ac5e),Hex(0xb05c34),Hex(0xf0b460),Hex(0xc06a3a),Hex(0xe8b878),Hex(0xb87a48),
          Hex(0xc9923c),Hex(0xb87a32),Hex(0xdcaa48), Hex(0x7a7a40),Hex(0x6a6a38),Hex(0x8f8a48),
-         Hex(0xb98a45),Hex(0xffa44a),Hex(0xffcc78),Hex(0x7a8c4c),Hex(0xa67c3e), Hex(0xe9c696),Hex(0xbe8c5a),0.0,0.88},
+         Hex(0xb98a45),Hex(0xffa44a),Hex(0xffcc78),Hex(0x5f8c4c),Hex(0xa67c3e), Hex(0xe9c696),Hex(0xbe8c5a),0.0,0.88},
         // Winter daylight: warm low sun, cool skylight and patchy snow over dark rock.
-        {Hex(0xffedcf),2.55,38,23, Hex(0xcadcf2),Hex(0xc2cbd2),.66, Hex(0xc0d4e0),.0027, Hex(0xf5f8fa),Hex(0xafc3d5),
+        {Hex(0xffedcf),3.10,32.9,22.6, Hex(0xcadcf2),Hex(0xc2cbd2),.82, Hex(0xc0d4e0),.0024, Hex(0xf5f8fa),Hex(0xafc3d5),
          Hex(0xc0cfdb),Hex(0xe8eceb),Hex(0xa8b9c6),Hex(0xc2bcae),Hex(0x657584),Hex(0xf0f4f5),Hex(0xb7c2cb),
          Hex(0xa0b0af),Hex(0x798f91),Hex(0x667979), Hex(0x4a685e),Hex(0x657f77),Hex(0x99ada8),
          Hex(0xa99f86),Hex(0xc4c8bb),Hex(0xc8cabb),Hex(0x73867d),Hex(0x919c94), Hex(0xcddeea),Hex(0x92a9bd),1.0,1.0},
@@ -192,73 +213,25 @@ struct FZoneDef
     bool bLake;
     int32 UpSide;
 };
-const FZoneDef ZoneDefs[9] = {
-    {0, false, 1},  // spring blossom plains
-    {1, false, 1},  // spring emerald pass
-    {0, true, 1},   // spring lakeside
-    {0, false, 1},  // summer golden fields
-    {1, false, -1}, // summer alpine ridge
-    {2, false, 1},  // summer scorched dunes
-    {0, false, 1},  // autumn maple meadows
-    {1, false, 1},  // autumn crimson ridge
-    {2, false, 1},  // autumn golden gobi
+const FZoneDef ZoneDefs[ApexRegions::Count] = {
+    {1, true, 1},   // Akina: maples, cedars and the approach to the lake
+    {1, true, -1},  // the far shore and alpine pass
+    {2, false, 1},  // dunes and rock
+    {0, false, 1},  // level rainforest floor
 };
-const uint32 ZoneAccents[9] = {0xffb7d5, 0x9fe6a0, 0x7fe3d4, 0xffd35a, 0x5fe08a, 0xff9a4d, 0xff8e4a, 0xff7a5c, 0xffc46b};
-
-int32 PaletteIndex(int32 Zone, int32 Season)
+constexpr int32 Climate[] = {2, ApexSeasons::Winter, 1, 1};
+int32 PaletteIndex(int32 Zone)
 {
-    const FZoneDef& D = ZoneDefs[FMath::Clamp(Zone, 0, 8)];
-    if(Season==ApexSeasons::Winter) return 9;
-    const int32 SeasonBase = Season == 0 ? 0 : Season == 1 ? 3 : 6;
-    if (D.Biome == 2) return Season == 2 ? 8 : 5;
-    if (Season == 0 && D.bLake) return 2;
-    return SeasonBase + (D.Biome == 1 ? 1 : 0);
-}
-int32 ZoneAtSM(double S)
-{
-    const double Sc = FMath::Max(0.0, S);
-    const int32 Z = FMath::FloorToInt(Sc / ZoneLenM) % 9;
-    return Z < 0 ? Z + 9 : Z;
+    static constexpr int32 Palette[] = {7,9,5,4};
+    static_assert(UE_ARRAY_COUNT(Palette) == ApexRegions::Count);
+    return Palette[Zone];
 }
 
-struct FBlend
-{
-    int32 A = 0, B = 0, Zone = 0, Cycle = 0;
-    double T = 0.0, Local = 0.0;
-};
-FBlend ComputeBlend(double SM)
-{
-    FBlend Out;
-    const double Sc = FMath::Max(0.0, SM);
-    const int32 ZIndex = FMath::FloorToInt(Sc / ZoneLenM);
-    const int32 Zone = ((ZIndex % 9) + 9) % 9;
-    const double Local = Sc - double(ZIndex) * ZoneLenM;
-    Out.Zone = Zone;
-    Out.Cycle = FMath::FloorToInt(double(ZIndex) / 9.0);
-    Out.Local = Local;
-    if (Local >= ZoneLenM - BlendHalfM)
-    {
-        Out.A = Zone;
-        Out.B = (Zone + 1) % 9;
-        Out.T = 0.5 * SmoothStep(0.0, BlendHalfM, Local - (ZoneLenM - BlendHalfM));
-    }
-    else if (Local < BlendHalfM && ZIndex > 0)
-    {
-        Out.A = (Zone + 8) % 9;
-        Out.B = Zone;
-        Out.T = 0.5 + 0.5 * SmoothStep(0.0, BlendHalfM, Local);
-    }
-    else
-    {
-        Out.A = Zone;
-        Out.B = Zone;
-        Out.T = 0.0;
-    }
-    return Out;
-}
+using ApexRegions::FBlend;
+FBlend ComputeBlend(double StationM) { return ApexRegions::BlendAt(StationM * 100.); }
 
 /* ------------------------------------------------------------------ */
-/*  Lake and terrain sampler (port of web world-terrain.ts)            */
+/*  Lake and terrain sampler                                           */
 /* ------------------------------------------------------------------ */
 double LakeSurfaceWeight(double SM)
 {
@@ -311,6 +284,10 @@ double MesaField(double S, double Lat, int32 SD)
     }
     return Best;
 }
+// Shared station/lateral positions for the dunes and the pool foundations.
+constexpr double WestPoolS = 5628., WestPoolLat = -32.;
+constexpr double EastPoolS = 6420., EastPoolLat = 33.;
+
 double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
 {
     const FZoneDef& Def = ZoneDefs[Zone];
@@ -319,7 +296,17 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
     // Soft gravel shoulder tucked just below the asphalt edge; the extra drop
     // guarantees terrain never peeks through the road on tight bends.
     double h = -0.035 - 0.030 * SmoothStep(5.8, 8.4, d);
-    if (Def.Biome == 0)
+    if (d <= 8.4) return h; // All biome relief terms start beyond the shoulder.
+    // Open up the lake basin and the start vista. The two hairpin sections
+    // retain the steeper, carved mountain profile.
+    const double Local=PositiveMod(S,CycleLenM);
+    const double Basin=Def.bLake ? SmoothStep(1870.,2070.,Local)*(1.-SmoothStep(2950.,3150.,Local)) : 0.;
+    // The start is a valley floor. Keep the historic run-off profile
+    // and a level terrace for buildings until the climb into the hairpins.
+    const double Climb = Zone == ApexRegions::Akina
+        ? SmoothStep(825., 985., Local > CycleLenM * .5 ? Local - CycleLenM : Local) : 1.;
+    const double Shoulder = h;
+    if (Def.Biome == 0 || Climb < 1.)
     {
         const double Lead = SmoothStep(10.0, 36.0, d);
         const double Hill = SmoothStep(16.0, 80.0, d);
@@ -328,18 +315,12 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
         const double Broad = SmoothStep(40.0, 255.0, d);
         const double BroadH = Fbm(S * 0.0017 + 20.3, Lat * 0.0017 + 7.9, SD + 103, 2) - 0.38;
         h += Lead * 1.15 + Hill * (2.4 * Roll + 0.45 * Fine) + Broad * (15.0 * BroadH);
-        if (Def.bLake && Lat > 18.0)
-        {
-            const double W = LakeMask(S, Lat);
-            if (W > 0.0)
-            {
-                const double Bed = -4.2 - 1.3 * SmoothStep(44.0, 110.0, Lat);
-                h = h * (1.0 - W) + Bed * W;
-            }
-        }
     }
-    else if (Def.Biome == 1)
+    if (Climb == 0.) return h;
+    const double Valley = h;
+    if (Def.Biome == 1)
     {
+        h = Shoulder;
         const double Up = Side * double(Def.UpSide);
         if (Up > 0.0)
         {
@@ -359,22 +340,36 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
             h += -Drop + Ridge + Fine;
         }
     }
-    else
+    else if (Def.Biome == 2)
     {
         const double DunePhase = S * 0.043 + Lat * 0.031 + 1.25 * FMath::Sin(S * 0.0085 + 0.8) + 0.75 * FMath::Sin(Lat * 0.013 + 2.1);
         const double Dune = FMath::Pow(0.5 + 0.5 * FMath::Sin(DunePhase), 1.35);
         const double AmpMod = 0.62 + 0.38 * VNoise(S * 0.006 + 5.1, Lat * 0.004 + 2.3, SD + 131);
         const double DuneH = SmoothStep(8.4, 58.0, d) * (2.6 + 8.2 * Dune) * AmpMod;
         const double Pan = SmoothStep(50.0, 250.0, d) * (Fbm(S * 0.0026 + 11.7, Lat * 0.0026 + 3.9, SD + 132, 2) - 0.42) * 13.0;
-        // Reserve the eroded flat-topped formations for the rocky Gobi.
-        h += DuneH + Pan + (Zone == 8 ? MesaField(S, Lat, SD) : 0.0);
+        h += DuneH + Pan + MesaField(S, Lat, SD);
+        // Flatten a patch wider than the pool and blend the skirt back into the dunes.
+        // Otherwise the highest corner can leave a four-metre foundation exposed.
+        const double DS = Local - (Lat < 0. ? WestPoolS : EastPoolS);
+        const double DL = Lat - (Lat < 0. ? WestPoolLat : EastPoolLat);
+        if (FMath::Abs(DS) < 74. && FMath::Abs(DL) < 53.)
+        {
+            const double Inner = 1. - SmoothStep(23.,74.,FMath::Abs(DS));
+            const double Pad = Inner * (1. - SmoothStep(18.,53.,FMath::Abs(DL)));
+            h = FMath::Lerp(h,.12,Pad * SmoothStep(8.4,15.,d));
+        }
+    }
+    if (Climb < 1.) h = FMath::Lerp(Valley, h, Climb);
+    if (Basin > 0.)
+    {
+        h=FMath::Lerp(h, .85*SmoothStep(9.,30.,d),Basin);
+        if(Lat>18.) h=FMath::Lerp(h,-4.2-1.3*SmoothStep(44.,110.,Lat),LakeMask(S,Lat));
     }
     return h;
 }
 
-double RelHeight(double SM, double LatM, int32 Season)
+double RelHeight(double SM, double LatM, int32 Season, const FBlend& B)
 {
-    const FBlend B = ComputeBlend(SM);
     const double Ha = ZoneRel(B.A, SM, LatM, SeedInt);
     double H = Ha;
     if (B.B != B.A && B.T > 0.0)
@@ -382,15 +377,20 @@ double RelHeight(double SM, double LatM, int32 Season)
         const double Hb = ZoneRel(B.B, SM, LatM, SeedInt);
         H = Ha + (Hb - Ha) * B.T;
     }
+    // Sculpt banks outside the driving width, leaving the asphalt contact plane intact.
+    if (B.Weight(ApexRegions::Snow) > 0. && FMath::Abs(LatM)>5.8 && FMath::Abs(LatM)<12.)
+        H += B.Weight(ApexRegions::Snow)*
+            SmoothStep(5.8,8.5,FMath::Abs(LatM))*(1.-SmoothStep(8.5,12.,FMath::Abs(LatM)))*
+            (.30+.55*VNoise(SM*.08,LatM*.09,SeedInt+622));
     // Far layered mountain ranges beyond the near terrain ribbon.
     const double d = FMath::Abs(LatM);
-    if (d > 260.0)
+    if (d > 300.0)
     {
         // Leave the skyline to the panoramic mountain ranges. These nearer
         // foothills supply parallax, strongest on mountain roads.
-        auto FoothillRelief = [Season](int32 Zone) {
+        auto FoothillRelief = [](int32 Zone) {
             const double Scale = ZoneDefs[Zone].Biome == 1 ? 0.39 : 0.19;
-            return Scale * LookAt(PaletteIndex(Zone, Season)).Relief;
+            return Scale * LookAt(PaletteIndex(Zone)).Relief;
         };
         const double ReliefA = FoothillRelief(B.A);
         const double ReliefB = FoothillRelief(B.B);
@@ -407,10 +407,16 @@ double RelHeight(double SM, double LatM, int32 Season)
     return H;
 }
 
-FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, double NY, int32 Season)
+double RelHeight(double SM, double LatM, int32 Season)
+{
+    return RelHeight(SM, LatM, Season, ComputeBlend(SM));
+}
+
+FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, double NY)
 {
     const FZoneDef& Def = ZoneDefs[Zone];
-    const FLook& C = LookAt(PaletteIndex(Zone, Season));
+    const int32 Season = Climate[Zone];
+    const FLook& C = LookAt(PaletteIndex(Zone));
     const int32 SD = SeedInt + Zone * 97;
     const double d = FMath::Abs(Lat);
     const double N1 = Fbm(S * 0.0065 + 3.1, Lat * 0.0065 + 7.7, SD + 201, 2);
@@ -421,7 +427,7 @@ FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, dou
         const double Cover = Def.Biome==2 ? SmoothStep(.44,.76,N1)*.66 : .70+.29*N1;
         const FLinearColor Under = Def.Biome==2 ? Hex(0xab9173) : C.Rock;
         Out=LerpColor(Under,Out,Cover*SmoothStep(.43,.87,NY));
-        return LerpColor(Out,C.Shoulder,.48*(1.-SmoothStep(6.,10.,d)));
+        return LerpColor(Out,C.Shoulder,.48*(1.-SmoothStep(2.,4.5,d)));
     }
     if (Def.Biome == 0)
     {
@@ -491,8 +497,15 @@ FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, dou
     }
     // gravel shoulder
     const double Jitter = (VNoise(S * 0.2, Lat * 0.2, SD + 212) - 0.5) * 1.2;
-    const double Sh = 1.0 - SmoothStep(6.6, 9.6, d + Jitter);
-    if (Sh > 0.001) Out = LerpColor(Out, C.Shoulder, Sh * 0.9);
+    const double Sh = 1.0 - SmoothStep(2.1, 4.7, d + Jitter);
+    if (Sh > 0.001)
+    {
+        // Damp humus meets the mud. Dry pale gravel belongs on the paved passes.
+        const FLinearColor Shoulder = Zone == ApexRegions::Rainforest
+            ? LerpColor(Hex(0x563b28),Hex(0x45652e),SmoothStep(1.9,4.6,d+Jitter))
+            : C.Shoulder;
+        Out = LerpColor(Out, Shoulder, Sh * .94);
+    }
     // lake shore and bed
     if (Def.bLake && Lat > 18.0)
     {
@@ -521,27 +534,180 @@ FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, dou
     return Out;
 }
 
-FLinearColor TerrainColor(double SM, double LatM, double HRel, double NY, int32 Season)
+FLinearColor TerrainColor(double SM, double LatM, double HRel, double NY, const FBlend& B)
 {
-    const FBlend B = ComputeBlend(SM);
-    FLinearColor Out = ZoneTerrainColor(B.A, SM, LatM, HRel, NY, Season);
+    FLinearColor Out = ZoneTerrainColor(B.A, SM, LatM, HRel, NY);
     if (B.B != B.A && B.T > 0.0)
     {
-        Out = LerpColor(Out, ZoneTerrainColor(B.B, SM, LatM, HRel, NY, Season), B.T);
+        Out = LerpColor(Out, ZoneTerrainColor(B.B, SM, LatM, HRel, NY), B.T);
+    }
+    return Out;
+}
+
+// Photographic ground layer weights (grass, forest duff, cliff rock, sand,
+// snow, gravel) baked into UV1..UV3 so the terrain material can blend high
+// resolution CC0 PBR textures by biome, slope, altitude, shore and shoulder.
+struct FLayerW
+{
+    double G = 0.0, D = 0.0, R = 0.0, Sa = 0.0, Sn = 0.0, Gr = 0.0, Lt = 0.0;
+    void Normalize()
+    {
+        const double Sum = G + D + R + Sa + Sn + Gr;
+        if (Sum < 1e-5) { G = 1.0; D = R = Sa = Sn = Gr = 0.0; return; }
+        const double Inv = 1.0 / Sum;
+        G *= Inv; D *= Inv; R *= Inv; Sa *= Inv; Sn *= Inv; Gr *= Inv;
+    }
+    void MixTo(double& Target, double Weight)
+    {
+        const double K = FMath::Clamp(Weight, 0.0, 1.0);
+        if (K <= 0.0) return;
+        G *= (1.0 - K); D *= (1.0 - K); R *= (1.0 - K); Sa *= (1.0 - K); Sn *= (1.0 - K); Gr *= (1.0 - K);
+        // Target aliases one of the six members just attenuated above.
+        Target += K;
+    }
+};
+
+FLayerW ZoneLayerWeights(int32 Zone, double S, double Lat, double HRel, double NY)
+{
+    const FZoneDef& Def = ZoneDefs[Zone];
+    const int32 Season = Climate[Zone];
+    const FLook& C = LookAt(PaletteIndex(Zone));
+    const int32 SD = SeedInt + Zone * 97;
+    const double d = FMath::Abs(Lat);
+    const double N1 = Fbm(S * 0.0065 + 3.1, Lat * 0.0065 + 7.7, SD + 201, 2);
+    FLayerW W;
+    if (Season == ApexSeasons::Winter)
+    {
+        const double Cover = Def.Biome == 2 ? SmoothStep(.44, .76, N1) * .66 : .70 + .29 * N1;
+        const double Snow = FMath::Clamp(Cover * SmoothStep(.43, .87, NY), 0.0, 1.0);
+        W.Sn = Snow;
+        const double Rest = 1.0 - Snow;
+        if (Def.Biome == 2) { W.Sa = Rest * 0.55; W.R = Rest * 0.45; }
+        else if (Def.Biome == 1) { W.G = Rest * 0.40; W.D = Rest * 0.35; W.R = Rest * 0.25; }
+        else { W.G = Rest * 0.45; W.D = Rest * 0.55; }
+    }
+    else if (Def.Biome == 0)
+    {
+        const double N2 = Fbm(S * 0.0024 + 13.9, Lat * 0.0021 + 4.2, SD + 202, 2);
+        const double Fine = VNoise(S * 0.055 + 1.2, Lat * 0.055 + 8.4, SD + 203);
+        const double Verge = 0.3 + 0.7 * SmoothStep(10.0, 40.0, d);
+        const double Patch = SmoothStep(0.55, 0.72, N2 + (Fine - 0.5) * 0.18) * Verge;
+        double Duff = Patch * 0.55;
+        if (Season == 1)
+        {
+            const double Rows = 0.5 + 0.5 * FMath::Sin(Lat * 0.33 + 1.8 * FMath::Sin(S * 0.0055 + 0.4));
+            Duff += (0.16 + 0.2 * Rows) * 0.85;
+        }
+        const double Bare = SmoothStep(0.68, 0.82, Fbm(S * 0.011 + 5.1, Lat * 0.011 + 3.3, SD + 241, 2)) * 0.3;
+        W.D = FMath::Clamp(Duff + Bare, 0.0, 0.88);
+        W.G = 1.0 - W.D;
+    }
+    else if (Def.Biome == 1)
+    {
+        const double N2 = Fbm(S * 0.008 + 9.3, Lat * 0.008 + 2.9, SD + 206, 2);
+        const double RockF = SmoothStep(0.86, 0.64, NY);
+        const double CliffBand = SmoothStep(22.0, 34.0, d) * (1.0 - SmoothStep(52.0, 86.0, d)) * SmoothStep(0.35, 0.70, VNoise(S * 0.0052 + 9.1, 3.3, SD + 213));
+        const double RockMix = FMath::Clamp(RockF + CliffBand * 0.6, 0.0, 1.0);
+        const double SnowLine = 64.0 + 14.0 * VNoise(S * 0.01 + 4.4, Lat * 0.01 + 1.1, SD + 207);
+        const double SnowF = FMath::Clamp(SmoothStep(SnowLine, SnowLine + 14.0, HRel) * SmoothStep(0.55, 0.80, NY) * C.SnowAmount, 0.0, 1.0);
+        const double Rem = FMath::Max(0.0, 1.0 - RockMix - SnowF);
+        const double DuffPatch = SmoothStep(0.42, 0.66, N2) * 0.62 * SmoothStep(12.0, 42.0, d);
+        W.R = RockMix;
+        W.Sn = SnowF;
+        W.D = Rem * FMath::Clamp(0.32 + DuffPatch * 0.95, 0.0, 1.0);
+        W.G = Rem - W.D;
+    }
+    else
+    {
+        const double High = SmoothStep(9.0, 20.0, HRel);
+        const double SlopeRock = SmoothStep(0.92, 0.70, NY);
+        W.R = FMath::Clamp(High * (0.55 + 0.35 * SlopeRock) + SlopeRock * 0.45, 0.0, 0.9);
+        W.Sa = 1.0 - W.R;
+        const double Gravelly = SmoothStep(0.62, 0.80, Fbm(S * 0.009 + 2.7, Lat * 0.009 + 8.3, SD + 233, 2)) * 0.35 * SmoothStep(9.0, 26.0, d);
+        if (Gravelly > 0.001)
+        {
+            W.Gr += W.Sa * Gravelly;
+            W.Sa *= (1.0 - Gravelly);
+        }
+    }
+    if (Def.bLake && Lat > 18.0)
+    {
+        const double LakeW = LakeMask(S, Lat);
+        if (LakeW > 0.02)
+        {
+            const double SandF = LakeW * (1.0 - SmoothStep(0.4, 2.2, -HRel));
+            if (SandF > 0.001) W.MixTo(W.Sa, FMath::Min(1.0, SandF) * 0.9);
+            const double Under = SmoothStep(-1.0, -2.6, HRel) * LakeW;
+            if (Under > 0.001) W.MixTo(W.Gr, Under * 0.88);
+        }
+    }
+    if (d > 170.0 || HRel > 55.0)
+    {
+        const double HighRock = FMath::Clamp(SmoothStep(45.0, 110.0, HRel) * (0.65 + 0.25 * (1.0 - NY)), 0.0, 0.85);
+        if (HighRock > 0.001) W.MixTo(W.R, HighRock);
+        const double SnowLine = 115.0 + 30.0 * VNoise(S * 0.006 + 3.3, Lat * 0.006 + 7.1, SD + 220);
+        const double SnowAmt = C.SnowAmount > 0.0 ? FMath::Max(C.SnowAmount, 0.30) : 0.0;
+        const double SnowF = FMath::Clamp(SmoothStep(SnowLine, SnowLine + 35.0, HRel) * SmoothStep(0.40, 0.75, NY) * SnowAmt, 0.0, 1.0);
+        if (SnowF > 0.001) W.MixTo(W.Sn, SnowF);
+    }
+    {
+        const double Jitter = (VNoise(S * 0.2, Lat * 0.2, SD + 212) - 0.5) * 1.2;
+        const double Sh = 1.0 - SmoothStep(2.1, 4.7, d + Jitter);
+        if (Zone == ApexRegions::Rainforest)
+        {
+            const double Duff = 1. - SmoothStep(1.95,4.45,d+Jitter);
+            W.MixTo(W.D,Duff);
+            W.MixTo(W.G,(1.-Duff)*Sh*.72);
+        }
+        else if (Sh > 0.001)
+        {
+            W.MixTo(W.Gr, Sh * (Zone == ApexRegions::Akina ? .56 : .92));
+            W.MixTo(W.Gr, (1.-SmoothStep(2.,3.5,d)) * .55);
+        }
+    }
+    W.Normalize();
+    // Leaf litter / forest duff overlay weight (stored in vertex colour alpha).
+    {
+        double Lt = 0.0;
+        if (Def.Biome == 1)
+            Lt = 0.26 + 0.32 * SmoothStep(0.32, 0.72, Fbm(S * 0.0085 + 1.2, Lat * 0.0085 + 9.4, SD + 251, 2));
+        else if (Def.Biome == 0)
+            Lt = (Season == 2 ? 0.20 : 0.07) + 0.26 * SmoothStep(0.40, 0.75, N1);
+        else
+            Lt = 0.04 + 0.10 * SmoothStep(0.55, 0.80, N1) * SmoothStep(10.0, 26.0, d);
+        const double Drift = (1.0 - SmoothStep(8.6, 13.8, d)) * SmoothStep(6.6, 8.4, d);
+        Lt += Drift * ((Season == 2 ? 0.52 : 0.24) * (0.45 + 0.55 * VNoise(S * 0.13 + 2.1, Lat * 0.13 + 5.3, SD + 252)));
+        Lt *= (1.0 - 0.85 * W.Sn) * (1.0 - 0.78 * W.Gr) * (1.0 - 0.72 * W.Sa * (Def.Biome == 2 ? 1.0 : 0.35));
+        W.Lt = FMath::Clamp(Lt, 0.0, 0.88);
+    }
+    return W;
+}
+
+FLayerW TerrainLayers(double SM, double LatM, double HRel, double NY, const FBlend& B)
+{
+    FLayerW Out = ZoneLayerWeights(B.A, SM, LatM, HRel, NY);
+    if (B.B != B.A && B.T > 0.0)
+    {
+        const FLayerW Other = ZoneLayerWeights(B.B, SM, LatM, HRel, NY);
+        const double T = B.T;
+        Out.G += (Other.G - Out.G) * T; Out.D += (Other.D - Out.D) * T;
+        Out.R += (Other.R - Out.R) * T; Out.Sa += (Other.Sa - Out.Sa) * T;
+        Out.Sn += (Other.Sn - Out.Sn) * T; Out.Gr += (Other.Gr - Out.Gr) * T;
+        Out.Lt += (Other.Lt - Out.Lt) * T;
+        Out.Normalize();
     }
     return Out;
 }
 
 struct FAtmosLook
 {
-    FLinearColor SunColor, HemiSky, HemiGround, FogColor, CloudColor;
+    FLinearColor SunColor, HemiSky, HemiGround, FogColor;
     double SunIntensity, SunAzimuth, SunElevation, HemiIntensity, FogDensity;
 };
-FAtmosLook BlendAtmos(double SM, int32 Season)
+FAtmosLook BlendAtmos(const FBlend& B)
 {
-    const FBlend B = ComputeBlend(SM);
-    const FLook& A = LookAt(PaletteIndex(B.A, Season));
-    const FLook& C = LookAt(PaletteIndex(B.B, Season));
+    const FLook& A = LookAt(PaletteIndex(B.A));
+    const FLook& C = LookAt(PaletteIndex(B.B));
     const double T = B.T;
     FAtmosLook Out;
     Out.SunColor = LerpColor(A.SunColor, C.SunColor, T);
@@ -553,7 +719,6 @@ FAtmosLook BlendAtmos(double SM, int32 Season)
     Out.HemiIntensity = A.HemiIntensity + (C.HemiIntensity - A.HemiIntensity) * T;
     Out.FogColor = LerpColor(A.FogColor, C.FogColor, T);
     Out.FogDensity = A.FogDensity + (C.FogDensity - A.FogDensity) * T;
-    Out.CloudColor = LerpColor(A.CloudColor, C.CloudColor, T);
     return Out;
 }
 
@@ -605,37 +770,19 @@ void BuildStationRows(double StartS, double EndS, TArray<double>& Rows)
     if (Rows.Num() == 1) Rows.Add(EndS);
 }
 
-double OriginalTerrainZ(double S, double LatM, int32 Season)
+// Keep the analytical road elevation for carving; the mesh centerline uses interpolated Z.
+double CarveHeight(double Z, const FApexRoadNearest& Hit)
 {
-    const double SM = S * 0.01;
-    const double H = RelHeight(SM, LatM, Season);
-    return ApexPath::ElevationAt(S) + H * 100.0;
+    if (Hit.Distance >= 1800.0) return Z;
+    const double Weight = 1.0 - SmoothStep(1000.0, 1800.0, Hit.Distance);
+    return Z + (FMath::Min(Z, Hit.RoadZ - 6.0) - Z) * Weight;
 }
 
-// Terrain world Z with clearance cut under every nearby road branch. This is
-// what prevents folded switchback terrain from covering an adjacent leg.
 double CarvedTerrainZ(double S, double LatM, int32 Season)
 {
-    double Z = OriginalTerrainZ(S, LatM, Season);
-    const FVector P = ApexPath::PointAt(S, LatM * 100.0);
+    const double Z = ApexPath::ElevationAt(S) + RelHeight(S * 0.01, LatM, Season) * 100.0;
     FApexRoadNearest Hit;
-    if (ApexPath::NearestRoad(P, S, Hit) && Hit.Distance < 1800.0)
-    {
-        const double Weight = 1.0 - SmoothStep(1000.0, 1800.0, Hit.Distance);
-        const double Target = FMath::Min(Z, Hit.RoadZ - 6.0);
-        Z = Z + (Target - Z) * Weight;
-    }
-    return Z;
-}
-
-bool PropBlockedByOtherRoad(double S, double LatM, int32 Season)
-{
-    const FVector P = ApexPath::PointAt(S, LatM * 100.0);
-    FApexRoadNearest Hit;
-    if (!ApexPath::NearestRoad(P, S, Hit)) return false;
-    const double DS = FMath::Abs(Hit.Station - S);
-    if (DS <= 2500.0) return false; // own branch shoulder
-    return Hit.Distance < 1200.0;   // keep folded adjacent branch clear
+    return ApexPath::NearestRoad(ApexPath::PointAt(S, LatM * 100.0), S, Hit) ? CarveHeight(Z, Hit) : Z;
 }
 
 constexpr double NearRibbonRadiusCm = 1650.0;
@@ -643,7 +790,16 @@ constexpr double TerrainGridStepCm = 700.0;
 constexpr double TerrainGridTileCm = 28000.0;
 constexpr int32 TerrainGridCellsPerTile = 40;
 constexpr int32 TerrainGridWindowRadius = 2;
-constexpr int32 TerrainGridWindow = 5 * 5;
+constexpr int32 TerrainGridWidth = 2 * TerrainGridWindowRadius + 1;
+constexpr int32 TerrainGridWindow = TerrainGridWidth * TerrainGridWidth;
+constexpr double ShoulderDistancesM[] = {5.8, 6.3, 7.0, 7.8, 8.4, 9.5, 11.0, 12.5, 14.0, 15.5, 16.5};
+
+// A contiguous window maps to distinct slots, including at negative world coordinates.
+int32 TerrainSlot(int32 X, int32 Y)
+{
+    const auto Wrap = [](int32 I) { return (I % TerrainGridWidth + TerrainGridWidth) % TerrainGridWidth; };
+    return Wrap(Y) * TerrainGridWidth + Wrap(X);
+}
 constexpr double WorldTerrainLowRadiusCm = 1590.0;
 constexpr double WorldTerrainFadeCm = 1650.0;
 constexpr double WorldTerrainNearMarginCm = 1500.0;
@@ -666,7 +822,7 @@ double BlendLandscape(double X,double Y,const FApexRoadNearest& Hit,double Relie
     // Blend onto a single world-space height field before reaching the skyline.
     const double Lake=LakeMask(Hit.Station*.01,Hit.Lateral*.01);
     const double Blend=SmoothStep(2400.,9200.,Hit.Distance)*(1.-Lake);
-    double Z=FMath::Lerp(LocalZ,HinterlandZ(X,Y),Blend);
+    double Z = Blend > 0.0 ? FMath::Lerp(LocalZ, HinterlandZ(X,Y), Blend) : LocalZ;
     if(bNear)
     {
         const double Shelf=1.-SmoothStep(WorldTerrainLowRadiusCm,WorldTerrainFadeCm,Hit.Distance);
@@ -675,7 +831,15 @@ double BlendLandscape(double X,double Y,const FApexRoadNearest& Hit,double Relie
     return Z;
 }
 
-double WorldTerrainHeight(double X, double Y, double HintS, int32 Season)
+struct FWorldVertex
+{
+    FVector Position;
+    double StationM, LateralM, Relief, WaterZ;
+    bool bHasRoad;
+    FBlend Blend;
+};
+
+FWorldVertex SampleWorldTerrain(double X, double Y, double HintS, int32 Season)
 {
     FApexRoadNearest Hit;
     double MinNearZ = 0.0;
@@ -683,12 +847,32 @@ double WorldTerrainHeight(double X, double Y, double HintS, int32 Season)
     if (!ApexPath::QueryTerrainRoad(FVector(X, Y, 0.0), HintS, WorldTerrainLowRadiusCm, WorldTerrainNearMarginCm,
         Hit, MinNearZ, bNear))
     {
-        return HinterlandZ(X,Y);
+        return {FVector(X, Y, HinterlandZ(X, Y)), HintS * 0.01, 0.0, 0.0, 0.0, false, ApexRegions::BlendAt(HintS)};
     }
     const double SM = Hit.Station * 0.01;
     const double LatM = Hit.Lateral * 0.01;
-    const double HRel = RelHeight(SM, LatM, Season);
-    return BlendLandscape(X,Y,Hit,HRel,MinNearZ,bNear);
+    const FBlend Blend = ApexRegions::BlendAt(Hit.Station);
+    const double HRel = RelHeight(SM, LatM, Season, Blend);
+    return {FVector(X, Y, BlendLandscape(X,Y,Hit,HRel,MinNearZ,bNear)), SM, LatM, HRel, Hit.RoadZ - 120.0, true, Blend};
+}
+
+double WorldTerrainHeight(double X, double Y, double HintS, int32 Season)
+{
+    return SampleWorldTerrain(X, Y, HintS, Season).Position.Z;
+}
+
+// Height on the same diagonal and three vertices used by the rendered 7 m grid.
+double WorldTerrainTriangleZ(const FVector& XY, double Station, int32 Season)
+{
+    const double Step = TerrainGridStepCm;
+    const double X = FMath::FloorToDouble(XY.X / Step) * Step;
+    const double Y = FMath::FloorToDouble(XY.Y / Step) * Step;
+    const double U = (XY.X - X) / Step, V = (XY.Y - Y) / Step;
+    const double A = WorldTerrainHeight(X, Y, Station, Season);
+    const double C = WorldTerrainHeight(X + Step, Y + Step, Station, Season);
+    const double Edge = U > V ? WorldTerrainHeight(X + Step, Y, Station, Season)
+                              : WorldTerrainHeight(X, Y + Step, Station, Season);
+    return A * (1.0 - FMath::Max(U, V)) + C * FMath::Min(U, V) + Edge * FMath::Abs(U - V);
 }
 
 /* ------------------------------------------------------------------ */
@@ -701,13 +885,46 @@ struct FStrip
     TArray<FVector> Normals;
     TArray<FVector2D> UVs;
     TArray<FLinearColor> Colors;
+    TArray<FVector2D> UV1s, UV2s, UV3s;
+    TArray<FProcMeshTangent> Tangents;
 
-    int32 AddVertex(const FVector& P, const FVector& N, const FVector2D& UV, const FLinearColor& C)
+    void AddVertex(const FVector& P, const FVector& N, const FVector2D& UV, const FLinearColor& C)
     {
-        const int32 I = Points.Num();
         Points.Add(P); Normals.Add(N); UVs.Add(UV); Colors.Add(C);
-        return I;
     }
+    void AddVertexEx(const FVector& P, const FVector& N, const FVector2D& UV, const FLinearColor& C,
+        const FVector2D& UV1, const FVector2D& UV2, const FVector2D& UV3)
+    {
+        Points.Add(P); Normals.Add(N); UVs.Add(UV); Colors.Add(C);
+        UV1s.Add(UV1); UV2s.Add(UV2); UV3s.Add(UV3);
+    }
+    void ReserveGrid(int32 Rows, int32 Cols)
+    {
+        const int32 Vertices = Points.Num() + Rows * Cols;
+        Points.Reserve(Vertices);
+        Normals.Reserve(Vertices);
+        UVs.Reserve(Vertices);
+        Colors.Reserve(Vertices);
+        Indices.Reserve(Indices.Num() + 6 * (Rows - 1) * (Cols - 1));
+    }
+
+    // Road grids advance along the route first, world grids along X first.
+    void AddGridIndices(int32 Rows, int32 Cols, bool bWorldGrid = false)
+    {
+        const int32 Base = Points.Num() - Rows * Cols;
+        const int32 StepB = bWorldGrid ? 1 : Cols;
+        const int32 StepD = bWorldGrid ? Cols : 1;
+        for (int32 Row = 0; Row < Rows - 1; ++Row)
+        {
+            for (int32 Col = 0; Col < Cols - 1; ++Col)
+            {
+                const int32 A = Base + Row * Cols + Col;
+                const int32 C = A + Cols + 1;
+                Indices.Append({A, C, A + StepB, A, A + StepD, C});
+            }
+        }
+    }
+
     void AddQuad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Color, const FVector& Normal = FVector::ZeroVector)
     {
         const int32 I = Points.Num();
@@ -720,72 +937,213 @@ struct FStrip
         Colors.Append({Color, Color, Color, Color});
         Indices.Append({I, I + 2, I + 1, I, I + 3, I + 2});
     }
+    // Quad with explicit normals and UVs (front normal = (B-A) x (D-A)); the
+    // vertex order A,B,C,D must follow the section profile.
+    void AddQuadManual(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Normal,
+        const FVector2D& UA, const FVector2D& UB, const FVector2D& UC, const FVector2D& UD, const FLinearColor& Color)
+    {
+        const int32 I = Points.Num();
+        Points.Append({A, B, C, D});
+        Normals.Append({Normal, Normal, Normal, Normal});
+        UVs.Append({UA, UB, UC, UD});
+        Colors.Append({Color, Color, Color, Color});
+        Indices.Append({I, I + 2, I + 1, I, I + 3, I + 2});
+    }
+    void AddTriangle(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Color)
+    {
+        const int32 I = Points.Num();
+        const FVector N = FVector::CrossProduct(B - A, C - A).GetSafeNormal();
+        AddVertex(A, N, FVector2D(0, 0), Color);
+        AddVertex(B, N, FVector2D(1, 0), Color);
+        AddVertex(C, N, FVector2D(0, 1), Color);
+        Indices.Append({I, I + 2, I + 1});
+    }
     void Commit(UProceduralMeshComponent* Mesh, int32 Section) const
     {
-        if (!Mesh || Points.Num() == 0) return;
-        Mesh->CreateMeshSection_LinearColor(Section, Points, Indices, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
+        if (Points.IsEmpty())
+        {
+            if (Mesh->GetProcMeshSection(Section)) Mesh->ClearMeshSection(Section);
+            return;
+        }
+        if (UV1s.Num() == Points.Num() && UV2s.Num() == Points.Num() && UV3s.Num() == Points.Num())
+            Mesh->CreateMeshSection_LinearColor(Section, Points, Indices, Normals, UVs, UV1s, UV2s, UV3s, Colors, Tangents, false);
+        else
+            Mesh->CreateMeshSection_LinearColor(Section, Points, Indices, Normals, UVs, Colors, Tangents, false);
     }
 };
 
-void AddInstanceColored(UInstancedStaticMeshComponent* Comp, const FTransform& T, const FLinearColor& Col)
+namespace RoadSection
 {
-    if (!Comp || !Comp->GetStaticMesh()) return;
-    const int32 Index = Comp->AddInstance(T, false);
-    if (Index >= 0)
-    {
-        Comp->SetCustomDataValue(Index, 0, Col.R, false);
-        Comp->SetCustomDataValue(Index, 1, Col.G, false);
-        Comp->SetCustomDataValue(Index, 2, Col.B, false);
-    }
+enum { Asphalt, Shoulder, Paint, Detail, Rail, Sign, Wetland };
 }
 
-void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const TArray<double>& Rows, double StartS, double EndS)
+namespace PropSlot
+{
+enum { Broadleaf, BroadleafB, Blossom, BlossomB, Conifer, ConiferB, Bush, Fern, Cactus, Rock, RockB, Grass, GrassB, Flower, FlowerB, Decor, RailPost, Calathea, Anthurium, Roots, Outcrop, RockFace, FallenPetal, FallenLeaf, Count };
+}
+
+struct FPropDefinition
+{
+    const TCHAR* ComponentName;
+    const TCHAR* Mesh;
+    const TCHAR* Fallback;
+    int32 CullStart;
+    int32 CullEnd;
+};
+
+const FPropDefinition PropDefinitions[] = {
+    {TEXT("Broadleaf"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Broadleaf_A.SM_Nat_Broadleaf_A"),
+        TEXT("/Engine/BasicShapes/Cone.Cone"), 56000, 76000},
+    {TEXT("BroadleafB"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Broadleaf_B.SM_Nat_Broadleaf_B"),
+        TEXT("/Game/World/Blender/SM_FoliageBroadleaf.SM_FoliageBroadleaf"), 56000, 76000},
+    {TEXT("Blossom"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Blossom_A.SM_Nat_Blossom_A"),
+        TEXT("/Game/World/Blender/SM_FoliageBroadleaf.SM_FoliageBroadleaf"), 56000, 76000},
+    {TEXT("BlossomB"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Blossom_B.SM_Nat_Blossom_B"),
+        TEXT("/Game/World/Blender/SM_FoliageBroadleaf.SM_FoliageBroadleaf"), 56000, 76000},
+    {TEXT("Conifers"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Conifer_A.SM_Nat_Conifer_A"),
+        TEXT("/Engine/BasicShapes/Cone.Cone"), 60000, 84000},
+    {TEXT("ConiferB"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Conifer_B.SM_Nat_Conifer_B"),
+        TEXT("/Game/World/Blender/SM_FoliageConifer.SM_FoliageConifer"), 60000, 84000},
+    {TEXT("Bushes"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Shrub_A.SM_Nat_Shrub_A"),
+        TEXT("/Engine/BasicShapes/Sphere.Sphere"), 25000, 37000},
+    {TEXT("Ferns"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Fern.SM_Nat_Fern"),
+        TEXT("/Game/World/Blender/SM_FoliageBush.SM_FoliageBush"), 17000, 25000},
+    {TEXT("Cacti"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Cactus.SM_Nat_Cactus"),
+        TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), 38000, 55000},
+    {TEXT("Rocks"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Rock_A.SM_Nat_Rock_A"),
+        TEXT("/Engine/BasicShapes/Sphere.Sphere"), 42000, 62000},
+    {TEXT("RocksB"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Rock_B.SM_Nat_Rock_B"),
+        TEXT("/Game/World/Blender/SM_ApexRock.SM_ApexRock"), 42000, 62000},
+    {TEXT("Grass"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Grass_A.SM_Nat_Grass_A"),
+        TEXT("/Engine/BasicShapes/Cone.Cone"), 8800, 14200},
+    {TEXT("GrassTall"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Grass_B.SM_Nat_Grass_B"),
+        TEXT("/Game/World/Blender/SM_FoliageGrass.SM_FoliageGrass"), 11500, 18000},
+    {TEXT("Flowers"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Flower_A.SM_Nat_Flower_A"),
+        TEXT("/Engine/BasicShapes/Sphere.Sphere"), 10500, 16500},
+    {TEXT("FlowersB"), TEXT("/Game/World/Natural/Meshes/SM_Nat_Flower_B.SM_Nat_Flower_B"),
+        TEXT("/Game/World/Blender/SM_ApexFlower.SM_ApexFlower"), 10000, 16000},
+    {TEXT("RoadsideDecor"), TEXT("/Game/World/Blender/SM_RoadsideBeam.SM_RoadsideBeam"),
+        TEXT("/Engine/BasicShapes/Cube.Cube"), 50000, 75000},
+    {TEXT("RailPosts"), TEXT("/Game/World/Blender/SM_RailPost.SM_RailPost"),
+        TEXT("/Engine/BasicShapes/Cube.Cube"), 50000, 75000},
+    {TEXT("Calathea"), TEXT("/Game/World/Regions/SM_Region_Calathea.SM_Region_Calathea"),
+        TEXT("/Game/World/Natural/Meshes/SM_Nat_Fern.SM_Nat_Fern"), 7200, 11500},
+    {TEXT("Anthurium"), TEXT("/Game/World/Regions/SM_Region_Anthurium.SM_Region_Anthurium"),
+        TEXT("/Game/World/Natural/Meshes/SM_Nat_Fern.SM_Nat_Fern"), 8400, 14500},
+    {TEXT("Roots"), TEXT("/Game/World/Regions/SM_Region_Roots.SM_Region_Roots"),
+        TEXT("/Game/World/Natural/Meshes/SM_Nat_Rock_A.SM_Nat_Rock_A"), 8000, 13500},
+    {TEXT("Outcrop"), TEXT("/Game/World/Regions/SM_Region_Outcrop.SM_Region_Outcrop"),
+        TEXT("/Game/World/Natural/Meshes/SM_Nat_Rock_B.SM_Nat_Rock_B"), 17000, 28000},
+    {TEXT("RockFace"), TEXT("/Game/World/Regions/SM_Region_RockFace.SM_Region_RockFace"),
+        TEXT("/Game/World/Natural/Meshes/SM_Nat_Rock_A.SM_Nat_Rock_A"), 22000, 34000},
+    {TEXT("FallenPetals"), TEXT("/Game/World/Blender/SM_ApexPetal.SM_ApexPetal"),
+        TEXT("/Game/World/Ambient/Meshes/SM_ApexPetal.SM_ApexPetal"), 3800, 6800},
+    {TEXT("FallenLeaves"), TEXT("/Game/World/Blender/SM_ApexLeaf.SM_ApexLeaf"),
+        TEXT("/Game/World/Ambient/Meshes/SM_ApexLeaf.SM_ApexLeaf"), 4200, 7500},
+};
+static_assert(UE_ARRAY_COUNT(PropDefinitions) == PropSlot::Count);
+
+struct FPropBatch
+{
+    TArray<FTransform> Transforms;
+    TArray<float> Colors;
+
+    void Add(const FTransform& Transform, const FLinearColor& Color)
+    {
+        Transforms.Add(Transform);
+        Colors.Append({Color.R, Color.G, Color.B});
+    }
+
+    void Apply(UInstancedStaticMeshComponent* Component) const
+    {
+        if (Component->GetInstanceCount() > 0) Component->ClearInstances();
+        if (Transforms.IsEmpty() || !Component->GetStaticMesh()) return;
+        Component->AddInstances(Transforms, false, false, false);
+        Component->SetCustomData(0, Transforms.Num() - 1, Colors, true);
+        Component->UpdateBounds();
+    }
+};
+
+struct FRoadRow
+{
+    double Station;
+    FApexRoadFrame Frame;
+    double Elevation;
+    FBlend Blend;
+};
+
+void BuildRoadGeometry(double HalfWidth, FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const TArray<FRoadRow>& Rows, double StartS, double EndS)
 {
     static const double LatM[] = {-5.8, -4.2, -2.9, -1.4, 0.0, 1.4, 2.9, 4.2, 5.8};
-    const int32 Cols = UE_ARRAY_COUNT(LatM);
+    constexpr int32 Cols = UE_ARRAY_COUNT(LatM);
+    struct FAsphaltColumn { double BaseWear, Dust; };
+    static const auto Columns = []
+    {
+        TStaticArray<FAsphaltColumn, Cols> Result;
+        for (int32 C = 0; C < Cols; ++C)
+        {
+            const double D = FMath::Abs(LatM[C]);
+            const double T1 = FMath::Exp(-FMath::Square((D - 2.05) / 0.42));
+            const double T2 = FMath::Exp(-FMath::Square((D - 3.65) / 0.42));
+            Result[C] = {0.955 - 0.085 * FMath::Max(T1, T2), SmoothStep(4.5, 5.8, D) * 0.14};
+        }
+        return Result;
+    }();
     const int32 RowCount = Rows.Num();
-    const int32 Base = Asphalt.Points.Num();
+    // Half-precision vertex UVs collapse adjacent rows after several km.
+    // Keep the varying part tile-local and pass a whole-number phase separately.
+    // Every longitudinal texture frequency repeats after 2,000 UV units.
+    const double BaseV = FMath::FloorToDouble(StartS / 480.);
+    const FVector2D Phase(PositiveMod(BaseV, 2000.), ApexPath::NormalizeStation(StartS)*.01/100.);
+    Asphalt.ReserveGrid(RowCount, Cols);
     for (int32 r = 0; r < RowCount; ++r)
     {
-        const double S = Rows[r];
+        const double S = Rows[r].Station;
         const double SM = S * 0.01;
-        const double H = FMath::DegreesToRadians(ApexPath::HeadingDeg(S));
+        const FVector& Right = Rows[r].Frame.Right;
+        const double SnowWeight = Rows[r].Blend.Weight(ApexRegions::Snow);
+        const double MudWeight = Rows[r].Blend.Weight(ApexRegions::Rainforest);
+        const double WidthScale = HalfWidth/580.;
         const double dZ = TrackGrade(S);
-        FVector N(-dZ * FMath::Cos(H), -dZ * FMath::Sin(H), 1.0);
+        FVector N(-dZ * Right.Y, dZ * Right.X, 1.0);
         N.Normalize();
         for (int32 c = 0; c < Cols; ++c)
         {
-            const double Lat = LatM[c];
-            const double AbsLat = FMath::Abs(Lat);
+            const double Lat = LatM[c] * WidthScale;
             const double WearNoise = VNoise(SM * 0.08 + 2.3, Lat * 0.42 + 5.1, SeedInt + 510);
-            const double Track1 = FMath::Exp(-FMath::Square((AbsLat - 2.05) / 0.42));
-            const double Track2 = FMath::Exp(-FMath::Square((AbsLat - 3.65) / 0.42));
-            const double Wear = 0.955 - 0.085 * FMath::Max(Track1, Track2) + 0.075 * (WearNoise - 0.5);
-            const double Dust = SmoothStep(4.5, 5.8, AbsLat) * 0.14;
+            const double Wear = Columns[c].BaseWear + 0.075 * (WearNoise - 0.5);
+            const double Dust = Columns[c].Dust;
             const FLinearColor Col(
                 float(FMath::Clamp(Wear + Dust, 0.55, 1.0)),
                 float(FMath::Clamp(Wear + Dust * 0.72, 0.55, 1.0)),
                 float(FMath::Clamp(Wear + Dust * 0.38, 0.55, 1.0)),
                 1.f);
-            const FVector P = TrackPoint(S, Lat * 100.0, 0.0);
-            Asphalt.AddVertex(P, N, FVector2D((Lat + 5.8) / 4.8, S / 480.0), Col);
+            const FVector P = Rows[r].Frame.Point(Lat * 100.0);
+            Asphalt.AddVertexEx(P,N,FVector2D((Lat+5.8)/4.8, S/480. - BaseV),Col,
+                FVector2D(SnowWeight,MudWeight), Phase,
+                FVector2D(Rows[r].Blend.Weight(ApexRegions::Akina), (S-StartS)*.01));
         }
     }
-    for (int32 r = 0; r < RowCount - 1; ++r)
-    {
-        for (int32 c = 0; c < Cols - 1; ++c)
-        {
-            const int32 A = Base + r * Cols + c;
-            const int32 B = Base + (r + 1) * Cols + c;
-            const int32 C = Base + (r + 1) * Cols + c + 1;
-            const int32 D = Base + r * Cols + c + 1;
-            Asphalt.Indices.Append({A, C, B, A, D, C});
-        }
-    }
+    Asphalt.AddGridIndices(RowCount, Cols);
     auto AddRoadQuad = [](FStrip& Strip, FVector A, FVector B, FVector C, FVector D, const FLinearColor& Col)
     {
         if (FVector::CrossProduct(B - A, D - A).Z < 0.0) Swap(B, D);
         Strip.AddQuad(A, B, C, D, Col);
+    };
+    auto AddBand = [&](FStrip& Strip, const FApexRoadFrame& A, const FApexRoadFrame& B,
+        double L0, double L1, double Z, const FLinearColor& Col)
+    {
+        AddRoadQuad(Strip, A.Point(L0, Z), B.Point(L0, Z), B.Point(L1, Z), A.Point(L1, Z), Col);
+    };
+    auto AddSegments = [&](FStrip& Strip, double S0, double S1, int32 Count, double L0, double L1, double Z, const FLinearColor& Col)
+    {
+        FApexRoadFrame A = ApexPath::FrameAt(S0);
+        for (int32 I = 1; I <= Count; ++I)
+        {
+            const FApexRoadFrame B = ApexPath::FrameAt(S0 + (S1 - S0) * double(I) / double(Count));
+            AddBand(Strip, A, B, L0, L1, Z, Col);
+            A = B;
+        }
     };
     auto AddStripRange = [&](FStrip& Strip, double S0, double S1, double Lat0, double Lat1, double Z, const FLinearColor& Col)
     {
@@ -798,35 +1156,22 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
         const double Allowed = MaxK > 1e-9 ? FMath::Sqrt(40.0 / MaxK) : 1000.0;
         const double Step = FMath::Clamp(Allowed, 100.0, 500.0);
         const int32 N = FMath::Max(1, FMath::CeilToInt((S1 - S0) / Step));
-        for (int32 i = 0; i < N; ++i)
-        {
-            const double A = S0 + (S1 - S0) * double(i) / double(N);
-            const double B = S0 + (S1 - S0) * double(i + 1) / double(N);
-            AddRoadQuad(Strip, TrackPoint(A, Lat0, Z), TrackPoint(B, Lat0, Z), TrackPoint(B, Lat1, Z), TrackPoint(A, Lat1, Z), Col);
-        }
+        AddSegments(Strip, S0, S1, N, Lat0, Lat1, Z, Col);
     };
 
-    // Lane paint: solid warm-white edge lines and a dashed yellow centreline.
+    // A single narrow lane has two verge stripes and no false centre divider.
+    // The mountain's yellow line marks the uphill edge.
     const FLinearColor Edge = Hex(0xf2f0e4);
-    const FLinearColor Centre = Hex(0xf6d46a);
-    for (int32 r = 0; r < RowCount - 1; ++r)
+    for (int32 r=0; r<RowCount-1; ++r)
     {
-        const double S0 = Rows[r];
-        const double S1 = Rows[r + 1];
-        if (S1 - S0 < 1e-4) continue;
-        AddRoadQuad(Paint, TrackPoint(S0, -550.0, 1.8), TrackPoint(S1, -550.0, 1.8), TrackPoint(S1, -535.0, 1.8), TrackPoint(S0, -535.0, 1.8), Edge);
-        AddRoadQuad(Paint, TrackPoint(S0, 535.0, 1.8), TrackPoint(S1, 535.0, 1.8), TrackPoint(S1, 550.0, 1.8), TrackPoint(S0, 550.0, 1.8), Edge);
-    }
-    for (double X = StartS; X < EndS - 0.5; X += 1000.0)
-    {
-        const double D0 = X + 250.0;
-        const double D1 = X + 720.0;
-        for (int32 Seg = 0; Seg < 3; ++Seg)
-        {
-            const double A = D0 + (D1 - D0) * double(Seg) / 3.0;
-            const double B = D0 + (D1 - D0) * double(Seg + 1) / 3.0;
-            AddRoadQuad(Paint, TrackPoint(A, -7.0, 2.0), TrackPoint(B, -7.0, 2.0), TrackPoint(B, 7.0, 2.0), TrackPoint(A, 7.0, 2.0), Centre);
-        }
+        const auto& A=Rows[r];
+        const auto& B=Rows[r+1];
+        if(B.Station-A.Station<1.e-4 || A.Blend.Weight(ApexRegions::Rainforest)>.35) continue;
+        const double Inset=HalfWidth-11.;
+        const double Wear=.68+.30*VNoise(A.Station*.0027,.37,SeedInt+509);
+        const FLinearColor Mountain=LerpColor(Edge,Hex(0xf1b43d),A.Blend.Weight(ApexRegions::Akina));
+        AddBand(Paint,A.Frame,B.Frame,-Inset-4.,-Inset+4.,1.55,MulColor(Edge,Wear));
+        AddBand(Paint,A.Frame,B.Frame, Inset-4., Inset+4.,1.55,MulColor(Mountain,Wear));
     }
 
     // Asphalt surface details: dark repair patches, transverse tar seams and
@@ -836,40 +1181,44 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
     for (int32 Ci = Chunk0; Ci <= Chunk1; ++Ci)
     {
         const double BaseS = double(Ci) * PropChunkCm;
+        const FBlend Cover = ApexRegions::BlendAt(BaseS + .5 * PropChunkCm);
+        if (Cover.Weight(ApexRegions::Rainforest) > .30 || Cover.Weight(ApexRegions::Snow) > .30) continue;
         FApexRng Rng(ApexHash(Ci, SeedInt, 5301));
         if (Rng.Next() < 0.62)
         {
             const double S0 = BaseS + Rng.Range(500.0, 8000.0);
             const double S1 = S0 + Rng.Range(180.0, 620.0);
             const double Lane = Rng.Next() < 0.5 ? -1.0 : 1.0;
-            const double W = Rng.Range(160.0, 280.0);
-            const double CenterLat = Lane * Rng.Range(2.55, 3.15) * 100.0;
-            AddStripRange(RoadDetail, S0, S1, CenterLat - W * 0.5, CenterLat + W * 0.5, 0.70, Hex(0x36393e));
+            const double W = HalfWidth*Rng.Range(.50,.80);
+            const double CenterLat = Lane * HalfWidth * Rng.Range(.32,.48);
+            AddStripRange(RoadDetail, S0, S1, CenterLat - W * 0.5, CenterLat + W * 0.5, 0.70, Hex(0x44484e));
         }
         if (Rng.Next() < 0.72)
         {
             const double Ss = BaseS + Rng.Range(300.0, 9500.0);
             const double Width = Rng.Range(7.0, 14.0);
-            const double L0 = -Rng.Range(180.0, 540.0);
-            const double L1 = Rng.Range(180.0, 540.0);
+            const double L0 = -HalfWidth*Rng.Range(.32,.87);
+            const double L1 = HalfWidth*Rng.Range(.32,.87);
             AddStripRange(RoadDetail, Ss, Ss + Width, L0, L1, 0.75, Hex(0x1d1f22));
         }
         if (Rng.Next() < 0.55)
         {
             const double S0 = BaseS + Rng.Range(200.0, 6500.0);
             const double Len = Rng.Range(1200.0, 3600.0);
-            double Lat = Rng.Range(-460.0, 460.0);
-            const double W = Rng.Range(4.5, 9.0);
-            constexpr int32 Segs = 4;
-            double PrevS = S0;
-            double PrevLat = Lat;
-            for (int32 SEG = 1; SEG <= Segs; ++SEG)
+            double Lat = HalfWidth*Rng.Range(-.78,.78);
+            // A seal follows the crack. Filling its bounding rectangle used
+            // to make a wide, straight black bar through the driving line.
+            const double Half = Rng.Range(1.6, 3.5);
+            const int32 Segs = FMath::CeilToInt(Len/145.);
+            FApexRoadFrame Prev = ApexPath::FrameAt(S0);
+            for (int32 Seg = 1; Seg <= Segs; ++Seg)
             {
-                const double NextS = S0 + Len * double(SEG) / double(Segs);
-                const double NextLat = FMath::Clamp(Lat + Rng.Range(-28.0, 28.0), -520.0, 520.0);
-                AddStripRange(RoadDetail, PrevS, NextS, FMath::Min(PrevLat, NextLat) - W * 0.5, FMath::Max(PrevLat, NextLat) + W * 0.5, 0.78, Hex(0x202226));
-                PrevS = NextS;
-                PrevLat = NextLat;
+                const FApexRoadFrame Next = ApexPath::FrameAt(S0 + Len * Seg / Segs);
+                const double NextLat = FMath::Clamp(Lat + Rng.Range(-10., 10.), -.86*HalfWidth, .86*HalfWidth);
+                AddRoadQuad(RoadDetail, Prev.Point(Lat-Half,.78), Next.Point(NextLat-Half,.78),
+                    Next.Point(NextLat+Half,.78), Prev.Point(Lat+Half,.78), Hex(0x393a3e));
+                Prev = Next;
+                Lat = NextLat;
             }
         }
     }
@@ -884,11 +1233,11 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
         for (const double LocalChevron : Chevrons)
         {
             const double Xc = LocalChevron + double(Cyc) * Cycle;
-            if (Xc < StartS || Xc >= EndS) continue;
+            if (Xc < StartS || Xc >= EndS || ApexRegions::Weight(ApexRegions::Rainforest,Xc)>.4) continue;
             const double Xa = Xc + 100.0;
             const double Xb = Xc - 110.0;
-            const double WingLat = 165.0;
-            const double Thick = 36.0;
+            const double WingLat = HalfWidth*.52;
+            const double Thick = 20.0;
             for (int32 Side = -1; Side <= 1; Side += 2)
             {
                 const double Dx = Xb - Xa;
@@ -905,50 +1254,101 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
             }
         }
     }
+
+    // Touge hairpin surface treatment on the tightest switchbacks (R <= 34 m):
+    // red-brown anti-skid friction paving across the lane plus alternating
+    // red/white painted kerbs along the asphalt edge. Built into the existing
+    // detail and paint strips so the road geometry and collision are untouched.
+    const double KerbStep = 400.0;
+    auto TightCurve = [](double X) { return FMath::Abs(ApexPath::Curvature(X)) >= 1.0 / 3400.0; };
+    auto HairpinCurve = [](double X) { return FMath::Abs(ApexPath::Curvature(X)) >= 1.0 / 2950.0; };
+    for (double X0 = FMath::CeilToDouble(StartS / KerbStep) * KerbStep; X0 + KerbStep <= EndS + 0.01; X0 += KerbStep)
+    {
+        if (!TightCurve(X0 + 60.0) && !TightCurve(X0 + 200.0) && !TightCurve(X0 + 340.0)) continue;
+        if (ApexRegions::Weight(ApexRegions::Rainforest,X0+KerbStep*.5)>.001) continue;
+        const bool bAntiSkid = HairpinCurve(X0 + 60.0) || HairpinCurve(X0 + 200.0) || HairpinCurve(X0 + 340.0);
+        const FApexRoadFrame FA = ApexPath::FrameAt(X0);
+        const FApexRoadFrame FB = ApexPath::FrameAt(X0 + KerbStep);
+        const int32 SegIndex = FMath::RoundToInt(X0 / KerbStep);
+        const FLinearColor KerbCol = (SegIndex & 1) ? Hex(0xd23a2d) : Hex(0xf1eee4);
+        AddBand(Paint, FA, FB, HalfWidth-19., HalfWidth, 2.6, KerbCol);
+        AddBand(Paint, FA, FB, -HalfWidth, 19.-HalfWidth, 2.6, KerbCol);
+        if (bAntiSkid) AddBand(RoadDetail, FA, FB, 19.-HalfWidth, HalfWidth-19., 0.82, Hex(0x57332d));
+    }
 }
 
-void BuildTerrainSide(FStrip& Terrain, const TArray<double>& Rows, bool bRight, int32 Season)
+// Keep shorelines aligned with the global route across streamed tile boundaries.
+void BuildWetland(FStrip& WaterStrip, double Start, double End)
+{
+    if (ApexRegions::Index((Start+End)*.5)!=ApexRegions::Rainforest) return;
+    const FLinearColor Color(.025f,.14f,.13f);
+    for (double Side : {-1.,1.})
+    {
+        auto Last=ApexWetland::Sample(Start,Side);
+        auto Frame=ApexPath::FrameAt(Start);
+        FVector A=Frame.Point(Last.Min,ApexWetland::SurfaceZ);
+        FVector D=Frame.Point(Last.Max,ApexWetland::SurfaceZ);
+        for (double S=Start; S<End;)
+        {
+            S=FMath::Min(S+200.,End);
+            const auto Span=ApexWetland::Sample(S,Side);
+            Frame=ApexPath::FrameAt(S);
+            const FVector B=Frame.Point(Span.Min,ApexWetland::SurfaceZ);
+            const FVector C=Frame.Point(Span.Max,ApexWetland::SurfaceZ);
+            if (Last.HasWater() || Span.HasWater())
+                WaterStrip.AddQuad(A,B,C,D,Color,FVector::UpVector);
+            A=B; D=C; Last=Span;
+        }
+    }
+}
+
+void BuildTerrainSide(double HalfWidth, FStrip& Terrain, const TArray<FRoadRow>& Rows, bool bRight, int32 Season)
 {
     // Safe road-relative ribbon only (16.5 m): min curve radius is 22 m and the
     // tightest folded centerlines are 44 m apart, so these ribbons never fold
     // over each other or another leg. Surrounding terrain is a world XY grid.
-    static const double DistM[] = {5.8, 6.3, 7.0, 7.8, 8.4, 9.5, 11.0, 12.5, 14.0, 15.5, 16.5};
-    const int32 Cols = UE_ARRAY_COUNT(DistM);
+    constexpr int32 Cols = UE_ARRAY_COUNT(ShoulderDistancesM);
+    const auto Lateral = [bRight,HalfWidth](int32 Col)
+    {
+        const int32 I=bRight ? Col : Cols-1-Col;
+        const double Inner=HalfWidth*.01;
+        // Keep identical inner vertices and unchanged outer seam with the terrain grid.
+        const double D=I==0 ? Inner : I==1 ? Inner+.36 : I==2 ? FMath::Min(Inner+1.25,4.25) :
+            I==3 ? 4.5 : I==4 ? 6.35 : ShoulderDistancesM[I];
+        return bRight ? D : -D;
+    };
     const int32 RowCount = Rows.Num();
-    TArray<FVector> Pos;
+    Terrain.ReserveGrid(RowCount, Cols);
+    const int32 Base = Terrain.Points.AddUninitialized(RowCount * Cols);
+    FVector* Pos = Terrain.Points.GetData() + Base;
     TArray<double> HRel;
-    Pos.SetNumUninitialized(RowCount * Cols);
     HRel.SetNumUninitialized(RowCount * Cols);
     for (int32 r = 0; r < RowCount; ++r)
     {
-        const double S = Rows[r];
+        const double S = Rows[r].Station;
         const double SM = S * 0.01;
         for (int32 c = 0; c < Cols; ++c)
         {
-            const double LatM = bRight ? DistM[c] : -DistM[Cols - 1 - c];
+            const double LatM = Lateral(c);
             const int32 I = r * Cols + c;
-            HRel[I] = RelHeight(SM, LatM, Season);
-            const FVector XY = ApexPath::PointAt(S, LatM * 100.0);
-            double Z = CarvedTerrainZ(S, LatM, Season);
+            HRel[I] = RelHeight(SM, LatM, Season, Rows[r].Blend);
+            const FVector XY = Rows[r].Frame.Point(LatM * 100.0);
+            double Z = Rows[r].Elevation + HRel[I] * 100.0;
+            FApexRoadNearest Hit;
+            if (ApexPath::NearestRoad(XY, S, Hit)) Z = CarveHeight(Z, Hit);
+            if (FMath::Abs(LatM)<4.5)
+                Z=FMath::Lerp(Rows[r].Elevation,Z,SmoothStep(HalfWidth*.01,4.5,FMath::Abs(LatM)));
             if (FMath::Abs(LatM) > 14.)
             {
-                const double X0 = FMath::FloorToDouble(XY.X / TerrainGridStepCm) * TerrainGridStepCm;
-                const double Y0 = FMath::FloorToDouble(XY.Y / TerrainGridStepCm) * TerrainGridStepCm;
-                const double U = (XY.X-X0)/TerrainGridStepCm, V = (XY.Y-Y0)/TerrainGridStepCm;
-                const double A = WorldTerrainHeight(X0,Y0,S,Season);
-                const double C = WorldTerrainHeight(X0+TerrainGridStepCm,Y0+TerrainGridStepCm,S,Season);
-                const double Edge = U>V ? WorldTerrainHeight(X0+TerrainGridStepCm,Y0,S,Season)
-                                        : WorldTerrainHeight(X0,Y0+TerrainGridStepCm,S,Season);
-                const double GridZ = A*(1.-FMath::Max(U,V))+C*FMath::Min(U,V)+Edge*FMath::Abs(U-V);
+                const double GridZ = WorldTerrainTriangleZ(XY, S, Season);
                 Z = FMath::Lerp(Z,GridZ,SmoothStep(14.,16.5,FMath::Abs(LatM)));
             }
             Pos[I] = FVector(XY.X, XY.Y, Z);
         }
     }
-    const int32 Base = Terrain.Points.Num();
     for (int32 r = 0; r < RowCount; ++r)
     {
-        const double S = Rows[r];
+        const double S = Rows[r].Station;
         const double SM = S * 0.01;
         for (int32 c = 0; c < Cols; ++c)
         {
@@ -962,110 +1362,30 @@ void BuildTerrainSide(FStrip& Terrain, const TArray<double>& Rows, bool bRight, 
             FVector N = FVector::CrossProduct(PX, PL).GetSafeNormal();
             if (N.IsNearlyZero()) N = FVector::UpVector;
             if (N.Z < 0.0) N = -N;
-            const double LatM = bRight ? DistM[c] : -DistM[Cols - 1 - c];
-            const FLinearColor Col = TerrainColor(SM, LatM, HRel[I], N.Z, Season);
-            Terrain.AddVertex(Pos[I], N, FVector2D(LatM * 0.14, SM * 0.14), Col);
+            const double LatM = Lateral(c);
+            const FLinearColor Col = TerrainColor(SM, LatM, HRel[I], N.Z, Rows[r].Blend);
+            const FLayerW W = TerrainLayers(SM, LatM, HRel[I], N.Z, Rows[r].Blend);
+            FLinearColor ColA = Col; ColA.A = float(W.Lt);
+            Terrain.Normals.Add(N);
+            Terrain.UVs.Emplace(LatM * 0.14, SM * 0.14);
+            Terrain.UV1s.Emplace(float(W.G), float(W.D));
+            Terrain.UV2s.Emplace(float(W.R), float(W.Sa));
+            Terrain.UV3s.Emplace(float(W.Sn), float(W.Gr));
+            Terrain.Colors.Add(ColA);
         }
     }
-    for (int32 r = 0; r < RowCount - 1; ++r)
-    {
-        for (int32 c = 0; c < Cols - 1; ++c)
-        {
-            const int32 A = Base + r * Cols + c;
-            const int32 B = Base + (r + 1) * Cols + c;
-            const int32 C = Base + (r + 1) * Cols + c + 1;
-            const int32 D = Base + r * Cols + c + 1;
-            Terrain.Indices.Append({A, C, B, A, D, C});
-        }
-    }
+    Terrain.AddGridIndices(RowCount, Cols);
 }
 
-void BuildTerrainGeometry(FStrip& Terrain, const TArray<double>& Rows, int32 Season)
-{
-    BuildTerrainSide(Terrain, Rows, false, Season);
-    BuildTerrainSide(Terrain, Rows, true, Season);
-}
-
-void BuildWorldWaterTile(FStrip& WaterStrip, int32 TileX, int32 TileY, double HintS)
-{
-    constexpr int32 N = TerrainGridCellsPerTile + 1;
-    const double X0 = double(TileX) * TerrainGridTileCm;
-    const double Y0 = double(TileY) * TerrainGridTileCm;
-    // Cheap 3x3 station check: skip tiles nowhere near the lake zone.
-    bool bMaybeLake = false;
-    for (int32 SY = 0; SY < 3 && !bMaybeLake; ++SY)
-    {
-        for (int32 SX = 0; SX < 3 && !bMaybeLake; ++SX)
-        {
-            const double X = X0 + double(SX) * TerrainGridTileCm * 0.5;
-            const double Y = Y0 + double(SY) * TerrainGridTileCm * 0.5;
-            FApexRoadNearest Hit;
-            double MinZ = 0.0;
-            bool bNear = false;
-            if (ApexPath::QueryTerrainRoad(FVector(X, Y, 0.0), HintS, 0.0, 0.0, Hit, MinZ, bNear))
-            {
-                const double Local = PositiveMod(Hit.Station * 0.01, CycleLenM);
-                if (Local > 1650.0 && Local < 3300.0) bMaybeLake = true;
-            }
-        }
-    }
-    if (!bMaybeLake) return;
-    TArray<FVector> Pos;
-    TArray<uint8> bKeep;
-    Pos.SetNumUninitialized(N * N);
-    bKeep.SetNumUninitialized(N * N);
-    for (int32 IY = 0; IY < N; ++IY)
-    {
-        for (int32 IX = 0; IX < N; ++IX)
-        {
-            const int32 I = IY * N + IX;
-            const double X = X0 + double(IX) * TerrainGridStepCm;
-            const double Y = Y0 + double(IY) * TerrainGridStepCm;
-            FApexRoadNearest Hit;
-            double MinZ = 0.0;
-            bool bNear = false;
-            uint8 bKeepThis = 0;
-            double Z = ApexPath::ElevationAt(HintS) - 120.0;
-            if (ApexPath::QueryTerrainRoad(FVector(X, Y, 0.0), HintS, 0.0, 0.0, Hit, MinZ, bNear))
-            {
-                const double SM = Hit.Station * 0.01;
-                const double LatM = Hit.Lateral * 0.01;
-                if (LakeSurfaceWeight(SM) > 0.01 && LatM > 14.0 && LatM < 260.0) bKeepThis = 1;
-                Z = Hit.RoadZ - 120.0;
-            }
-            Pos[I] = FVector(X, Y, Z);
-            bKeep[I] = bKeepThis;
-        }
-    }
-    const FLinearColor Col = FLinearColor(0.03f, 0.16f, 0.20f, 1.f);
-    for (int32 IY = 0; IY < N - 1; ++IY)
-    {
-        for (int32 IX = 0; IX < N - 1; ++IX)
-        {
-            const int32 A = IY * N + IX;
-            const int32 B = IY * N + IX + 1;
-            const int32 C = (IY + 1) * N + IX + 1;
-            const int32 D = (IY + 1) * N + IX;
-            if (!bKeep[A] || !bKeep[B] || !bKeep[C] || !bKeep[D]) continue;
-            WaterStrip.AddQuad(Pos[A], Pos[B], Pos[C], Pos[D], Col, FVector::UpVector);
-        }
-    }
-}
-
-void BuildWorldTerrainTile(FStrip& Terrain, int32 TileX, int32 TileY, int32 Season, double HintS)
+void BuildWorldTerrainTile(FStrip& Terrain, FStrip& WaterStrip, int32 TileX, int32 TileY, int32 Season, double HintS)
 {
     constexpr int32 N = TerrainGridCellsPerTile + 1;
     constexpr int32 HN = N + 2; // one-cell halo for seamless normals across tile edges
     const double X0 = double(TileX) * TerrainGridTileCm;
     const double Y0 = double(TileY) * TerrainGridTileCm;
-    TArray<FVector> HPos;
-    TArray<double> HStationM;
-    TArray<double> HLatM;
-    TArray<double> HHRel;
-    HPos.SetNumUninitialized(HN * HN);
-    HStationM.SetNumUninitialized(HN * HN);
-    HLatM.SetNumUninitialized(HN * HN);
-    HHRel.SetNumUninitialized(HN * HN);
+    bool bMaybeLake = false;
+    TArray<FWorldVertex> Vertices;
+    Vertices.SetNumUninitialized(HN * HN);
     for (int32 HY = -1; HY <= N; ++HY)
     {
         for (int32 HX = -1; HX <= N; ++HX)
@@ -1073,100 +1393,759 @@ void BuildWorldTerrainTile(FStrip& Terrain, int32 TileX, int32 TileY, int32 Seas
             const int32 HI = (HY + 1) * HN + (HX + 1);
             const double X = X0 + double(HX) * TerrainGridStepCm;
             const double Y = Y0 + double(HY) * TerrainGridStepCm;
-            FApexRoadNearest Hit;
-            double MinNearZ = 0.0;
-            bool bNear = false;
-            double SM = HintS * 0.01;
-            double LM = 0.0;
-            double HR = 0.0;
-            double Z = 0.0;
-            if (ApexPath::QueryTerrainRoad(FVector(X, Y, 0.0), HintS, WorldTerrainLowRadiusCm, WorldTerrainNearMarginCm, Hit, MinNearZ, bNear))
+            const FWorldVertex V = SampleWorldTerrain(X, Y, HintS, Season);
+            Vertices[HI] = V;
+            // Test the four corners, four edge midpoints and center for lake proximity.
+            if (!bMaybeLake && HX % (TerrainGridCellsPerTile / 2) == 0 && HY % (TerrainGridCellsPerTile / 2) == 0
+                && V.bHasRoad)
             {
-                SM = Hit.Station * 0.01;
-                LM = Hit.Lateral * 0.01;
-                HR = RelHeight(SM, LM, Season);
-                Z=BlendLandscape(X,Y,Hit,HR,MinNearZ,bNear);
+                const double Local = PositiveMod(V.StationM, CycleLenM);
+                bMaybeLake = Local > 1650.0 && Local < 3300.0;
             }
-            else
-            {
-                Z = HinterlandZ(X,Y);
-            }
-            HPos[HI] = FVector(X, Y, Z);
-            HStationM[HI] = SM;
-            HLatM[HI] = LM;
-            HHRel[HI] = HR;
         }
     }
-    const int32 Base = Terrain.Points.Num();
+    Terrain.ReserveGrid(N, N);
     for (int32 IY = 0; IY < N; ++IY)
     {
         for (int32 IX = 0; IX < N; ++IX)
         {
             const int32 HI = (IY + 1) * HN + (IX + 1);
-            const FVector PX = HPos[(IY + 1) * HN + (IX + 2)] - HPos[(IY + 1) * HN + IX];
-            const FVector PY = HPos[(IY + 2) * HN + (IX + 1)] - HPos[IY * HN + (IX + 1)];
+            const FWorldVertex& V = Vertices[HI];
+            const FVector PX = Vertices[HI + 1].Position - Vertices[HI - 1].Position;
+            const FVector PY = Vertices[HI + HN].Position - Vertices[HI - HN].Position;
             FVector Normal = FVector::CrossProduct(PX, PY).GetSafeNormal();
             if (Normal.IsNearlyZero()) Normal = FVector::UpVector;
             if (Normal.Z < 0.0) Normal = -Normal;
-            const FLinearColor Col = TerrainColor(HStationM[HI], HLatM[HI], HHRel[HI], Normal.Z, Season);
-            Terrain.AddVertex(HPos[HI], Normal, FVector2D(HPos[HI].X / 700.0, HPos[HI].Y / 700.0), Col);
+            const FLinearColor Col = TerrainColor(V.StationM, V.LateralM, V.Relief, Normal.Z, V.Blend);
+            const FLayerW W = TerrainLayers(V.StationM, V.LateralM, V.Relief, Normal.Z, V.Blend);
+            FLinearColor ColA = Col; ColA.A = float(W.Lt);
+            Terrain.AddVertexEx(V.Position, Normal, FVector2D(V.Position.X, V.Position.Y) / TerrainGridStepCm, ColA,
+                FVector2D(float(W.G), float(W.D)), FVector2D(float(W.R), float(W.Sa)), FVector2D(float(W.Sn), float(W.Gr)));
         }
     }
-    for (int32 IY = 0; IY < TerrainGridCellsPerTile; ++IY)
+    Terrain.AddGridIndices(N, N, true);
+    if (!bMaybeLake) return;
+
+    // Missing hits have zero lateral offset and cannot contribute water.
+    TArray<uint8> Wet;
+    Wet.SetNumUninitialized(HN * HN);
+    for (int32 IY = 0; IY < N; ++IY)
     {
-        for (int32 IX = 0; IX < TerrainGridCellsPerTile; ++IX)
+        for (int32 IX = 0; IX < N; ++IX)
         {
-            const int32 A = Base + IY * N + IX;
-            const int32 B = Base + IY * N + IX + 1;
-            const int32 C = Base + (IY + 1) * N + IX + 1;
-            const int32 D = Base + (IY + 1) * N + IX;
-            Terrain.Indices.Append({A, C, B, A, D, C});
+            const int32 I = (IY + 1) * HN + IX + 1;
+            const FWorldVertex& V = Vertices[I];
+            Wet[I] = V.LateralM > 14.0 && V.LateralM < 260.0 && LakeSurfaceWeight(V.StationM) > 0.01;
+        }
+    }
+    const auto WaterPoint = [&](int32 I) { return FVector(Vertices[I].Position.X, Vertices[I].Position.Y, Vertices[I].WaterZ); };
+    const FLinearColor Color(0.03f, 0.16f, 0.20f, 1.f);
+    for (int32 Y = 0; Y < N - 1; ++Y)
+    {
+        for (int32 X = 0; X < N - 1; ++X)
+        {
+            const int32 A = (Y + 1) * HN + X + 1, D = A + HN;
+            if (Wet[A] && Wet[A + 1] && Wet[D + 1] && Wet[D])
+                WaterStrip.AddQuad(WaterPoint(A), WaterPoint(A + 1), WaterPoint(D + 1), WaterPoint(D), Color, FVector::UpVector);
         }
     }
 }
+
+namespace Roadside
+{
+enum class EFeature : uint8 { Left, Right, Viewpoint, Chapel };
+struct FSite
+{
+    double StationM, LateralM; // Sorted by station in the 9 km cycle, +right.
+    EFeature Feature;
+};
+constexpr FSite Sites[] = {
+    {32, 9.5, EFeature::Right}, {130, 23.5, EFeature::Chapel}, {288, -10, EFeature::Viewpoint},
+    {1012, 9.5, EFeature::Right}, {1140, 9.5, EFeature::Left}, {1628, -10, EFeature::Viewpoint},
+    {2060, 9.5, EFeature::Left}, {2380, -23.5, EFeature::Chapel}, {2680, -10, EFeature::Viewpoint},
+    {3040, 9.5, EFeature::Right}, {3220, -9.5, EFeature::Left}, {3685, 10, EFeature::Viewpoint},
+    {4015, 9.5, EFeature::Left}, {4160, -9.5, EFeature::Right}, {4610, 10, EFeature::Viewpoint},
+    {5080, 9.5, EFeature::Right}, {5348, -9.5, EFeature::Left}, {5740, -10, EFeature::Viewpoint},
+    {6040, 9.5, EFeature::Left}, {6380, -23.5, EFeature::Chapel}, {6675, 10, EFeature::Viewpoint},
+    {7015, 9.5, EFeature::Right}, {7200, 9.5, EFeature::Left}, {7605, -10, EFeature::Viewpoint},
+    {8140, 9.5, EFeature::Left}, {8370, 9.5, EFeature::Right}, {8720, 10, EFeature::Viewpoint},
+};
+
+// The nearest branch of a foliage candidate determines its clearing, even if
+// the candidate came from a neighbouring tile or the far side of a hairpin.
+bool InClearing(double Station, double LateralCm)
+{
+    if (FMath::Abs(LateralCm) > 3300.0) return false;
+    const double LocalM = ApexPath::NormalizeStation(Station) * 0.01;
+    const int32 I = Algo::LowerBoundBy(Sites, LocalM - 15.0, &FSite::StationM);
+    if (I == UE_ARRAY_COUNT(Sites)) return false;
+    const FSite& Site = Sites[I];
+    const bool bChapel = Site.Feature == EFeature::Chapel;
+    const double Ahead = Site.StationM - LocalM;
+    const double TowardSite = FMath::Sign(Site.LateralM) * LateralCm * 0.01;
+    return Ahead < (bChapel ? 25.0 : 12.0) && Ahead > (bChapel ? -15.0 : -6.0)
+        && TowardSite > 0.0 && TowardSite < FMath::Abs(Site.LateralM) + (bChapel ? 9.0 : 5.0);
+}
+
+// Convex profiles in the local Y/Z plane, CCW looking from +X.
+// X follows traffic, so the low-X cap is the face seen on approach.
+struct FShape
+{
+    FStrip& Mesh;
+    FVector Origin, Forward, Right;
+
+    FVector Point(double X, double Y, double Z) const
+    {
+        return Origin + X * Forward + Y * Right + Z * FVector::UpVector;
+    }
+
+    void Prism(double X0, double X1, std::initializer_list<FVector2D> Profile, const FLinearColor& Color) const
+    {
+        const auto* P = Profile.begin();
+        const int32 Count = int32(Profile.size());
+        auto Cap = [&](double X, int32 I) { return Point(X, P[I].X, P[I].Y); };
+        for (int32 I = 1; I < Count - 1; ++I)
+        {
+            Mesh.AddTriangle(Cap(X0, 0), Cap(X0, I + 1), Cap(X0, I), Color);
+            Mesh.AddTriangle(Cap(X1, 0), Cap(X1, I), Cap(X1, I + 1), Color);
+        }
+        for (int32 I = 0; I < Count; ++I)
+        {
+            const int32 J = (I + 1) % Count;
+            Mesh.AddQuad(Cap(X0, I), Cap(X0, J), Cap(X1, J), Cap(X1, I), Color);
+        }
+    }
+
+    void Box(double X0, double X1, double Y0, double Y1, double Z0, double Z1, const FLinearColor& Color) const
+    {
+        Prism(X0, X1, {{Y0,Z0}, {Y1,Z0}, {Y1,Z1}, {Y0,Z1}}, Color);
+    }
+};
+
+// Footprint half extents of the Blender-built parish church asset
+// (/Game/World/Chapel/Meshes/SM_ApexChapel): 22.6 m along the road axis and
+// 12.7 m across it including porch, lychgate and churchyard.
+constexpr double ChapelHalfLength = 1130.0, ChapelHalfWidth = 655.0;
+constexpr double ChapelRadius = 1306.0;
+
+struct FChapelPlacement
+{
+    FVector Location = FVector::ZeroVector;
+    double YawDeg = 0.0;
+};
+
+// Deterministic terrain-aware placement shared by the streaming mesh pass and
+// the ISM landmark pass. Orientation: local +X along traffic, porch/clock on
+// road-right (-Y for right-hand sites, facing the approach tower at -X).
+bool ComputeChapelPlacement(const FSite& Site, double Offset, int32 Season, FChapelPlacement& Out)
+{
+    const double S = Offset + Site.StationM * 100.0;
+    const FApexRoadFrame Frame = ApexPath::FrameAt(S);
+    const FVector Forward(Frame.Right.Y, -Frame.Right.X, 0.0);
+    const FVector Right = Frame.Right;
+    const FVector Origin = Frame.Point(Site.LateralM * 100.0);
+    FApexRoadNearest Hit;
+    double MinRoadZ;
+    bool bNear;
+    if (!ApexPath::QueryTerrainRoad(Origin, S, ChapelRadius, NearRibbonRadiusCm, Hit, MinRoadZ, bNear) ||
+        FMath::Abs(Hit.Station - S) > 2500.0 ||
+        Hit.Distance < ApexPath::RailLateralCm + ChapelRadius + 50.0) return false;
+    if (LakeSurfaceWeight(Hit.Station * 0.01) > 0.01 && Hit.Lateral + ChapelRadius >= 1400.0) return false;
+    // Church walls and churchyard boundary sit beyond the near terrain ribbon;
+    // only the porch steps and lychgate lip graze the blended strip.
+    if (Hit.Distance - ChapelHalfWidth < NearRibbonRadiusCm) return false;
+    double Low = DBL_MAX, High = -DBL_MAX;
+    for (double X : {-ChapelHalfLength, -ChapelHalfLength * 0.5, 0.0, ChapelHalfLength * 0.5, ChapelHalfLength})
+        for (double Y : {-ChapelHalfWidth, 0.0, ChapelHalfWidth})
+        {
+            const FVector P = Origin + Forward * X + Right * Y;
+            const double Z = WorldTerrainTriangleZ(P, S, Season);
+            Low = FMath::Min(Low, Z);
+            High = FMath::Max(High, Z);
+        }
+    if (High - Low > 260.0) return false;
+    // Floor level sits just above the highest terrain corner; foundation
+    // skirts extend 2.4 m down so no wall, pier or gravestone can float.
+    Out.Location = FVector(Origin.X, Origin.Y, High + 10.0);
+    Out.YawDeg = FMath::RadiansToDegrees(FMath::Atan2(Forward.Y, Forward.X));
+    return true;
+}
+
+// Crisp textured sign face on the approach-facing side of the board. UV cell
+// [U0,U1] indexes the three-column T_Signs atlas (right arrow, left arrow,
+// viewpoint plaque).
+void AddSignFace(FStrip& Sign, const FShape& G, double X, double YMin, double YMax, double ZMin, double ZMax,
+    double U0, double U1)
+{
+    // Viewer approaches along -X, so +Y is to their right: u0..u1 maps left to right.
+    const FVector A = G.Point(X, YMax, ZMin);
+    const FVector B = G.Point(X, YMin, ZMin);
+    const FVector C = G.Point(X, YMin, ZMax);
+    const FVector D = G.Point(X, YMax, ZMax);
+    const FVector N = -G.Forward;
+    const FLinearColor White(1.f, 1.f, 1.f, 1.f);
+    Sign.AddQuadManual(A, B, C, D, N,
+        FVector2D(U1, 1.0), FVector2D(U0, 1.0), FVector2D(U0, 0.0), FVector2D(U1, 0.0), White);
+}
+
+void AddSign(const FShape& G, EFeature Feature, FStrip& Sign)
+{
+    const FLinearColor Metal = Hex(0x5b6368), Ink = Hex(0x23282e);
+    G.Box(0, 12, -6, 6, -40, 246, Metal);
+    G.Box(-9, 0, -5.5, 5.5, 240, 252, Metal);
+    if (Feature == EFeature::Viewpoint)
+    {
+        // Enamel scenic-overlook plaque: dark metal backing + textured face.
+        G.Box(-7, 0, -71, 71, 163, 289, Ink);
+        AddSignFace(Sign, G, -7.8, -70.0, 70.0, 164.0, 288.0, 2.0 / 3.0, 1.0);
+        return;
+    }
+    G.Box(-7, 0, -106, 106, 163, 273, Ink);
+    const bool bRight = Feature == EFeature::Right;
+    AddSignFace(Sign, G, -7.8, -105.0, 105.0, 164.0, 272.0, bRight ? 0.0 : 1.0 / 3.0, bRight ? 1.0 / 3.0 : 2.0 / 3.0);
+}
+
+void AppendSites(FStrip& Mesh, FStrip& Sign, double StartS, double EndS, int32 Season)
+{
+    const double Cycle = ApexPath::CycleLengthCm;
+    for (double Offset = FMath::FloorToDouble(StartS / Cycle) * Cycle; Offset < EndS; Offset += Cycle)
+    {
+        const int32 First = Algo::LowerBoundBy(Sites, (StartS - Offset) * .01, &FSite::StationM);
+        for (int32 Index = First; Index < UE_ARRAY_COUNT(Sites); ++Index)
+        {
+            const FSite& Site = Sites[Index];
+            const double S = Offset + Site.StationM * 100.0;
+            if (S >= EndS) break;
+            const FApexRoadFrame Frame = ApexPath::FrameAt(S);
+            const bool bChapel = Site.Feature == EFeature::Chapel;
+            if (bChapel)
+            {
+                // Chapels are instanced static meshes streamed separately so
+                // they keep PBR materials and LODs; see RebuildWorld.
+                FChapelPlacement Placement;
+                ComputeChapelPlacement(Site, Offset, Season, Placement);
+                continue;
+            }
+            FShape G{Mesh, Frame.Point(Site.LateralM * 100.0), FVector(Frame.Right.Y,-Frame.Right.X,0), Frame.Right};
+            FApexRoadNearest Hit;
+            const double Radius = 105.0;
+            double MinRoadZ;
+            bool bNear;
+            if (!ApexPath::QueryTerrainRoad(G.Origin, S, Radius, NearRibbonRadiusCm, Hit, MinRoadZ, bNear) ||
+                FMath::Abs(Hit.Station - S) > 2500.0 ||
+                Hit.Distance < ApexPath::RailLateralCm + Radius + 50.0) continue;
+            if (LakeSurfaceWeight(Hit.Station * 0.01) > 0.01 && Hit.Lateral + Radius >= 1400.0) continue;
+            G.Origin.Z = CarvedTerrainZ(S, Site.LateralM, Season);
+            AddSign(G, Site.Feature, Sign);
+        }
+    }
+}
+} // namespace Roadside
+
+/* ------------------------------------------------------------------ */
+/*  World-diversity landmarks (Blender-built static meshes, instanced) */
+/* ------------------------------------------------------------------ */
+namespace Landmarks
+{
+enum EKind : uint8
+{
+    Torii, Shrine, TougeStop, CastleRuin, ForestLodge, MarshalPost, GasStation,
+    RockArch, Windpump, Mirror, HairpinBoard, UtilityPole, Oasis, Boathouse, Motel,
+    WaterTower, MountainHouse, Gantry, RoadSign, MarshalBooth, Grandstand, CatchFence, Count
+};
+enum class EFacing : uint8 { Road, Fixed };
+enum class EFit : uint8 { Average, Max, RoadLevel };
+
+struct FAssetDef
+{
+    const TCHAR* ComponentName;
+    const TCHAR* MeshPath;
+    int32 CullStart;
+    int32 CullEnd;
+    bool bCastShadow;
+    float FootprintX; // half extent along the road axis in metres (unscaled)
+    float FootprintY; // half extent across the road axis in metres (unscaled)
+};
+
+const FAssetDef AssetDefs[] = {
+    {TEXT("LmTorii"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexTorii.SM_ApexTorii"), 150000, 190000, true, 1.5f, 10.5f},
+    {TEXT("LmShrine"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexShrine.SM_ApexShrine"), 120000, 160000, true, 4.5f, 3.5f},
+    {TEXT("LmTougeStop"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexTougeStop.SM_ApexTougeStop"), 130000, 170000, true, 7.0f, 5.2f},
+    {TEXT("LmCastleRuin"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexCastleRuin.SM_ApexCastleRuin"), 170000, 210000, true, 11.0f, 10.0f},
+    {TEXT("LmForestLodge"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexForestLodge.SM_ApexForestLodge"), 130000, 170000, true, 7.0f, 5.8f},
+    {TEXT("LmMarshalPost"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexMarshalPost.SM_ApexMarshalPost"), 65000, 95000, true, 2.8f, 2.8f},
+    {TEXT("LmGasStation"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexGasStation.SM_ApexGasStation"), 140000, 180000, true, 8.5f, 6.0f},
+    {TEXT("LmRockArch"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexRockArch.SM_ApexRockArch"), 160000, 200000, true, 5.5f, 14.0f},
+    {TEXT("LmWindpump"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexWindpump.SM_ApexWindpump"), 100000, 140000, true, 5.0f, 3.0f},
+    {TEXT("LmMirror"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexMirror.SM_ApexMirror"), 45000, 72000, true, 1.0f, 1.0f},
+    {TEXT("LmHairpinBoard"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexHairpinBoard.SM_ApexHairpinBoard"), 45000, 72000, true, 1.2f, 1.2f},
+    {TEXT("LmUtilityPole"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexUtilityPole.SM_ApexUtilityPole"), 38000, 56000, false, 6.0f, 1.5f},
+    {TEXT("LmOasis"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexOasis.SM_ApexOasis"), 150000, 190000, true, 10.0f, 8.5f},
+    {TEXT("LmBoathouse"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexBoathouse.SM_ApexBoathouse"), 140000, 180000, true, 4.5f, 8.0f},
+    {TEXT("LmMotel"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexMotel.SM_ApexMotel"), 140000, 180000, true, 9.0f, 6.0f},
+    {TEXT("LmWaterTower"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtWaterTower.SM_ApexExtWaterTower"), 120000, 160000, true, 1.55f, 1.55f},
+    {TEXT("LmMountainHouse"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtMountainHouse.SM_ApexExtMountainHouse"), 130000, 170000, true, 4.5f, 3.8f},
+    {TEXT("LmGantry"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtGantry.SM_ApexExtGantry"), 150000, 190000, true, 0.65f, 8.1f},
+    {TEXT("LmRoadSign"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtRoadSign.SM_ApexExtRoadSign"), 45000, 70000, true, 0.25f, 0.55f},
+    {TEXT("LmMarshalBooth"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtMarshalBooth.SM_ApexExtMarshalBooth"), 120000, 160000, true, 4.9f, 2.0f},
+    {TEXT("LmGrandstand"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtGrandstand.SM_ApexExtGrandstand"), 170000, 210000, true, 7.5f, 4.3f},
+    {TEXT("LmCatchFence"), TEXT("/Game/World/Landmarks/Meshes/SM_ApexExtCatchFence.SM_ApexExtCatchFence"), 80000, 115000, true, 2.1f, 0.85f},
+};
+static_assert(UE_ARRAY_COUNT(AssetDefs) == EKind::Count);
+
+struct FSite
+{
+    EKind Kind;
+    double StationM;
+    double LateralM;
+    double YawDeg;
+    double Scale;
+    double ZBiasCm;
+    EFacing Facing;
+    EFit Fit;
+    double ClearAlongM;
+    double ClearAcrossM;
+};
+
+const FSite Sites[] = {
+    // Akina approach.
+    // Old toll gate / tea house at the foot of Aone Pass.
+    {TougeStop, 806.0, 18.8, 0.0, 1.0, 4.0, EFacing::Road, EFit::Average, 7.5, 6.5},
+    {Windpump, 902.0, -19.0, 20.0, 1.05, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+    // Upgraded library assets: minka house among the blossoms, overhead Aone Pass gantry,
+    // red lattice water tower before the toll gate.
+    {MountainHouse, 560.0, -18.8, 0.0, 1.0, -8.0, EFacing::Road, EFit::Average, 8.0, 8.5},
+    {Gantry, 640.0, 0.0, 0.0, 1.0, -10.0, EFacing::Fixed, EFit::RoadLevel, 2.0, 9.0},
+    {WaterTower, 742.0, 22.5, 0.0, 1.05, -6.0, EFacing::Road, EFit::Average, 5.0, 7.0},
+
+    // Akina pass.
+    // Torii gate spanning the road right before the guardrails begin.
+    {Torii, 1005.6, 0.0, 0.0, 1.06, -10.0, EFacing::Fixed, EFit::RoadLevel, 2.2, 10.0},
+    {Shrine, 1112.0, 18.2, 0.0, 1.12, 6.0, EFacing::Road, EFit::Average, 5.2, 4.2},
+    // Summit rest lodge on the straight between the two 120-degree bends.
+    {ForestLodge, 1608.0, 19.8, 0.0, 1.0, 240.0, EFacing::Road, EFit::Average, 22.0, 10.0},
+    // Hairpin theatre: numbered board + convex mirror on the outside, marshal post inside.
+    // Curve spans (with transition ramps): 1030-1090, 1160-1221, 1320-1389, 1489-1558, 1658-1736, 1826-1904.
+    {HairpinBoard, 1018.5, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1024.5, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1038.0, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 1148.8, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1154.8, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1168.3, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 1309.0, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1315.0, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1328.5, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 1477.7, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1483.7, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1497.2, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 1646.3, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1652.3, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1665.8, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 1814.4, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 1820.4, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 1833.4, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {RoadSign, 1136.0, -9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+    {RoadSign, 1311.0, 9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+    {RoadSign, 1481.0, -9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+    {MarshalBooth, 1572.0, -18.5, 0.0, 1.0, -6.0, EFacing::Road, EFit::Average, 7.5, 8.0},
+
+    // Lakeside.
+    {Boathouse, 2508.0, 22.8, 0.0, 1.0, 18.0, EFacing::Road, EFit::RoadLevel, 17.0, 12.0},
+
+    // Snow valley lodges.
+    {Windpump, 3462.0, 18.5, 15.0, 1.05, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+    {ForestLodge, 3885.0, 21.0, 0.0, 0.95, 4.0, EFacing::Road, EFit::Average, 11.0, 7.0},
+    {Windpump, 3930.0, -18.5, -25.0, 1.0, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+    {MountainHouse, 3560.0, 19.5, 0.0, 0.95, -8.0, EFacing::Road, EFit::Average, 7.0, 7.5},
+    {WaterTower, 3620.0, -22.5, 0.0, 1.0, -6.0, EFacing::Road, EFit::Average, 5.0, 7.0},
+
+    // Snow pass and desert approach.
+    // Curve spans: 4035-4097, 4177-4239, 4339-4405, 4505-4571, 4671-4752, 4852-4933.
+    {HairpinBoard, 4023.5, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4029.5, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4043.0, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 4165.3, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4171.3, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4184.8, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {CastleRuin, 4300.0, -36.0, -15.0, 0.95, -10.0, EFacing::Road, EFit::Max, 19.0, 28.0},
+    {HairpinBoard, 4327.2, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4333.2, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4346.7, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 4493.2, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4499.2, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4512.7, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 4659.3, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4665.3, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4678.8, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 4840.5, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 4846.5, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 4860.0, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    // Racing spectator cluster: solar marshal booth, FIA catchfence run and grandstand.
+    {RoadSign, 4027.0, -9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+    {RoadSign, 4330.0, -9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+    {MarshalBooth, 4106.0, 18.5, 0.0, 1.0, -4.0, EFacing::Road, EFit::Average, 8.0, 9.0},
+    {CatchFence, 4148.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4152.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4156.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4160.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4164.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4168.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4172.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4176.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4180.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {CatchFence, 4184.0, 10.5, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 2.2, 1.1},
+    {Grandstand, 4158.0, 22.0, 0.0, 1.2, -25.0, EFacing::Road, EFit::Average, 10.5, 9.5},
+
+    // ---- Zone 5: Red Mesa scorched dunes (5000-6000 m) ----
+    {RockArch, 5006.0, 0.0, 0.0, 1.0, -15.0, EFacing::Fixed, EFit::RoadLevel, 3.5, 14.0},
+    {GasStation, 5232.0, 21.8, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 9.0, 7.0},
+    {Windpump, 5272.0, 29.5, 25.0, 1.12, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+    {Motel, 5302.0, 23.0, 0.0, 1.0, 0.0, EFacing::Road, EFit::Average, 9.5, 7.0},
+    {Oasis, WestPoolS, WestPoolLat, 15.0, 1.2, -15.0, EFacing::Road, EFit::Max, 13.5, 11.0},
+
+    // Desert windpumps.
+    {Windpump, 6172.0, 18.5, 15.0, 1.05, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+    {Windpump, 6640.0, -18.5, -20.0, 1.08, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+
+    // Rainforest switchbacks.
+    // Curve spans: 7035-7113, 7223-7283, 7363-7429, 7529-7595, 7675-7736, 7836-7914.
+    {HairpinBoard, 7023.0, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7029.0, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7043.0, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 7211.6, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7217.6, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7231.1, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 7351.9, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7357.9, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7371.4, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 7517.9, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7523.9, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7537.4, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 7664.0, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7670.0, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7683.5, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {CastleRuin, 7788.0, 34.0, 10.0, 1.0, -300.0, EFacing::Road, EFit::Max, 19.0, 28.0},
+    {HairpinBoard, 7824.2, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 7830.2, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 7843.7, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {MarshalBooth, 7288.0, -18.0, 0.0, 1.0, -4.0, EFacing::Road, EFit::Average, 8.0, 9.0},
+    {Grandstand, 7332.0, -22.0, 0.0, 1.2, -25.0, EFacing::Road, EFit::Average, 10.5, 9.5},
+    {RoadSign, 7355.0, 9.2, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 0.8, 0.9},
+
+    // Second desert arch and oasis before the transition to rainforest.
+    {RockArch, 6006.0, 0.0, 0.0, 1.0, -15.0, EFacing::Fixed, EFit::RoadLevel, 3.5, 14.0},
+    {Oasis, EastPoolS, EastPoolLat, -10.0, 1.12, -15.0, EFacing::Road, EFit::Max, 13.5, 11.0},
+    {Windpump, 6505.0, 20.0, 20.0, 1.1, 0.0, EFacing::Road, EFit::Average, 5.5, 4.0},
+};
+
+struct FPoleLine
+{
+    double StartM;
+    double EndM;
+    double LateralM;
+};
+const FPoleLine PoleLines[] = {
+    {756.0, 996.0, -9.4},   // blossom-plains straight leading to the toll stop
+    {6790.0, 6994.0, 9.7},  // maple-plains lane after the last bend
+};
+constexpr double PoleSpacingM = 12.0;
+
+double CycleDeltaM(double A, double B)
+{
+    double D = FMath::Fmod(A - B, CycleLenM);
+    if (D > CycleLenM * 0.5) D -= CycleLenM;
+    if (D < -CycleLenM * 0.5) D += CycleLenM;
+    return D;
+}
+
+bool InClearing(double StationCm, double LateralCm)
+{
+    const double M = PositiveMod(StationCm * 0.01, CycleLenM);
+    const double LatM = LateralCm * 0.01;
+    for (const FSite& Site : Sites)
+    {
+        if (Site.ClearAlongM <= 0.0) continue;
+        const double Along = Site.ClearAlongM * Site.Scale;
+        const double Across = Site.ClearAcrossM * Site.Scale;
+        if (FMath::Abs(CycleDeltaM(M, Site.StationM)) < Along && FMath::Abs(LatM - Site.LateralM) < Across) return true;
+    }
+    for (const FPoleLine& Line : PoleLines)
+    {
+        if (M > Line.StartM - 2.0 && M < Line.EndM + PoleSpacingM + 2.0 && FMath::Abs(LatM - Line.LateralM) < 1.7) return true;
+    }
+    return false;
+}
+
+// Terrain height at a world point, matching the near shoulder ribbon inside
+// 16.5 m of the road and the world terrain grid beyond it.
+double SceneryGroundZWorld(const FVector& P, double HintS, int32 Season)
+{
+    FApexRoadNearest Hit;
+    if (ApexPath::NearestRoad(P, HintS, Hit) && FMath::Abs(Hit.Station - HintS) < 6000.0 &&
+        FMath::Abs(Hit.Lateral) <= NearRibbonRadiusCm)
+    {
+        const double Z = ApexPath::ElevationAt(Hit.Station) + RelHeight(Hit.Station * 0.01, Hit.Lateral * 0.01, Season) * 100.0;
+        return CarveHeight(Z, Hit);
+    }
+    return SampleWorldTerrain(P.X, P.Y, HintS, Season).Position.Z;
+}
+
+bool ComputePlacement(const FSite& Site, double Offset, int32 Season, FTransform& Out)
+{
+    const EKind Kind = Site.Kind;
+    const FAssetDef& Def = AssetDefs[Kind];
+    const double S = Offset + Site.StationM * 100.0;
+    const FApexRoadFrame Frame = ApexPath::FrameAt(S);
+    const FVector Forward(Frame.Right.Y, -Frame.Right.X, 0.0);
+    const FVector Right = Frame.Right;
+    double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Forward.Y, Forward.X)) + Site.YawDeg;
+    if (Site.Facing == EFacing::Road && Site.LateralM < 0.0) Yaw += 180.0;
+    const FVector OriginXY = Frame.Point(Site.LateralM * 100.0);
+
+    // Side landmarks must stay clear of every nearby road branch.
+    const double FootprintRadius = FMath::Sqrt(Def.FootprintX * Def.FootprintX + Def.FootprintY * Def.FootprintY) * Site.Scale * 100.0;
+    if (Kind != Torii && Kind != RockArch && Kind != Boathouse && Kind != Gantry && FootprintRadius > 300.0)
+    {
+        FApexRoadNearest Hit;
+        if (ApexPath::NearestRoad(OriginXY, S, Hit) && Hit.Distance < FootprintRadius + 700.0) return false;
+    }
+
+    double Z = Frame.Center.Z;
+    if (Site.Fit == EFit::RoadLevel)
+    {
+        Z = Frame.Center.Z + Site.ZBiasCm;
+    }
+    else
+    {
+        const double YawRad = FMath::DegreesToRadians(Yaw);
+        const FVector FX(FMath::Cos(YawRad), FMath::Sin(YawRad), 0.0);
+        const FVector FY(-FMath::Sin(YawRad), FMath::Cos(YawRad), 0.0);
+        const double HX = Def.FootprintX * 100.0 * Site.Scale;
+        const double HY = Def.FootprintY * 100.0 * Site.Scale;
+        const double SampleScale = Site.Fit == EFit::Max ? 0.55 : 1.0;
+        double Sum = 0.0, MaxH = -DBL_MAX;
+        int32 Count = 0;
+        for (int32 IX = -1; IX <= 1; ++IX)
+        {
+            for (int32 IY = -1; IY <= 1; ++IY)
+            {
+                const FVector P = OriginXY + FX * (HX * SampleScale * double(IX)) + FY * (HY * SampleScale * double(IY));
+                const double H = SceneryGroundZWorld(P, S, Season);
+                Sum += H;
+                MaxH = FMath::Max(MaxH, H);
+                ++Count;
+            }
+        }
+        Z = (Site.Fit == EFit::Max ? MaxH : Sum / double(Count)) + Site.ZBiasCm;
+    }
+    Out = FTransform(FRotator(0.0, Yaw, 0.0), FVector(OriginXY.X, OriginXY.Y, Z), FVector(Site.Scale));
+    return true;
+}
+
+void CollectInstances(double WindowStart, double WindowEnd, int32 Season, TArray<TArray<FTransform>>& OutByKind)
+{
+    OutByKind.Reset();
+    OutByKind.SetNum(EKind::Count);
+    const double Cycle = ApexPath::CycleLengthCm;
+    for (double Offset = FMath::FloorToDouble(WindowStart / Cycle) * Cycle; Offset < WindowEnd; Offset += Cycle)
+    {
+        for (const FSite& Site : Sites)
+        {
+            const double S = Offset + Site.StationM * 100.0;
+            if (S < WindowStart - 2500.0 || S > WindowEnd + 2500.0) continue;
+            FTransform T;
+            if (ComputePlacement(Site, Offset, Season, T)) OutByKind[Site.Kind].Add(T);
+        }
+        for (const FPoleLine& Line : PoleLines)
+        {
+            for (double M = Line.StartM; M <= Line.EndM + 1e-6; M += PoleSpacingM)
+            {
+                const double S = Offset + M * 100.0;
+                if (S < WindowStart - 2500.0 || S > WindowEnd + 2500.0) continue;
+                const FApexRoadFrame Frame = ApexPath::FrameAt(S);
+                const FVector P = Frame.Point(Line.LateralM * 100.0);
+                const double Z = SceneryGroundZWorld(P, S, Season);
+                const double Yaw = ApexPath::HeadingDeg(S);
+                OutByKind[UtilityPole].Add(FTransform(FRotator(0.0, Yaw, 0.0), FVector(P.X, P.Y, Z), FVector(1.0)));
+            }
+        }
+    }
+}
+} // namespace Landmarks
 
 int32 ZoneForPoint(double SM, double LatM)
 {
     const FBlend B = ComputeBlend(SM);
     const int32 Z = B.T < 0.5 ? B.A : B.B;
-    if (Z == 2 && LatM > 15.0 && LakeSurfaceWeight(SM) > 0.02) return -1;
+    if (ZoneDefs[Z].bLake && LatM > 15.0 && LakeSurfaceWeight(SM) > 0.02) return -1;
     return Z;
 }
 
-void BuildProps(double StartS, double EndS, int32 Season,
-    UInstancedStaticMeshComponent* Broadleaf, UInstancedStaticMeshComponent* Conifer,
-    UInstancedStaticMeshComponent* Bush, UInstancedStaticMeshComponent* Cactus,
-    UInstancedStaticMeshComponent* Rock, UInstancedStaticMeshComponent* Grass,
-    UInstancedStaticMeshComponent* Flower, UInstancedStaticMeshComponent* Decor)
+// Galvanised W-beam guardrail drawn straight from the same ApexPath rail
+// segments used for collision. The cross-section follows the standard W
+// profile (31-34 cm tall, 8 cm deep) with the two ridges facing the road.
+void BuildRailGeometry(FStrip& Rail, double StartS, double EndS)
 {
+    // (o, z) in cm relative to the rail line and RailHeightCm; +o points away
+    // from the road. Points run CCW around the closed profile.
+    static const double ProfileO[] = {1.5, 0.0, -7.2, -8.0, -2.5, -8.0, -7.2, 0.0, 1.5};
+    static const double ProfileZ[] = {17.0, 17.0, 11.0, 6.0, 0.0, -6.0, -11.0, -17.0, -17.0};
+    constexpr int32 Cols = UE_ARRAY_COUNT(ProfileO);
+    static const auto Arc = []
+    {
+        TStaticArray<double, Cols + 1> Distances;
+        Distances[0] = 0.;
+        for (int32 I = 0; I < Cols; ++I)
+        {
+            const int32 J = (I + 1) % Cols;
+            const double Do = ProfileO[J] - ProfileO[I];
+            const double Dz = ProfileZ[J] - ProfileZ[I];
+            Distances[I+1] = Distances[I] + FMath::Sqrt(Do*Do + Dz*Dz);
+        }
+        return Distances;
+    }();
+    constexpr double TileCm = 110.0;
+    ApexPath::VisitRailSegments(StartS, EndS, [&](const FApexRailSegment& R, double Offset)
+    {
+        const double WorldMid = 0.5 * (R.StartS + R.EndS) + Offset;
+        if (WorldMid < StartS || WorldMid >= EndS) return;
+        const double S0 = R.StartS + Offset;
+        const double S1 = R.EndS + Offset;
+        if (S1 - S0 < 1.0) return;
+        const FApexRoadFrame F0 = ApexPath::FrameAt(S0);
+        const FApexRoadFrame F1 = ApexPath::FrameAt(S1);
+        const double Side = double(R.Side);
+        FVector P0[Cols], P1[Cols];
+        for (int32 I = 0; I < Cols; ++I)
+        {
+            const double Lat = Side * (ApexPath::RailLateralCm + ProfileO[I]);
+            const double Z = ApexPath::RailHeightCm + ProfileZ[I];
+            P0[I] = F0.Point(Lat, Z);
+            P1[I] = F1.Point(Lat, Z);
+        }
+        const double Tone = 0.90 + 0.10 * VNoise(S0 * 0.004 + 3.1, Side * 7.0, SeedInt + 5501);
+        const FLinearColor Col(float(Tone), float(Tone), float(Tone), 1.f);
+        const double U0 = S0 / TileCm, U1 = S1 / TileCm;
+        for (int32 I = 0; I < Cols; ++I)
+        {
+            const int32 J = (I + 1) % Cols;
+            // Mirroring the W section across the road also reverses winding. Keep the
+            // outward face, tangent handedness and normal map in agreement on grades.
+            const FVector Along = ((P1[I]-P0[I]) + (P1[J]-P0[J])).GetSafeNormal();
+            const FVector Across = (P0[J]-P0[I]) + (P1[J]-P1[I]);
+            const FVector N = FVector::CrossProduct(Across, Along).GetSafeNormal() * Side;
+            const double V0 = Arc[I] / TileCm, V1 = Arc[I+1] / TileCm;
+            if (Side > 0.)
+                Rail.AddQuadManual(P0[I], P0[J], P1[J], P1[I], N,
+                    FVector2D(U0, V0), FVector2D(U0, V1), FVector2D(U1, V1), FVector2D(U1, V0), Col);
+            else
+                Rail.AddQuadManual(P0[I], P1[I], P1[J], P0[J], N,
+                    FVector2D(U0, V0), FVector2D(U1, V0), FVector2D(U1, V1), FVector2D(U0, V1), Col);
+            for (int32 K = 0; K < 4; ++K) Rail.Tangents.Emplace(Along, Side > 0.);
+        }
+    });
+}
+
+void BuildProps(double HalfWidth, double StartS, double EndS, int32 Season,
+    const TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Components, const TArray<FRoadRow>& Rows)
+{
+    FPropBatch Batches[PropSlot::Count];
+    const int32 GroundSeason = ApexSeasons::Wrap(Season);
+    // One XY projection and one clearance query per candidate. Reuse the hit for shoulder carving.
+    auto Place = [GroundSeason](double S, double LatM, double Sink, FVector& P)
+    {
+        const double LatCm = LatM * 100.0;
+        P = ApexPath::PointAt(S, LatCm);
+        FApexRoadNearest Hit;
+        const bool bHit = ApexPath::NearestRoad(P, S, Hit);
+        if (Roadside::InClearing(bHit ? Hit.Station : S, bHit ? Hit.Lateral : LatCm)) return false;
+        if (Landmarks::InClearing(bHit ? Hit.Station : S, bHit ? Hit.Lateral : LatCm)) return false;
+        if (bHit && FMath::Abs(Hit.Station - S) > 2500.0 && Hit.Distance < 1200.0) return false;
+        if (FMath::Abs(LatCm) <= NearRibbonRadiusCm)
+        {
+            P.Z = ApexPath::ElevationAt(S) + RelHeight(S * 0.01, LatCm * 0.01, GroundSeason) * 100.0;
+            if (bHit) P.Z = CarveHeight(P.Z, Hit);
+        }
+        else P.Z = WorldTerrainHeight(P.X, P.Y, S, GroundSeason);
+        P.Z -= Sink;
+        return true;
+    };
+    // Height-only sampler (no clearing checks) for local terrain slope used to bed trees
+    // into hillsides and skip near-vertical rock faces.
+    auto TerrainH = [GroundSeason](double S, double LatM)
+    {
+        const double LatCm = LatM * 100.0;
+        const FVector P = ApexPath::PointAt(S, LatCm);
+        double Z;
+        if (FMath::Abs(LatCm) <= NearRibbonRadiusCm)
+        {
+            FApexRoadNearest Hit;
+            Z = ApexPath::ElevationAt(S) + RelHeight(S * 0.01, LatM, GroundSeason) * 100.0;
+            if (ApexPath::NearestRoad(P, S, Hit)) Z = CarveHeight(Z, Hit);
+        }
+        else Z = WorldTerrainHeight(P.X, P.Y, S, GroundSeason);
+        return Z;
+    };
+    auto SlopeAt = [&TerrainH](double S, double LatM)
+    {
+        const double H0 = TerrainH(S, LatM);
+        const double HS = TerrainH(S + 250.0, LatM);
+        const double HL = TerrainH(S, LatM + 2.5);
+        return FMath::Sqrt(FMath::Square((HS - H0) / 250.0) + FMath::Square((HL - H0) / 250.0));
+    };
+    // Leave room for both the Fuji cone and the western summit around the
+    // gantry bend. Nearer trees can still frame the foothills.
+    const double CycleStart = StartS - ApexPath::NormalizeStation(StartS);
+    const FVector Vistas[] = {ApexPath::CenterAt(CycleStart), ApexPath::CenterAt(CycleStart + 139000.),
+        ApexPath::CenterAt(CycleStart + 57000.), ApexPath::CenterAt(CycleStart + 59000.),
+        ApexPath::CenterAt(CycleStart + 61000.), ApexPath::CenterAt(CycleStart + 63000.),
+        ApexPath::CenterAt(CycleStart + 64000.)};
+    const auto MasksSummit = [&Vistas](const FVector& P, double WidthCm, double HeightCm)
+    {
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Vistas); ++I)
+        {
+            const FVector D = P - Vistas[I];
+            if (D.X < 0. || D.X > 37000. || D.Z + HeightCm < 165. + D.X * .086) continue;
+            if (FMath::Abs(D.Y - .23 * D.X) < WidthCm + D.X * .115) return true;
+            if (I == 2 && FMath::Abs(D.Y + .48 * D.X) < WidthCm + D.X * .14) return true;
+        }
+        return false;
+    };
+    // Beyond the shoulder strip steep terrain is drawn as 7m triangles.
+    // Seat trunks on that surface, not on the unmeshed height function.
+    const auto BedTrunk = [GroundSeason,CycleStart](FVector& P, double S, double Lat, double Scale)
+    {
+        if (FMath::Abs(Lat) > 15.5 && S - CycleStart > 81000.)
+            P.Z = WorldTerrainTriangleZ(P, S, GroundSeason) - 72. * Scale;
+        else
+            P.Z -= 36. * Scale;
+    };
     const int32 C0 = FMath::FloorToInt(StartS / PropChunkCm);
     const int32 C1 = FMath::FloorToInt((EndS - 0.5) / PropChunkCm);
     for (int32 Ci = C0; Ci <= C1; ++Ci)
     {
         const double BaseS = double(Ci) * PropChunkCm;
-        double Frac[3] = {0.0, 0.0, 0.0};
-        for (int32 K = 0; K < 5; ++K)
+        // The final stretch returns to the valley before the garage.
+        const FBlend BatchMix = ApexRegions::BlendAt(BaseS + PropChunkCm * .5);
+        const int32 Region = BatchMix.T < .5 ? BatchMix.A : BatchMix.B;
+        Season=Climate[Region];
+        double Frac[3] = {};
+        Frac[ZoneDefs[Region].Biome]=1.;
+        // Broadleaf clusters and tall secondary canopy.
         {
-            const double S = BaseS + (double(K) + 0.5) * 2000.0;
-            const int32 Z = ZoneAtSM(S * 0.01);
-            Frac[ZoneDefs[Z].Biome] += 0.2;
-        }
-
-        // Broadleaf trees / blossom & maple woods: clustered like the web route.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[0] * 42.0 + Frac[1] * 17.0);
+            const int32 Count = Region==ApexRegions::Rainforest ? 91 : Region==ApexRegions::Akina ? 42 : 0;
             if (Count > 0)
             {
                 FApexRng Rng(ApexHash(Ci, SeedInt, 4101));
                 struct FCluster { double Station, LatM; };
-                TArray<FCluster> Clusters;
-                const int32 ClusterCount = 6;
+                constexpr int32 ClusterCount = 6;
+                FCluster Clusters[ClusterCount];
                 for (int32 i = 0; i < ClusterCount; ++i)
                 {
                     const double Cs = BaseS + Rng.Next() * PropChunkCm;
                     const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
                     const double Cd = 16.0 + FMath::Pow(Rng.Next(), 1.55) * 115.0;
-                    Clusters.Add({Cs, Side * Cd});
+                    Clusters[i] = {Cs, Side * Cd};
                 }
                 for (int32 i = 0; i < Count; ++i)
                 {
@@ -1183,7 +2162,7 @@ void BuildProps(double StartS, double EndS, int32 Season,
                         const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
                         LatM = Side * (11.5 + FMath::Pow(Rng.Next(), 1.3) * 158.0);
                     }
-                    const double Scale = 0.72 + Rng.Next() * 0.64;
+                    const double Scale = 0.70 + Rng.Next() * 0.46;
                     const double Rot = Rng.Next() * 2.0 * ApexPi;
                     const double ColPick = Rng.Next();
                     const double Jit = 0.86 + Rng.Next() * 0.26;
@@ -1192,219 +2171,517 @@ void BuildProps(double StartS, double EndS, int32 Season,
                     const double SM = Station * 0.01;
                     const int32 Z = ZoneForPoint(SM, LatM);
                     if (Z < 0 || ZoneDefs[Z].Biome == 2) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const FLinearColor Col = MulColor(ColPick < 0.19 ? C.LeafA : ColPick < 0.32 ? C.LeafB : C.LeafC, Jit);
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 25.0 * Scale);
-                    AddInstanceColored(Broadleaf, FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.92 + Rng.Next() * 0.18), Scale)), Col);
+                    FVector P;
+                    const double Slope = (FMath::Abs(LatM) <= 16.0) ? SlopeAt(Station, LatM) : 0.0;
+                    if (Slope > 0.95) continue;
+                    if (!Place(Station, LatM, (30.0 + 20.0 * FMath::Min(Slope, 0.95)) * Scale, P)) continue;
+                    const FLook& C = LookAt(PaletteIndex(Z));
+                    const bool bMapleZone = Z==ApexRegions::Akina;
+                    if (bMapleZone) BedTrunk(P, Station, LatM, Scale);
+                    if (bMapleZone && MasksSummit(P, 640. * Scale, 1150. * Scale)) continue;
+                    const int32 Slot = Rng.Next() < (bMapleZone ? 0.74 : 0.) ? PropSlot::BroadleafB : PropSlot::Broadleaf;
+                    const FLinearColor Col = Slot == PropSlot::BroadleafB
+                        ? TintFromHue(ColPick < .36 ? Hex(0xff7953) : ColPick < .72 ? Hex(0xffddb0) : Hex(0xffb83f), Jit, .42)
+                        : TintFromHue(ColPick < 0.19 ? C.LeafA : ColPick < 0.32 ? C.LeafB : C.LeafC, Jit);
+                    Batches[Slot].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P,
+                        Z==ApexRegions::Rainforest ? FVector(Scale*1.46,Scale*1.46,Scale*1.76) :
+                            FVector(Scale, Scale*(.92+Rng.Next()*.18),Scale)),
+                        Z==ApexRegions::Rainforest ? FLinearColor(.49f,.92f,.54f)*float(Jit) : Col);
                 }
             }
+        }
+        // Stagger trunks on the two verges. Aim the asymmetric overhang at
+        // the lane using its imported local axis, independent of GLB swizzles.
+        if (Region==ApexRegions::Akina)
+        {
+            using namespace ApexAkinaFoliage;
+            const UStaticMesh* Overhang = Components[PropSlot::BlossomB]->GetStaticMesh();
+            const double BranchYaw = Overhang ? Overhang->GetBounds().Origin.Rotation().Yaw : 0.;
+            // Keep trunks on the level shoulder, outside the pass and lake rails.
+            const double InnerTree = FMath::Max(HalfWidth * .01 + 2.6, ApexPath::RailLateralCm * .01 + .9);
+            const auto CrownInClearing = [](double M, double LatM, double Radius)
+            {
+                for (const Landmarks::FSite& Site : Landmarks::Sites)
+                {
+                    if (FMath::Abs(M - Site.StationM) < Site.ClearAlongM * Site.Scale + Radius &&
+                        FMath::Abs(LatM - Site.LateralM) < Site.ClearAcrossM * Site.Scale + Radius) return true;
+                }
+                return false;
+            };
+            const int32 LocalChunk = FMath::RoundToInt((BaseS - CycleStart) / PropChunkCm);
+            FApexRng Rng(ApexHash(LocalChunk, SeedInt, 4301));
+            for (int32 K = 0; K < 11; ++K)
+            {
+                for (int32 Side : {-1,1})
+                {
+                    const double S = BaseS + (K + .5 + .18 * Side + Rng.Range(-.14,.14)) * (PropChunkCm / 11.);
+                    const double M = (S - CycleStart) * .01;
+                    const EGrove Grove = GroveAt(M);
+                    // End the arch before the blue panel, opening the left
+                    // side first and the right as the bend unwinds.
+                    if ((M >= 610. && M < 663.) || (Grove == EGrove::Right && Side < 0) ||
+                        (Grove == EGrove::Left && Side > 0)) continue;
+                    const bool bOpening = Grove == EGrove::Left || Grove == EGrove::Right;
+                    const bool bArcade = Grove == EGrove::Arcade;
+                    const bool bCherry = Grove != EGrove::Maple;
+                    if (!bCherry && (Rng.Next() > .17 || Side > 0)) continue;
+                    const double LatM = Side * (!bCherry ? Rng.Range(9.4,12.4) : bOpening ? Rng.Range(12.4,14.5)
+                        : InnerTree + (bArcade ? Rng.Range(.0,.65) : Rng.Range(.15,1.05)));
+                    const double Height = bArcade ? Rng.Range(1.04,1.22) : Rng.Range(bCherry && !bOpening ? .94 : .84,1.1);
+                    const double Spread = bArcade ? Rng.Range(1.06,1.20) : Height;
+                    FVector P;
+                    if (!Place(S, LatM, 69. * Height, P) || MasksSummit(P, 740.*Spread, 1080.*Height)) continue;
+                    // Place checks the trunk. Reserve space for the crown next to
+                    // buildings, the torii and the hairpin mirrors as well.
+                    if (bCherry && CrownInClearing(M, LatM, 5.5 * Spread)) continue;
+                    const bool bArch = bCherry && !bOpening && Rng.Next() < (bArcade ? .84 : .48);
+                    const int32 Slot = bArch ? PropSlot::BlossomB : bCherry ? PropSlot::Blossom : PropSlot::BroadleafB;
+                    const double Yaw = bArch ? ApexPath::HeadingDeg(S) - Side * 90. - BranchYaw + Rng.Range(-15.,15.) : Rng.Next() * 360.;
+                    const FLinearColor Hue = bCherry
+                        ? LerpColor(Hex(0xffbad0), Hex(0xfff7f4), Rng.Next())
+                        : LerpColor(Hex(0xff6437), Hex(0xffc967), Rng.Next());
+                    Batches[Slot].Add(FTransform(FRotator(0.,Yaw,0.), P, FVector(Spread,Spread,Height)),
+                        TintFromHue(Hue, bCherry ? Rng.Range(1.53,1.93) : Rng.Range(.95,1.19), bCherry ? .40 : .55));
+                }
+            }
+            // Windrows in the paved margin, outside the painted line. Interpolate
+            // the same A-C diagonal as the road to avoid floating on hill crests.
+            FApexRng Litter(ApexHash(LocalChunk, SeedInt, 4302));
+            const bool bWoodedPass = LocalChunk >= 9;
+            const int32 LitterPatches = bWoodedPass ? 14 : 25;
+            for (int32 Patch = 0; Patch < LitterPatches; ++Patch)
+            {
+                const double Anchor = BaseS + Litter.Range(180., PropChunkCm - 180.);
+                const EGrove Grove = GroveAt((Anchor - CycleStart) * .01);
+                const bool bPink = Grove != EGrove::Maple && Litter.Next() < .89;
+                const bool bLeft = bPink && (Grove == EGrove::Left || Grove == EGrove::Right)
+                    ? Grove == EGrove::Left : Litter.Next() < .5;
+                const double Band = HalfWidth*(160./580.);
+                const double Inner = bLeft ? -HalfWidth : HalfWidth-Band;
+                const double Margin = HalfWidth-Litter.Range(4.,Band*.76);
+                const int32 Count = bPink ? 12 : 6;
+                for (int32 I = 0; I < Count; ++I)
+                {
+                    const double S = Anchor + Litter.Range(-175.,175.);
+                    const double Lat = (bLeft ? -1. : 1.) * FMath::Clamp(Margin + Litter.Range(-18.,18.), HalfWidth-Band+2., HalfWidth-2.);
+                    const int32 R = Algo::UpperBoundBy(Rows, S, &FRoadRow::Station);
+                    const FRoadRow& A = Rows[R - 1];
+                    const FRoadRow& B = Rows[R];
+                    const double U = (S - A.Station) / (B.Station - A.Station);
+                    const double V = (Lat - Inner) / Band;
+                    const FVector P0 = A.Frame.Point(Inner);
+                    const FVector P1 = B.Frame.Point(Inner + Band);
+                    const FVector Right = U >= V ? B.Frame.Right : A.Frame.Right;
+                    const FVector P = FMath::Lerp(P0, P1, U) + Right * ((V-U) * Band);
+                    const FVector N = FVector::CrossProduct(P1-P0, Right).GetSafeNormal();
+                    const FQuat Q = FQuat::FindBetweenNormals(FVector::UpVector,N)
+                        * FQuat(FVector::UpVector, Litter.Next() * 2. * ApexPi);
+                    const double Size = bPink ? Litter.Range(.29,.53) : Litter.Range(.43,.78);
+                    const FLinearColor Tint = bPink ? LerpColor(Hex(0xff9db6),Hex(0xffeee9),Litter.Next())
+                        : LerpColor(Hex(0x9d3916),Hex(0xe8a03a),Litter.Next());
+                    Batches[bPink ? PropSlot::FallenPetal : PropSlot::FallenLeaf].Add(
+                        FTransform(Q, P + N * Litter.Range(.65,.95), FVector(Size,Size,Size*.48)), Tint);
+                }
+            }
+            // Low white daisies sit among golden, taller grass heads in loose
+            // groups. Keep their deepest roots beyond the drivable asphalt.
+            FApexRng Meadow(ApexHash(LocalChunk, SeedInt, 4303));
+            const int32 MeadowPatches = bWoodedPass ? 14 : 28;
+            for (int32 Patch = 0; Patch < MeadowPatches; ++Patch)
+            {
+                const double Anchor = BaseS + Meadow.Range(145., PropChunkCm - 145.);
+                const double Side = Meadow.Next() < .5 ? -1. : 1.;
+                const double Depth = HalfWidth*.01+Meadow.Range(.60,2.85);
+                const bool bFlowers = Meadow.Next() < .48;
+                for (int32 I = 0; I < 4; ++I)
+                {
+                    const double S = Anchor + Meadow.Range(-135.,135.);
+                    const double Lat = Side * (Depth + Meadow.Range(-.27,.42));
+                    FVector P;
+                    if (!Place(S, Lat, 4., P)) continue;
+                    const bool bWhite = bFlowers && I < 3;
+                    const double Width = Meadow.Range(.46,.78);
+                    const double H = bWhite ? Meadow.Range(.48,.79) : Meadow.Range(.63,1.18);
+                    const FLinearColor Tint = bWhite ? FLinearColor(1.10f,1.15f,1.31f) : FLinearColor(1.57f,1.03f,.52f);
+                    Batches[bWhite ? PropSlot::Flower : PropSlot::GrassB].Add(
+                        FTransform(FRotator(0.,Meadow.Next()*360.,0.), P, FVector(Width,Width,H)), Tint);
+                }
+            }
+        }
+        // Each species owns its seed. Draw placement first, then its appearance in the original order.
+        auto Scatter = [&](int32 Count, int32 Seed, double MinLat, double Power, double Spread, auto Generate)
+        {
+            FApexRng Rng(ApexHash(Ci, SeedInt, Seed));
+            for (int32 I = 0; I < Count; ++I)
+            {
+                const double Station = BaseS + Rng.Next() * PropChunkCm;
+                const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
+                const double LatM = Side * (MinLat + FMath::Pow(Rng.Next(), Power) * Spread);
+                Generate(Rng, Station, LatM);
+            }
+        };
+        // Break up the bare valley floor behind the first row. Keep a low
+        // understory inside the view cones rather than a clear-cut swath.
+        if (Region == ApexRegions::Akina && BaseS - CycleStart < 82500.)
+        {
+            Scatter(36,4304,13.8,1.25,34.,[&](FApexRng& Rng,double S,double Lat)
+            {
+                FVector P;
+                if (!Place(S,Lat,4.,P)) return;
+                const double Scale = Rng.Range(.70,1.12);
+                const double Yaw = Rng.Next() * 360.;
+                if (Rng.Next() < .28 || MasksSummit(P,690.*Scale,1180.*Scale))
+                {
+                    P.Z -= 18.;
+                    Batches[PropSlot::Bush].Add(FTransform(FRotator(0.,Yaw,0.),P,FVector(2.4*Scale,2.*Scale,1.22*Scale)),
+                        FLinearColor(.94f,.94f,.67f));
+                    return;
+                }
+                P.Z -= 61. * Scale;
+                const bool bMaple = Rng.Next() < .48;
+                Batches[bMaple ? PropSlot::BroadleafB : PropSlot::Broadleaf].Add(
+                    FTransform(FRotator(0.,Yaw,0.),P,FVector(Scale)),
+                    bMaple ? FLinearColor(1.23f,.82f,.46f) : FLinearColor(.80f,1.02f,.65f));
+            });
+        }
+        if (Region!=ApexRegions::Rainforest)
+        {
+            FApexRng Verge(ApexHash(Ci,SeedInt,4316));
+            const int32 TuftCount=Region==ApexRegions::Akina?96:(Region==ApexRegions::Snow?35:16);
+            for(int32 I=0; I<TuftCount; ++I)
+            {
+                const double St=BaseS+Verge.Next()*PropChunkCm;
+                const double L=(Verge.Next()<.5?-1.:1.)*(HalfWidth+Verge.Range(18.,278.));
+                const double H=Verge.Range(.42,1.35);
+                const FVector P=ApexPath::FrameAt(St).Point(L,-5.8);
+                const auto Tint=Region==ApexRegions::Akina ? FLinearColor(.98f,1.08f,.54f) :
+                    Region==ApexRegions::Snow ? FLinearColor(.81f,.89f,.97f) : FLinearColor(1.42f,.93f,.34f);
+                Batches[I%2?PropSlot::Grass:PropSlot::GrassB].Add(
+                    FTransform(FRotator(0.,Verge.Range(0.,360.),0.),P,FVector(H,H,H*1.08)),Tint);
+            }
+        }
+        // Root flares, large overlapping leaves and a continuous tree line.
+        // Placement shares the bridge/landmark exclusion and nearest-branch test.
+        if (Region==ApexRegions::Rainforest)
+        {
+            Scatter(38,4901,11.4,1.7,29.,[&](FApexRng& Rng,double S,double Lat)
+            {
+                // Break up the canopy with younger trees beneath the tallest crowns.
+                const double H=Rng.Range(.78,1.74);
+                FVector P;
+                if (!Place(S,Lat,42.*H,P)) return;
+                const double Yaw=Rng.Next()*360.;
+                const double Height=H*Rng.Range(1.04,1.65);
+                const FRotator Lean(Rng.Range(-5.,5.),Yaw,Rng.Range(-5.,5.));
+                Batches[PropSlot::Broadleaf].Add(FTransform(Lean,P,FVector(1.05*H,1.05*H,Height)),
+                    FLinearColor(.43f,.88f,.52f)*float(Rng.Range(.84,1.22)));
+                if (FMath::Abs(Lat)<19. && Rng.Next()<.57)
+                {
+                    P.Z+=22.*H;
+                    Batches[PropSlot::Roots].Add(FTransform(FRotator(0,Yaw,0),P,FVector(H,H,.74*H)),FLinearColor(.63f,.65f,.52f));
+                }
+            });
+            // Interrupted reed beds follow the inner banks, with gaps to see the water.
+            FApexRng Reeds(ApexHash(Ci,SeedInt,4947));
+            for (int32 Group=0;Group<30;++Group)
+            {
+                const double Center=BaseS+Reeds.Range(85.,PropChunkCm-85.);
+                const double Side=Reeds.Next()<.5 ? -1. : 1.;
+                const auto Channel=ApexWetland::Sample(Center,Side);
+                if (Channel.Max-Channel.Min<160.) continue;
+                const double Bank=Side>0. ? Channel.Min : Channel.Max;
+                for (int32 J=0;J<5;++J)
+                {
+                    const double S=Center+Reeds.Range(-80.,80.);
+                    const FVector P=ApexPath::FrameAt(S).Point(Bank+Reeds.Range(-36.,36.),-7.);
+                    const double H=Reeds.Range(1.1,2.1);
+                    Batches[J%2 ? PropSlot::Grass : PropSlot::GrassB].Add(
+                        FTransform(FRotator(0.,Reeds.Range(0.,360.),Side*7.),P,FVector(.94,.94,H*1.48)),
+                        FLinearColor(.56f,.74f,.35f)*float(Reeds.Range(.72,1.2)));
+                }
+            }
+            // Sparse irregular clumps push out through the soft road edge.
+            // Anchor them to the actual driving plane, not the lower shoulder.
+            FApexRng Tufts(ApexHash(Ci, SeedInt, 4945));
+            for(int32 Clump=0; Clump<8; ++Clump)
+            {
+                const double Center=BaseS + Tufts.Range(250.,PropChunkCm-250.);
+                const double Side=Tufts.Next()<.5 ? -1. : 1.;
+                const double EdgeCm=HalfWidth+Tufts.Range(-37.,17.);
+                const int32 Num=2+int32(Tufts.Next()*5.);
+                for(int32 J=0; J<Num; ++J)
+                {
+                    const double St=Center+Tufts.Range(-156.,156.);
+                    const double L=Side*(EdgeCm+Tufts.Range(-28.,54.));
+                    const double H=Tufts.Range(.56,1.24)*FMath::Clamp((FMath::Abs(L)-HalfWidth+55.)/70.,.51,1.);
+                    const FVector P=ApexPath::FrameAt(St).Point(L,-2.8);
+                    Batches[J%2?PropSlot::GrassB:PropSlot::Grass].Add(
+                        FTransform(FRotator(0.,Tufts.Range(0.,360.),-Side*10.),P,FVector(H,H,H*1.22)),
+                        FLinearColor(.53f,.81f,.32f)*float(Tufts.Range(.8,1.23)));
+                }
+            }
+            // Fill the newly exposed inner shoulder, keeping the ferns out of the lane.
+            for(int32 I=0; I<106; ++I)
+            {
+                const double St=BaseS + Tufts.Next()*PropChunkCm;
+                const double L=(Tufts.Next()<.5 ? -1.:1.)*(HalfWidth+Tufts.Range(17.,205.));
+                const double H=Tufts.Range(.61,1.52);
+                Batches[I%2?PropSlot::Grass:PropSlot::GrassB].Add(
+                    FTransform(FRotator(0.,Tufts.Range(0.,360.),0.),ApexPath::FrameAt(St).Point(L,-6.8),FVector(H,H,H*1.14)),
+                    FLinearColor(.41f,.75f,.33f)*float(Tufts.Range(.70,1.28)));
+            }
+            Scatter(132,4902,7.45,1.62,14.,[&](FApexRng& Rng,double S,double Lat)
+            {
+                const double H=FMath::Min((FMath::Abs(Lat)-6.5)*.84,Rng.Range(.76,3.35));
+                FVector P;
+                if(!Place(S,Lat,9.*H,P)) return;
+                const int32 Kind=Rng.Next()<.58 ? PropSlot::Anthurium : PropSlot::Calathea;
+                Batches[Kind].Add(FTransform(FRotator(0,Rng.Next()*360.,0),P,FVector(H)),
+                    FLinearColor(.58f,.91f,.62f)*float(Rng.Range(.8,1.22)));
+            });
+        }
+        if (Region==ApexRegions::Akina || Region==ApexRegions::Desert)
+        {
+            const bool bRockWall=Region==ApexRegions::Akina;
+            Scatter(bRockWall ? 10 : 22,4903,14.,1.4, bRockWall ? 24. : 78.,[&](FApexRng& Rng,double S,double Lat)
+            {
+                // The photographed cut face needs a bank behind it. On the
+                // flat approach it stands alone like a rectangular billboard.
+                if (bRockWall && (S-CycleStart < 98500. || Lat<0. || LakeSurfaceWeight(S*.01)>.02)) return;
+                const double H=bRockWall ? Rng.Range(6.,12.) : Rng.Range(1.1,6.);
+                FVector P;
+                if(!Place(S,Lat,H*(bRockWall?54.:32.),P)) return;
+                FApexRoadNearest Near;
+                if(ApexPath::NearestRoad(P,S,Near) && Near.Distance<820.+H*86.) return;
+                const double Yaw=ApexPath::HeadingDeg(S)+Rng.Range(-15.,15.)+(bRockWall?0.:Rng.Next()*360.);
+                Batches[bRockWall ? PropSlot::RockFace : PropSlot::Outcrop].Add(
+                    FTransform(FRotator(0,Yaw,0),P,FVector(H)),bRockWall ? FLinearColor(.78f,.81f,.77f) : FLinearColor(1.f,.61f,.32f));
+            });
         }
         // Mountain conifers.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[1] * 60.0);
-            if (Count > 0)
+        Scatter(FMath::RoundToInt(Frac[1] * (Region==ApexRegions::Snow ? 74. : 46.)), 4102, 10.2, 1.45, 148.0,
+            [&](FApexRng& Rng, double Station, double LatM)
             {
-                FApexRng Rng(ApexHash(Ci, SeedInt, 4102));
-                for (int32 i = 0; i < Count; ++i)
+                const double Scale = 0.78 + Rng.Next() * 0.44;
+                const double Sy = Scale * (0.95 + Rng.Next() * 0.09);
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double Jit = 0.85 + Rng.Next() * 0.26;
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0 || ZoneDefs[Z].Biome != 1) return;
+                const double Slope = (FMath::Abs(LatM) <= 16.0) ? SlopeAt(Station, LatM) : 0.0;
+                if (Slope > 1.00) return;
+                FVector P;
+                if (!Place(Station, LatM, (40.0 + 22.0 * FMath::Min(Slope, 1.0)) * Scale, P)) return;
+                if (Z == ApexRegions::Akina)
                 {
-                    const double Station = BaseS + Rng.Next() * PropChunkCm;
-                    const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
-                    const double LatM = Side * (12.0 + FMath::Pow(Rng.Next(), 1.15) * 186.0);
-                    const double Scale = 0.82 + Rng.Next() * 0.78;
-                    const double Sy = Scale * (0.95 + Rng.Next() * 0.25);
-                    const double Rot = Rng.Next() * 2.0 * ApexPi;
-                    const double ColPick = Rng.Next();
-                    const double Jit = 0.85 + Rng.Next() * 0.26;
-                    const int32 Z = ZoneForPoint(Station * 0.01, LatM);
-                    if (Z < 0 || ZoneDefs[Z].Biome != 1) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const FLinearColor Col = MulColor(ColPick < 0.48 ? C.ConiferA : ColPick < 0.80 ? C.ConiferB : C.ConiferC, Jit);
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 25.0 * Scale);
-                    AddInstanceColored(Conifer, FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Sy, Scale)), Col);
+                    // Narrow dark cedar silhouettes read behind wider maple crowns.
+                    const double H = Scale * FMath::Lerp(1.0,1.65,SmoothStep(13.,38.,FMath::Abs(LatM)));
+                    BedTrunk(P, Station, LatM, Scale);
+                    if (MasksSummit(P, 415.*Scale, 1200.*H)) return;
+                    Batches[PropSlot::Conifer].Add(FTransform(FRotator(0.,FMath::RadiansToDegrees(Rot),0.),
+                        P,FVector(Scale,Sy,H)), FLinearColor(.53f,.79f,.71f) * float(Jit));
+                    return;
                 }
-            }
-        }
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const FLinearColor Col = TintFromHue(ColPick < 0.48 ? C.ConiferA : ColPick < 0.80 ? C.ConiferB : C.ConiferC, Jit);
+                const int32 Slot = Rng.Next() < 0.55 ? PropSlot::Conifer : PropSlot::ConiferB;
+                Batches[Slot].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Sy, Scale)), Col);
+            });
         // Desert cacti.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[2] * 14.0);
-            if (Count > 0)
+        Scatter(FMath::RoundToInt(Frac[2] * 14.0), 4103, 11.5, 1.35, 128.0,
+            [&](FApexRng& Rng, double Station, double LatM)
             {
-                FApexRng Rng(ApexHash(Ci, SeedInt, 4103));
-                for (int32 i = 0; i < Count; ++i)
-                {
-                    const double Station = BaseS + Rng.Next() * PropChunkCm;
-                    const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
-                    const double LatM = Side * (11.5 + FMath::Pow(Rng.Next(), 1.35) * 128.0);
-                    const double Scale = 0.78 + Rng.Next() * 0.72;
-                    const double Rot = Rng.Next() * 2.0 * ApexPi;
-                    const double Jit = 0.86 + Rng.Next() * 0.26;
-                    const int32 Z = ZoneForPoint(Station * 0.01, LatM);
-                    if (Z < 0 || ZoneDefs[Z].Biome != 2) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 8.0 * Scale);
-                    AddInstanceColored(Cactus, FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.9 + Rng.Next() * 0.3), Scale)), MulColor(C.Cactus, Jit));
-                }
-            }
-        }
+                const double Scale = 2.4 + Rng.Next() * 3.0;
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double Jit = 0.86 + Rng.Next() * 0.26;
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0 || ZoneDefs[Z].Biome != 2) return;
+                FVector P;
+                if (!Place(Station, LatM, 4.0, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                Batches[PropSlot::Cactus].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.9 + Rng.Next() * 0.3), Scale)), TintFromHue(C.Cactus, Jit, 0.45));
+            });
         // Boulders on mountains and deserts.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[1] * 12.0 + Frac[2] * 14.0);
-            if (Count > 0)
+        Scatter(FMath::RoundToInt(Frac[1] * 12.0 + Frac[2] * 14.0), 4104, 10.5, 1.2, 225.0,
+            [&](FApexRng& Rng, double Station, double LatM)
             {
-                FApexRng Rng(ApexHash(Ci, SeedInt, 4104));
-                for (int32 i = 0; i < Count; ++i)
-                {
-                    const double Station = BaseS + Rng.Next() * PropChunkCm;
-                    const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
-                    const double LatM = Side * (10.5 + FMath::Pow(Rng.Next(), 1.2) * 225.0);
-                    const double Big = Rng.Next() > 0.88 ? 1.7 : 1.0;
-                    const double Base = (0.42 + Rng.Next() * 1.25) * Big;
-                    const double Sx = Base * (0.85 + Rng.Next() * 0.4);
-                    const double Sy = Base * (0.7 + Rng.Next() * 0.45);
-                    const double Sz = Base * (0.85 + Rng.Next() * 0.4);
-                    const double Rot = Rng.Next() * 2.0 * ApexPi;
-                    const double Jit = 0.82 + Rng.Next() * 0.3;
-                    const double TiltX = Rng.Range(-12.0, 12.0);
-                    const double TiltZ = Rng.Range(-12.0, 12.0);
-                    const int32 Z = ZoneForPoint(Station * 0.01, LatM);
-                    if (Z < 0) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 15.0 * Base);
-                    AddInstanceColored(Rock, FTransform(FRotator(TiltX, FMath::RadiansToDegrees(Rot), TiltZ), P, FVector(Sx, Sy, Sz)), MulColor(C.Rock, Jit));
-                }
-            }
-        }
+                const int32 Slot = Rng.Next() < 0.5 ? PropSlot::Rock : PropSlot::RockB;
+                const double Big = Rng.Next() > 0.88 ? 1.7 : 1.0;
+                const double BaseRaw = (0.42 + Rng.Next() * 1.25) * Big;
+                const double Base = BaseRaw * (Slot == PropSlot::Rock ? 1.0 : 3.8);
+                const double Sx = Base * (0.85 + Rng.Next() * 0.4);
+                const double Sy = Base * (0.7 + Rng.Next() * 0.45);
+                const double Sz = Base * (0.85 + Rng.Next() * 0.4);
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double Jit = 0.82 + Rng.Next() * 0.3;
+                const double TiltX = Rng.Range(-12.0, 12.0);
+                const double TiltZ = Rng.Range(-12.0, 12.0);
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0) return;
+                FVector P;
+                if (!Place(Station, LatM, (Slot == PropSlot::Rock ? 15.0 : 5.0) * Base, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                Batches[Slot].Add(FTransform(FRotator(TiltX, FMath::RadiansToDegrees(Rot), TiltZ), P, FVector(Sx, Sy, Sz)), TintFromHue(C.Rock, Jit, 0.55));
+            });
         // Bushes.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[0] * 22.0 + Frac[1] * 10.0 + Frac[2] * 12.0);
-            if (Count > 0)
+        Scatter(FMath::RoundToInt(Frac[0] * 32.0 + Frac[1] * 17.0 + Frac[2] * 18.0), 4105, 9.0, 1.32, 112.0,
+            [&](FApexRng& Rng, double Station, double LatM)
             {
-                FApexRng Rng(ApexHash(Ci, SeedInt, 4105));
-                for (int32 i = 0; i < Count; ++i)
-                {
-                    const double Station = BaseS + Rng.Next() * PropChunkCm;
-                    const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
-                    const double LatM = Side * (9.6 + FMath::Pow(Rng.Next(), 1.35) * 118.0);
-                    const double Scale = 0.62 + Rng.Next() * 0.9;
-                    const double Rot = Rng.Next() * 2.0 * ApexPi;
-                    const double ColPick = Rng.Next();
-                    const double Jit = 0.86 + Rng.Next() * 0.26;
-                    const int32 Z = ZoneForPoint(Station * 0.01, LatM);
-                    if (Z < 0) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const FLinearColor Col = MulColor(ColPick < 0.5 ? C.Bush : ColPick < 0.78 ? C.LeafC : C.ConiferB, Jit);
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 10.0 * Scale);
-                    AddInstanceColored(Bush, FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale * (0.9 + Rng.Next() * 0.3), Scale, Scale * (0.9 + Rng.Next() * 0.3))), Col);
-                }
-            }
-        }
+                const double Scale = 0.70 + Rng.Next() * 0.95;
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double Jit = 0.86 + Rng.Next() * 0.26;
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0) return;
+                FVector P;
+                if (!Place(Station, LatM, 8.0 * Scale, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const FLinearColor Col = TintFromHue(ColPick < 0.5 ? C.Bush : ColPick < 0.78 ? C.LeafC : C.ConiferB, Jit);
+                Batches[PropSlot::Bush].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale * (0.9 + Rng.Next() * 0.3), Scale, Scale * (0.9 + Rng.Next() * 0.3))), Col);
+            });
         // Grass tufts and flowers.
-        {
-            const int32 Count = FMath::RoundToInt(Frac[0] * 150.0 + Frac[1] * 68.0 + Frac[2] * 18.0);
-            if (Count > 0)
+        Scatter(FMath::RoundToInt(Frac[0] * 300.0 + Frac[1] * 140.0 + Frac[2] * 34.0), 4106, 7.05, 2.2, 32.0,
+            [&](FApexRng& Rng, double Station, double LatM)
             {
-                FApexRng Rng(ApexHash(Ci, SeedInt, 4106));
-                for (int32 i = 0; i < Count; ++i)
-                {
-                    const double Station = BaseS + Rng.Next() * PropChunkCm;
-                    const double Side = Rng.Next() < 0.5 ? -1.0 : 1.0;
-                    const double LatM = Side * (7.1 + FMath::Pow(Rng.Next(), 2.4) * 29.0);
-                    const double Scale = 0.66 + Rng.Next() * 0.94;
-                    const double Rot = Rng.Next() * 2.0 * ApexPi;
-                    const double ColPick = Rng.Next();
-                    const double SubPick = Rng.Next();
-                    const double Jit = 0.86 + Rng.Next() * 0.28;
-                    const double SM = Station * 0.01;
-                    const int32 Z = ZoneForPoint(SM, LatM);
-                    if (Z < 0) continue;
-                    if (PropBlockedByOtherRoad(Station, LatM, Season)) continue;
-                    const FZoneDef& Def = ZoneDefs[Z];
-                    double FlowerChance = 0.04;
-                    if (Def.Biome == 0) FlowerChance = Season == 0 ? (Def.bLake ? 0.12 : 0.09) : Season == 1 ? 0.12 : 0.18;
-                    else if (Def.Biome == 1) FlowerChance = 0.22;
-                    const FLook& C = LookAt(PaletteIndex(Z, Season));
-                    const bool bFlower = Season != ApexSeasons::Winter && ColPick < FlowerChance;
-                    const FLinearColor Col = MulColor(bFlower ? (SubPick < 0.55 ? C.FlowerA : C.FlowerB) : LerpColor(C.Grass, C.GroundB, 0.58), Jit);
-                    const FVector BaseP = ApexPath::PointAt(Station, LatM * 100.0);
-                    const FVector P(BaseP.X, BaseP.Y, AApexRoad::GroundAt(Station, LatM * 100.0, Season) - 4.0 * Scale);
-                    const FTransform T(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.85 + Rng.Next() * 0.35), Scale));
-                    if (bFlower) AddInstanceColored(Flower, T, Col);
-                    else AddInstanceColored(Grass, T, Col);
-                }
-            }
-        }
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double SubPick = Rng.Next();
+                const double Jit = 0.86 + Rng.Next() * 0.28;
+                const double SM = Station * 0.01;
+                const int32 Z = ZoneForPoint(SM, LatM);
+                if (Z < 0) return;
+                const FZoneDef& Def = ZoneDefs[Z];
+                double FlowerChance = 0.04;
+                if (Def.Biome == 0) FlowerChance = Season == 0 ? (Def.bLake ? 0.16 : 0.12) : Season == 1 ? 0.14 : 0.20;
+                else if (Def.Biome == 1) FlowerChance = 0.26;
+                else if (Def.Biome == 2) FlowerChance = 0.05;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const bool bFlower = Season != ApexSeasons::Winter && ColPick < FlowerChance;
+                const int32 Slot = bFlower ? (SubPick < 0.55 ? PropSlot::Flower : PropSlot::FlowerB)
+                                           : (SubPick < 0.38 ? PropSlot::GrassB : PropSlot::Grass);
+                const double Scale = Slot == PropSlot::Flower ? 0.55 + Rng.Next() * 0.55
+                                   : Slot == PropSlot::FlowerB ? 0.80 + Rng.Next() * 0.65
+                                   : Slot == PropSlot::GrassB ? 0.85 + Rng.Next() * 0.65
+                                   : 0.55 + Rng.Next() * 0.55;
+                FVector P;
+                if (!Place(Station, LatM, 4.0 * Scale, P)) return;
+                const FLinearColor Col = TintFromHue(bFlower ? (SubPick < 0.55 ? C.FlowerA : C.FlowerB)
+                    : LerpColor(C.Grass, SubPick < 0.5 ? C.GroundB : C.GroundC, 0.5), Jit, bFlower ? 0.64 : 0.62);
+                const FTransform Xf(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.85 + Rng.Next() * 0.35), Scale));
+                Batches[Slot].Add(Xf, Col);
+            });
+        // Woodland ferns and lakeside / mountain tall grass & reeds.
+        // Extra dense near-road verge band of grass tufts and wildflowers for a lush road edge.
+        Scatter(FMath::RoundToInt(Frac[0] * 125.0 + Frac[1] * 78.0 + Frac[2] * 15.0), 4107, 7.0, 1.35, 12.5,
+            [&](FApexRng& Rng, double Station, double LatM)
+            {
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double SubPick = Rng.Next();
+                const double Jit = 0.86 + Rng.Next() * 0.28;
+                const double SM = Station * 0.01;
+                const int32 Z = ZoneForPoint(SM, LatM);
+                if (Z < 0) return;
+                const FZoneDef& Def = ZoneDefs[Z];
+                const FLook& C = LookAt(PaletteIndex(Z));
+                double FlowerChance = Def.Biome == 1 ? 0.30 : Def.Biome == 2 ? 0.04 : (Season == 3 ? 0.0 : 0.24);
+                const bool bFlower = Season != ApexSeasons::Winter && ColPick < FlowerChance;
+                const int32 Slot = bFlower ? (SubPick < 0.55 ? PropSlot::Flower : PropSlot::FlowerB)
+                                           : (SubPick < 0.42 ? PropSlot::GrassB : PropSlot::Grass);
+                const double Scale = Slot == PropSlot::Flower ? 0.60 + Rng.Next() * 0.58
+                                   : Slot == PropSlot::FlowerB ? 0.85 + Rng.Next() * 0.70
+                                   : Slot == PropSlot::GrassB ? 0.95 + Rng.Next() * 0.70
+                                   : 0.62 + Rng.Next() * 0.60;
+                FVector P;
+                if (!Place(Station, LatM, 4.5 * Scale, P)) return;
+                const FLinearColor Col = TintFromHue(bFlower ? (SubPick < 0.55 ? C.FlowerA : C.FlowerB)
+                    : LerpColor(C.Grass, SubPick < 0.5 ? C.GroundB : C.GroundC, 0.5), Jit, bFlower ? 0.64 : 0.62);
+                Batches[Slot].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P,
+                    FVector(Scale, Scale * (0.85 + Rng.Next() * 0.35), Scale)), Col);
+            });
+        Scatter(FMath::RoundToInt(Frac[1] * 20.0 + Frac[0] * 7.0), 4110, 8.6, 1.55, 44.0,
+            [&](FApexRng& Rng, double Station, double LatM)
+            {
+                const double Scale = 1.00 + Rng.Next() * 1.15;
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double Jit = 0.84 + Rng.Next() * 0.30;
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0 || ZoneDefs[Z].Biome == 2) return;
+                FVector P;
+                if (!Place(Station, LatM, 1.2 * Scale, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const FLinearColor Col = TintFromHue(ColPick < 0.6 ? C.LeafC : C.Bush, Jit);
+                Batches[PropSlot::Fern].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale, Scale)), Col);
+            });
+        Scatter(FMath::RoundToInt(Frac[0] * 58.0 + Frac[1] * 45.0 + Frac[2] * 16.0), 4111, 7.8, 1.85, 42.0,
+            [&](FApexRng& Rng, double Station, double LatM)
+            {
+                const double Scale = 0.95 + Rng.Next() * 0.75;
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double ColPick = Rng.Next();
+                const double Jit = 0.84 + Rng.Next() * 0.30;
+                const int32 Z = ZoneForPoint(Station * 0.01, LatM);
+                if (Z < 0) return;
+                FVector P;
+                if (!Place(Station, LatM, 4.0 * Scale, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const FLinearColor Col = TintFromHue(ColPick < 0.5 ? C.Grass : LerpColor(C.GroundB, C.GroundC, 0.5), Jit, 0.6);
+                Batches[PropSlot::GrassB].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.9 + Rng.Next() * 0.35), Scale)), Col);
+            });
+        // Dense reed belts along the lake shore inside the spring lakeside zone.
+        Scatter(FMath::RoundToInt(Frac[0] * 34.0), 4112, 13.0, 1.2, 16.0,
+            [&](FApexRng& Rng, double Station, double LatM)
+            {
+                if (LatM < 13.0 || LatM > 30.0) return;
+                const double SM = Station * 0.01;
+                const int32 Z = ZoneForPoint(SM, LatM);
+                if (Z < 0 || !ZoneDefs[Z].bLake) return;
+                const double Scale = 2.2 + Rng.Next() * 1.4;
+                const double Rot = Rng.Next() * 2.0 * ApexPi;
+                const double Jit = 0.88 + Rng.Next() * 0.24;
+                FVector P;
+                if (!Place(Station, LatM, 4.0 * Scale, P)) return;
+                const FLook& C = LookAt(PaletteIndex(Z));
+                const FLinearColor Col = TintFromHue(LerpColor(C.Grass, C.GroundB, 0.35), Jit, 0.55);
+                Batches[PropSlot::GrassB].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P,
+                    FVector(Scale, Scale * (0.9 + Rng.Next() * 0.3), Scale)), Col);
+            });
     }
 
     // Roadside delineator posts.
-    for (double S = FMath::CeilToDouble(StartS / 2500.0) * 2500.0; S < EndS; S += 2500.0)
+    for (double S = FMath::CeilToDouble(StartS / 2000.0) * 2000.0; S < EndS; S += 2000.0)
     {
         const double Yaw = ApexPath::HeadingDeg(S);
         for (int32 Side = -1; Side <= 1; Side += 2)
         {
-            const double LatM = double(Side) * 6.25;
+            const double LatM = double(Side) * (HalfWidth*.01+1.15);
             const FVector BaseP = ApexPath::PointAt(S, LatM * 100.0);
             const FVector P(BaseP.X, BaseP.Y, CarvedTerrainZ(S, LatM, Season) + 40.0);
-            AddInstanceColored(Decor, FTransform(FRotator(0.0, Yaw, 0.0), P, FVector(0.10, 0.10, 0.80)), Hex(0xf0ede2));
+            Batches[PropSlot::Decor].Add(FTransform(FRotator(0.0, Yaw, 0.0), P, FVector(0.10, 0.10, 0.80)), Hex(0xf0ede2));
         }
     }
 
     // Guardrails: rendered from the same base-cycle rail segment list that
-    // AApexRoad::GetRailSegments exposes for collision.
-    const TArray<FApexRailSegment>& BaseRails = ApexPath::RailSegments();
-    const double CycleLen = ApexPath::CycleLengthCm;
-    for (const FApexRailSegment& Rail : BaseRails)
+    // AApexRoad::GetRailSegments exposes for collision. The W-beam strip is
+    // built into the procedural rail section; posts are instanced here.
+    ApexPath::VisitRailSegments(StartS, EndS, [&](const FApexRailSegment& Rail, double Offset)
     {
-        const double BaseMid = 0.5 * (Rail.StartS + Rail.EndS);
-        const double KMin = FMath::FloorToDouble((StartS - BaseMid) / CycleLen) - 1.0;
-        const double KMax = FMath::CeilToDouble((EndS - BaseMid) / CycleLen) + 1.0;
-        for (double K = KMin; K <= KMax; K += 1.0)
-        {
-            const double WorldMid = BaseMid + K * CycleLen;
-            if (WorldMid < StartS || WorldMid >= EndS) continue;
-            const double S0 = Rail.StartS + K * CycleLen;
-            const double S1 = Rail.EndS + K * CycleLen;
-            const FVector P0 = ApexPath::RailPointWorld(S0, Rail.Side, ApexPath::RailHeightCm);
-            const FVector P1 = ApexPath::RailPointWorld(S1, Rail.Side, ApexPath::RailHeightCm);
-            const FVector Mid = 0.5 * (P0 + P1);
-            const FVector Dir = P1 - P0;
-            const double Len = Dir.Size();
-            if (Len < 1.0) continue;
-            AddInstanceColored(Decor, FTransform(Dir.Rotation(), Mid, FVector(Len / 100.0, 0.10, 0.24)), Hex(0x8f979f));
-            FVector PostP = ApexPath::PointAt(S0, double(Rail.Side) * ApexPath::RailLateralCm);
-            PostP.Z = ApexPath::ElevationAt(S0) + 38.0;
-            AddInstanceColored(Decor, FTransform(FRotator(0.0, ApexPath::HeadingDeg(S0), 0.0), PostP, FVector(0.11, 0.12, 0.76)), Hex(0x5a6067));
-        }
-    }
+        const double WorldMid = 0.5 * (Rail.StartS + Rail.EndS) + Offset;
+        if (WorldMid < StartS || WorldMid >= EndS) return;
+        const double S0 = Rail.StartS + Offset;
+        if (Rail.EndS - Rail.StartS < 1.0) return;
+        // The galvanised I-post stands just behind the rail line, sunk 22 cm
+        // into the shoulder so slopes never expose a gap under the beam.
+        const FVector PostXY = ApexPath::PointAt(S0, double(Rail.Side) * (ApexPath::RailLateralCm + 3.0));
+        const FVector PostP(PostXY.X, PostXY.Y, ApexPath::ElevationAt(S0) - 22.0);
+        Batches[PropSlot::RailPost].Add(FTransform(FRotator(0.0, ApexPath::HeadingDeg(S0), 0.0), PostP, FVector(1.0, 1.0, 1.06)), Hex(0xffffff));
+    });
 
-    // Zone gateway arches at each kilometre boundary.
-    for (int32 K = FMath::CeilToInt(StartS / 100000.0); K <= FMath::FloorToInt(EndS / 100000.0); ++K)
-    {
-        const double BX = double(K) * 100000.0;
-        if (BX < StartS || BX >= EndS) continue;
-        const int32 Zone = ((K % 9) + 9) % 9;
-        const FLinearColor Accent = Hex(ZoneAccents[Zone]);
-        const FLinearColor Trim = MulColor(Accent, 1.35);
-        const double Yaw = ApexPath::HeadingDeg(BX);
-        const FVector Center = ApexPath::PointAt(BX, 0.0);
-        const double BaseZ = ApexPath::ElevationAt(BX);
-        for (int32 Side = -1; Side <= 1; Side += 2)
-        {
-            const FVector P = ApexPath::PointAt(BX, double(Side) * 865.0);
-            AddInstanceColored(Decor, FTransform(FRotator(0.0, Yaw, 0.0), FVector(P.X, P.Y, BaseZ + 400.0), FVector(0.58, 0.58, 8.2)), Accent);
-        }
-        AddInstanceColored(Decor, FTransform(FRotator(0.0, Yaw, 0.0), FVector(Center.X, Center.Y, BaseZ + 720.0), FVector(0.68, 18.0, 0.78)), Accent);
-        AddInstanceColored(Decor, FTransform(FRotator(0.0, Yaw, 0.0), FVector(Center.X, Center.Y, BaseZ + 676.0), FVector(0.80, 18.25, 0.10)), Trim);
-    }
+    // The torii and rock arch are authored locations. Avoid generic colour
+    // gates at kilometre marks that no longer correspond to a region.
+    for (int32 Slot = 0; Slot < PropSlot::Count; ++Slot) Batches[Slot].Apply(Components[Slot]);
 }
 
 } // namespace
@@ -1435,16 +2712,17 @@ AApexRoad::AApexRoad()
     Water->SetMobility(EComponentMobility::Movable);
     Water->SetCastShadow(false);
 
-    Broadleaf = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Broadleaf"));
-    Conifer = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Conifers"));
-    Bush = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Bushes"));
-    Cactus = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cacti"));
-    Rock = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Rocks"));
-    Grass = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Grass"));
-    Flower = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Flowers"));
-    Decor = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("RoadsideDecor"));
-    for (UInstancedStaticMeshComponent* C : {Broadleaf.Get(), Conifer.Get(), Bush.Get(), Cactus.Get(), Rock.Get(), Grass.Get(), Flower.Get(), Decor.Get()})
+    Chapels = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Chapels"));
+    Chapels->SetupAttachment(RootComponent);
+    Chapels->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Chapels->SetMobility(EComponentMobility::Movable);
+    Chapels->SetCastShadow(true);
+    Chapels->SetCullDistances(150000, 200000);
+
+    for (const FPropDefinition& Def : PropDefinitions)
     {
+        auto* C = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Def.ComponentName);
+        PropTemplates.Add(C);
         C->SetupAttachment(RootComponent);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetMobility(EComponentMobility::Movable);
@@ -1457,6 +2735,12 @@ AApexRoad::AApexRoad()
     Sun->SetIntensity(3.2f);
     Sun->SetLightColor(FLinearColor(1.f, .91f, .77f));
     Sun->SetAtmosphereSunLight(true);
+    Sun->SetLightSourceAngle(.72f);
+    Sun->SetShadowBias(.34f);
+    Sun->SetShadowSlopeBias(.42f);
+    Sun->ContactShadowLengthInWS=true;
+    Sun->ContactShadowLength=14.f;
+    Sun->ContactShadowNonCastingIntensity=.45f;
 
     Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
     Atmosphere->SetupAttachment(RootComponent);
@@ -1471,8 +2755,20 @@ AApexRoad::AApexRoad()
     Fog->SetupAttachment(RootComponent);
     Fog->SetFogDensity(0.0042f);
     Fog->SetFogHeightFalloff(0.15f);
-    Fog->SetStartDistance(0.0f);
-    Fog->SetFogMaxOpacity(0.92f);
+    Fog->SetStartDistance(1800.f);
+    Fog->SetFogMaxOpacity(.84f);
+    Fog->SetDirectionalInscatteringExponent(8.f);
+    Fog->SetDirectionalInscatteringStartDistance(6000.f);
+    Fog->SetVolumetricFog(true);
+    Fog->SetVolumetricFogScatteringDistribution(0.53f);
+    Fog->SetVolumetricFogExtinctionScale(1.5f);
+    Fog->SetVolumetricFogAlbedo(FColor(236, 236, 236));
+    Fog->SetVolumetricFogDistance(15000.f);
+
+    PostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("SceneryPostProcess"));
+    PostProcess->SetupAttachment(RootComponent);
+    PostProcess->bUnbound = true;
+    PostProcess->BlendWeight = 1.f;
 }
 
 FVector AApexRoad::RoadPointAt(double S, double Lat)
@@ -1505,7 +2801,7 @@ double AApexRoad::CurvatureAt(double S)
 double AApexRoad::GroundAt(double S, double Lat, int32 InSeason)
 {
     const int32 Sea = ApexSeasons::Wrap(InSeason);
-    if (FMath::Abs(Lat) <= 580.0) return ApexPath::ElevationAt(S);
+    if (FMath::Abs(Lat) <= 150.) return ApexPath::ElevationAt(S);
     const double LatM = Lat * 0.01;
     if (FMath::Abs(LatM) <= NearRibbonRadiusCm * 0.01) return CarvedTerrainZ(S, LatM, Sea);
     const FVector P = ApexPath::PointAt(S, Lat);
@@ -1515,28 +2811,28 @@ double AApexRoad::GroundAt(double S, double Lat, int32 InSeason)
 double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
 {
     const double S = StationAt(Point, StationHint);
-    const FVector Delta = Point - RoadPointAt(S);
+    const FVector Delta = Point - ApexPath::CenterAt(S);
     const double Distance = Delta.Size2D();
-    if (Distance < 565.) return ApexPath::ElevationAt(S);
+    const double HalfWidth=HalfWidthCm();
+    if (Distance < HalfWidth-15.) return ApexPath::ElevationAt(S);
 
     const int32 TX = FMath::FloorToInt(Point.X/TerrainGridTileCm);
     const int32 TY = FMath::FloorToInt(Point.Y/TerrainGridTileCm);
     double Z = -DBL_MAX;
-    for (const auto& Tile : TerrainTiles)
+    const auto* GridTile = TerrainTiles.IsEmpty() ? nullptr : &TerrainTiles[TerrainSlot(TX, TY)];
+    const auto* GridSection = GridTile && GridTile->TileX == TX && GridTile->TileY == TY && GridTile->Mesh
+        ? GridTile->Mesh->GetProcMeshSection(0) : nullptr;
+    if (GridSection)
     {
-        if (Tile.TileX!=TX || Tile.TileY!=TY || !Tile.Mesh) continue;
-        const auto* Section = Tile.Mesh->GetProcMeshSection(0);
-        if (!Section) break;
         const double X=(Point.X-TX*TerrainGridTileCm)/TerrainGridStepCm;
         const double Y=(Point.Y-TY*TerrainGridTileCm)/TerrainGridStepCm;
         const int32 IX=FMath::Clamp(FMath::FloorToInt(X),0,TerrainGridCellsPerTile-1);
         const int32 IY=FMath::Clamp(FMath::FloorToInt(Y),0,TerrainGridCellsPerTile-1);
         const int32 Stride=TerrainGridCellsPerTile+1, A=IY*Stride+IX;
         const double U=X-IX, V=Y-IY;
-        const auto& Vert=Section->ProcVertexBuffer;
+        const auto& Vert=GridSection->ProcVertexBuffer;
         Z=Vert[A].Position.Z*(1.-FMath::Max(U,V))+Vert[A+Stride+1].Position.Z*FMath::Min(U,V)
             +Vert[A+(U>V?1:Stride)].Position.Z*FMath::Abs(U-V);
-        break;
     }
     if (Distance <= 1680.)
     {
@@ -1547,9 +2843,9 @@ double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
             if (Rows.Num()<2 || S<Rows[0]-50. || S>Rows.Last()+50.) continue;
             const int32 Row=Algo::LowerBound(Rows,S);
             const int32 Side=FRotator(0,HeadingAt(S),0).UnrotateVector(Delta).Y>0.?1:0;
-            const auto* Section=Tile.Ground->GetProcMeshSection(1);
+            const auto* Section=Tile.Ground->GetProcMeshSection(RoadSection::Shoulder);
             if (!Section) continue;
-            constexpr int32 IndicesPerRow=10*6; // ten shoulder strips per side
+            constexpr int32 IndicesPerRow = (UE_ARRAY_COUNT(ShoulderDistancesM) - 1) * 6;
             for (int32 R=FMath::Max(0,Row-2); R<=FMath::Min(Row,Rows.Num()-2); ++R)
             {
                 const int32 Start=(Side*(Rows.Num()-1)+R)*IndicesPerRow;
@@ -1566,7 +2862,7 @@ double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
                 }
             }
         }
-        if (Distance<=580.) Z=FMath::Max(Z,ApexPath::ElevationAt(S));
+        if (Distance<=HalfWidth) Z=FMath::Max(Z,ApexPath::ElevationAt(S));
     }
     return Z>-DBL_MAX ? Z : WorldTerrainHeight(Point.X,Point.Y,S,Season);
 }
@@ -1590,7 +2886,7 @@ void AApexRoad::GetRailSegments(double S, TArray<TPair<FVector, FVector>>& Out) 
 // arc-length API yet. They intentionally compile against station arguments.
 double AApexRoad::CenterY(double X)
 {
-    return ApexPath::PointAt(X, 0.0).Y;
+    return ApexPath::CenterAt(X).Y;
 }
 
 double AApexRoad::CenterYDerivative(double X)
@@ -1623,43 +2919,28 @@ void AApexRoad::BeginPlay()
     Super::BeginPlay();
 
     UMaterialInterface* BasicMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-    auto LoadMaterialBase = [](const TCHAR* Path) -> UMaterialInterface*
+    auto MakeDyn = [&](const TCHAR* Path, const FLinearColor& Color, bool bTint = false) -> UMaterialInstanceDynamic*
     {
-        return LoadObject<UMaterialInterface>(nullptr, Path);
-    };
-    auto MakeDyn = [&](const TCHAR* Path, const FLinearColor& FallbackColor) -> UMaterialInstanceDynamic*
-    {
-        UMaterialInterface* Base = LoadMaterialBase(Path);
+        UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, Path);
         if (!Base) Base = BasicMat;
         if (!Base) return nullptr;
-        UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
-        if (Mid && Base == BasicMat) Mid->SetVectorParameterValue(TEXT("Color"), FallbackColor);
-        return Mid;
-    };
-    auto MakeFixed = [&](const TCHAR* Path, const FLinearColor& Tint, const FLinearColor& FallbackColor) -> UMaterialInstanceDynamic*
-    {
-        UMaterialInterface* Base = LoadMaterialBase(Path);
-        if (Base)
-        {
-            UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, this);
-            if (Mid) Mid->SetVectorParameterValue(TEXT("Tint"), Tint);
-            return Mid;
-        }
-        if (!BasicMat) return nullptr;
-        UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BasicMat, this);
-        if (Mid) Mid->SetVectorParameterValue(TEXT("Color"), FallbackColor);
+        auto* Mid = UMaterialInstanceDynamic::Create(Base, this);
+        if (Mid && Base == BasicMat) Mid->SetVectorParameterValue(TEXT("Color"), Color);
+        else if (Mid && bTint) Mid->SetVectorParameterValue(TEXT("Tint"), Color);
         return Mid;
     };
 
     TerrainMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexTerrain.M_ApexTerrain"), Hex(0x6b913e));
-    AsphaltMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexAsphalt.M_ApexAsphalt"), Hex(0x222428));
-    PaintMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexPaint.M_ApexPaint"), Hex(0xf2f0e4));
+    AsphaltMaterial = MakeDyn(TEXT("/Game/World/Regions/M_ApexRegionalTrack.M_ApexRegionalTrack"), Hex(0x222428));
+    PaintMaterial = MakeDyn(TEXT("/Game/World/Natural/Materials/M_ApexRoadPaint.M_ApexRoadPaint"), Hex(0xf2f0e4));
     RoadDetailMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexRoadDetail.M_ApexRoadDetail"), Hex(0x2a2c30));
     PropMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexProp.M_ApexProp"), FLinearColor::White);
+    RockMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexRock.M_ApexRock"), Hex(0x8a8278));
+    RailMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexRail.M_ApexRail"), Hex(0x9aa1a6));
+    SignMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexSign.M_ApexSign"), FLinearColor::White);
     WaterMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexWater.M_ApexWater"), FLinearColor(0.02f, 0.15f, 0.18f, 1.f));
     if (WaterMaterial) WaterMaterial->SetVectorParameterValue(TEXT("WaterColor"), FLinearColor(0.025f, 0.16f, 0.19f, 1.f));
-    TrunkMaterial = MakeFixed(TEXT("/Game/World/Materials/M_ApexPropFixed.M_ApexPropFixed"), Hex(0x5a3f2b), Hex(0x5a3f2b));
-    StemMaterial = MakeFixed(TEXT("/Game/World/Materials/M_ApexPropFixed.M_ApexPropFixed"), Hex(0x4f8e44), Hex(0x4f8e44));
+    StemMaterial = MakeDyn(TEXT("/Game/World/Materials/M_ApexPropFixed.M_ApexPropFixed"), Hex(0x4f8e44), true);
 
     auto LoadMesh = [](const TCHAR* Primary, const TCHAR* Fallback) -> UStaticMesh*
     {
@@ -1667,38 +2948,108 @@ void AApexRoad::BeginPlay()
         if (!M) M = LoadObject<UStaticMesh>(nullptr, Fallback);
         return M;
     };
-    auto SetupISM = [](UInstancedStaticMeshComponent* C, UStaticMesh* Mesh)
+    for (int32 Slot = 0; Slot < PropSlot::Count; ++Slot)
     {
-        if (!C) return;
-        if (Mesh) C->SetStaticMesh(Mesh);
+        const FPropDefinition& Def = PropDefinitions[Slot];
+        auto* C = PropTemplates[Slot].Get();
+        if (UStaticMesh* Mesh = LoadMesh(Def.Mesh, Def.Fallback)) C->SetStaticMesh(Mesh);
         C->SetNumCustomDataFloats(3);
-        C->ClearInstances();
+        // The vehicle can travel half a streaming cell before the grid
+        // recentres. Distant treetops must not survive past its ground edge.
+        constexpr int32 GroundLimit=int32(TerrainGridWindowRadius*TerrainGridTileCm-ChunkLenCm*.5)-3000;
+        C->SetCullDistances(FMath::Min(Def.CullStart,GroundLimit-6000),FMath::Min(Def.CullEnd,GroundLimit));
+    }
+    // Natural (CC0) meshes ship with their own authored PBR materials; only the
+    // legacy procedural fallbacks need the shared tinted materials.
+    auto IsNatural = [](UInstancedStaticMeshComponent* C)
+    {
+        const UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
+        return M && M->GetPathName().Contains(TEXT("/Natural/"));
     };
-
-    SetupISM(Broadleaf, LoadMesh(TEXT("/Game/World/Blender/SM_FoliageBroadleaf.SM_FoliageBroadleaf"), TEXT("/Engine/BasicShapes/Cone.Cone")));
-    SetupISM(Conifer, LoadMesh(TEXT("/Game/World/Blender/SM_FoliageConifer.SM_FoliageConifer"), TEXT("/Engine/BasicShapes/Cone.Cone")));
-    SetupISM(Bush, LoadMesh(TEXT("/Game/World/Blender/SM_FoliageBush.SM_FoliageBush"), TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    SetupISM(Cactus, LoadMesh(TEXT("/Game/World/Blender/SM_ApexCactus.SM_ApexCactus"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-    SetupISM(Rock, LoadMesh(TEXT("/Game/World/Blender/SM_ApexRock.SM_ApexRock"), TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    SetupISM(Grass, LoadMesh(TEXT("/Game/World/Blender/SM_FoliageGrass.SM_FoliageGrass"), TEXT("/Engine/BasicShapes/Cone.Cone")));
-    SetupISM(Flower, LoadMesh(TEXT("/Game/World/Blender/SM_ApexFlower.SM_ApexFlower"), TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    SetupISM(Decor, LoadMesh(TEXT("/Game/World/Blender/SM_RoadsideBeam.SM_RoadsideBeam"), TEXT("/Engine/BasicShapes/Cube.Cube")));
-
-    if (Cactus) Cactus->SetMaterial(0, PropMaterial);
-    if (Rock) Rock->SetMaterial(0, PropMaterial);
-    if (Flower) { Flower->SetMaterial(0, StemMaterial); Flower->SetMaterial(1, PropMaterial); }
-    if (Decor) Decor->SetMaterial(0, PropMaterial);
-
-    Broadleaf->SetCullDistances(52000, 72000);
-    Conifer->SetCullDistances(56000, 80000);
-    Bush->SetCullDistances(24000, 36000);
-    Cactus->SetCullDistances(38000, 55000);
-    Rock->SetCullDistances(42000, 62000);
-    Grass->SetCullDistances(8500, 14000);
-    Flower->SetCullDistances(10000, 16000);
-    Decor->SetCullDistances(50000, 75000);
-    Grass->SetCastShadow(false);
-    Flower->SetCastShadow(false);
+    if (!IsNatural(PropTemplates[PropSlot::Cactus])) PropTemplates[PropSlot::Cactus]->SetMaterial(0, PropMaterial);
+    PropTemplates[PropSlot::Decor]->SetMaterial(0, PropMaterial);
+    for (int32 Slot : {PropSlot::FallenPetal, PropSlot::FallenLeaf})
+    {
+        PropTemplates[Slot]->SetMaterial(0, PropMaterial);
+        PropTemplates[Slot]->SetCastShadow(false);
+        PropTemplates[Slot]->SetVisibleInRayTracing(false);
+    }
+    if (!IsNatural(PropTemplates[PropSlot::Rock])) PropTemplates[PropSlot::Rock]->SetMaterial(0, RockMaterial ? RockMaterial.Get() : PropMaterial.Get());
+    if (!IsNatural(PropTemplates[PropSlot::RockB])) PropTemplates[PropSlot::RockB]->SetMaterial(0, RockMaterial ? RockMaterial.Get() : PropMaterial.Get());
+    PropTemplates[PropSlot::RailPost]->SetMaterial(0, RailMaterial ? RailMaterial.Get() : PropMaterial.Get());
+    if (!IsNatural(PropTemplates[PropSlot::Flower]))
+    {
+        PropTemplates[PropSlot::Flower]->SetMaterial(0, StemMaterial);
+        PropTemplates[PropSlot::Flower]->SetMaterial(1, PropMaterial);
+    }
+    if (!IsNatural(PropTemplates[PropSlot::FlowerB]))
+    {
+        PropTemplates[PropSlot::FlowerB]->SetMaterial(0, StemMaterial);
+        PropTemplates[PropSlot::FlowerB]->SetMaterial(1, PropMaterial);
+    }
+    for (int32 Slot : {PropSlot::Grass, PropSlot::GrassB, PropSlot::Flower, PropSlot::FlowerB, PropSlot::Fern})
+    {
+        // Thousands of fine blades are cheaper to ground with contact shadows. Keep
+        // tree trunks, crowns and shrubs in the ray tracing scene for off-screen hits.
+        PropTemplates[Slot]->SetCastShadow(false);
+        PropTemplates[Slot]->SetVisibleInRayTracing(false);
+    }
+    // Dense close-up meshes remain rasterized. Their small silhouettes don't
+    // justify rebuilding the ray tracing scene for every streamed cluster.
+    for (int32 Slot : {PropSlot::Calathea,PropSlot::Anthurium,PropSlot::Roots,PropSlot::Outcrop,PropSlot::RockFace})
+        PropTemplates[Slot]->SetVisibleInRayTracing(false);
+    // Wrapping natural foliage materials in MIDs lets the seasonal frost tint
+    // flow to every streamed ISM tile (tiles copy the template material pointers).
+    for (int32 Slot : {PropSlot::Broadleaf, PropSlot::BroadleafB, PropSlot::Blossom, PropSlot::BlossomB, PropSlot::Conifer, PropSlot::ConiferB,
+        PropSlot::Bush, PropSlot::Fern, PropSlot::Cactus, PropSlot::Grass, PropSlot::GrassB, PropSlot::Flower, PropSlot::FlowerB})
+    {
+        UInstancedStaticMeshComponent* C = PropTemplates[Slot].Get();
+        if (!C || !IsNatural(C)) continue;
+        const int32 NumMats = C->GetNumMaterials();
+        for (int32 M = 0; M < NumMats; ++M)
+        {
+            UMaterialInterface* BaseMat = C->GetMaterial(M);
+            if (!BaseMat) continue;
+            if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BaseMat, this))
+            {
+                C->SetMaterial(M, Mid);
+                PropSeasonMIDs.Add(Mid);
+            }
+        }
+    }
+    if (PostProcess)
+    {
+        PostProcess->bUnbound = true;
+        PostProcess->BlendWeight = 1.f;
+        PostProcess->Priority = 10.f;
+        FPostProcessSettings& S = PostProcess->Settings;
+        S.bOverride_BloomThreshold = true; S.BloomThreshold = 1.1f;
+        S.bOverride_VignetteIntensity = true; S.VignetteIntensity = .16f;
+        S.bOverride_AmbientOcclusionIntensity = true; S.AmbientOcclusionIntensity = .78f;
+        S.bOverride_AmbientOcclusionRadiusInWS = true; S.AmbientOcclusionRadiusInWS = true;
+        S.bOverride_AmbientOcclusionRadius = true; S.AmbientOcclusionRadius = 62.f;
+        S.bOverride_AmbientOcclusionPower = true; S.AmbientOcclusionPower = 1.36f;
+        S.bOverride_SceneFringeIntensity = true; S.SceneFringeIntensity = 0.f;
+        S.bOverride_Sharpen = true; S.Sharpen = .30f;
+        S.bOverride_ToneCurveAmount = true; S.ToneCurveAmount = 1.f;
+        S.bOverride_ExpandGamut = true; S.ExpandGamut = 1.f;
+        S.bOverride_FilmSlope = true; S.FilmSlope = .88f;
+        S.bOverride_FilmToe = true; S.FilmToe = .50f;
+        // Recover detail in the carbon weave and wheels without blowing out the sky.
+        S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = .68f;
+        S.bOverride_LocalExposureHighlightContrastScale = true; S.LocalExposureHighlightContrastScale = .92f;
+        S.bOverride_ColorGammaShadows = true; S.ColorGammaShadows = FVector4(1.04f,1.05f,1.06f,1.f);
+        S.bOverride_FilmShoulder = true; S.FilmShoulder = 0.28f;
+        S.bOverride_ColorContrast = true; S.ColorContrast = FVector4(1.015f, 1.015f, 1.015f, 1.f);
+        S.bOverride_MotionBlurAmount = true; S.MotionBlurAmount = 0.f;
+        S.bOverride_AutoExposureBias = true; S.AutoExposureBias = 0.f;
+    }
+    if (Chapels)
+    {
+        if (UStaticMesh* ChapelMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/World/Chapel/Meshes/SM_ApexChapel.SM_ApexChapel")))
+            Chapels->SetStaticMesh(ChapelMesh);
+    }
+    InitializeLandmarks();
     Horizon->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
     if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/World/Horizon/M_RoadHorizon.M_RoadHorizon")))
     {
@@ -1707,58 +3058,187 @@ void AApexRoad::BeginPlay()
     }
     bStarted = true;
     Cell = MIN_int32;
+    ApexSnowPeaks::Build(*this);
     Stream(0.0);
-}
-
-void AApexRoad::NextSeason(int32 Direction)
-{
-    Season = ApexSeasons::Wrap(Season + Direction);
-    if (bStarted)
-    {
-        Cell = MIN_int32;
-        Stream(LastFocusS);
-    }
 }
 
 void AApexRoad::UpdateAtmosphere(double FocusX)
 {
     if (!Sun || !Fog || !SkyLightComp) return;
-    const double SM = FMath::Max(0.0, FocusX * 0.01);
-    const FAtmosLook L = BlendAtmos(SM, Season);
-    const double Az = FMath::DegreesToRadians(L.SunAzimuth);
-    const double El = FMath::DegreesToRadians(L.SunElevation);
-    const FVector SunDir(FMath::Cos(Az) * FMath::Cos(El), FMath::Sin(Az) * FMath::Cos(El), FMath::Sin(El));
-    const FRotator SunRot = (-SunDir).Rotation();
-    Sun->SetRelativeRotation(SunRot);
-    Sun->SetIntensity(float(L.SunIntensity*.88));
+    FBlend B = ComputeBlend(FocusX * 0.01);
+    // Quantize atmospheric updates to avoid invalidating light state for
+    // sub-pixel movement. Terrain and road materials blend at full precision.
+    B.T=FMath::RoundToDouble(B.T*128.)/128.;
+    const float Snow=float(B.Weight(ApexRegions::Snow));
+    const float Autumn=float(B.Weight(ApexRegions::Akina));
+    const float Jungle=float(B.Weight(ApexRegions::Rainforest));
+    if (Season == AtmosSeason && B.A == AtmosZoneA && B.B == AtmosZoneB && B.T == AtmosBlend) return;
+    AtmosZoneA = B.A;
+    AtmosZoneB = B.B;
+    AtmosBlend = B.T;
+    // HDRI sky weights per palette: 0 spring cumulus, 1 summer cirrus,
+    // 2 autumn golden clouds, 3 winter overcast, 4 desert sunset.
+    static const float SkyPalette[10][5] = {
+        {1,0,0,0,0}, {1,0,0,0,0}, {1,0,0,0,0},
+        {1,0,0,0,0}, {0,.42f,0,.58f,0},
+        {0,0,0,0,1}, {0,0,1,0,0}, {0,0,1,0,0}, {0,0,0,0,1},
+        {0,0,0,1,0}};
+    // Photographed sun azimuth (deg, math convention from +X) inside each HDRI.
+    static const double SkyImageSunAz[5] = {34.2, 35.9, 37.5, 32.9, 35.7};
+    const float* WA = SkyPalette[FMath::Clamp(PaletteIndex(B.A), 0, 9)];
+    const float* WB = SkyPalette[FMath::Clamp(PaletteIndex(B.B), 0, 9)];
+    float SkyW[5];
+    for (int32 I = 0; I < 5; ++I) SkyW[I] = WA[I] + (WB[I] - WA[I]) * float(B.T);
+    const double Sand = FMath::Lerp(ZoneDefs[B.A].Biome == 2 ? 1.0 : 0.0, ZoneDefs[B.B].Biome == 2 ? 1.0 : 0.0, B.T);
+    const FAtmosLook L = BlendAtmos(B);
+    double YawSum = 0.0, WSum = 0.0;
+    for (int32 I = 0; I < 5; ++I)
+    {
+        if (SkyW[I] <= 1e-4f) continue;
+        const double D = FMath::Fmod(SkyImageSunAz[I] - L.SunAzimuth + 540.0, 360.0) - 180.0;
+        YawSum += SkyW[I] * D;
+        WSum += SkyW[I];
+    }
+    const float SkyYawRad = float(FMath::DegreesToRadians(WSum > 1e-4 ? YawSum / WSum : 0.0));
+    if (HorizonMaterial)
+    {
+        static const TCHAR* WNames[5] = {TEXT("W0"), TEXT("W1"), TEXT("W2"), TEXT("W3"), TEXT("W4")};
+        for (int32 I = 0; I < 5; ++I) HorizonMaterial->SetScalarParameterValue(WNames[I], SkyW[I]);
+        HorizonMaterial->SetScalarParameterValue(TEXT("SkyYaw"), SkyYawRad);
+        HorizonMaterial->SetScalarParameterValue(TEXT("SkyBright"), 0.92f);
+        HorizonMaterial->SetScalarParameterValue(TEXT("Sand"), Sand);
+        HorizonMaterial->SetScalarParameterValue(TEXT("Autumn"), Autumn);
+        HorizonMaterial->SetScalarParameterValue(TEXT("Winter"), Snow);
+    }
+    AtmosSeason = Season;
+    // Directional light points down from the seasonal sun. A lower angle models
+    // the car panels and gives roadside silhouettes longer shadows.
+    Sun->SetRelativeRotation(FRotator(4.0 - L.SunElevation, L.SunAzimuth + 180.0, 0.0));
+    Sun->SetIntensity(float(L.SunIntensity * .94));
     Sun->SetLightColor(L.SunColor);
-    SkyLightComp->SetIntensity(float(L.HemiIntensity * 1.78));
-    SkyLightComp->SetLightColor(L.HemiSky);
-    SkyLightComp->SetLowerHemisphereColor(MulColor(L.HemiGround, 0.45));
-    Fog->SetFogDensity(float(FMath::Clamp(L.FogDensity * 1.25, 0.0020, 0.0055)));
+    // The captured sky already carries the colour of the season. Keep a neutral fill
+    // on the car's dark side and blend the reflected ground light across biome seams.
+    SkyLightComp->SetIntensity(float(L.HemiIntensity * 1.88));
+    SkyLightComp->SetLightColor(LerpColor(L.HemiSky, Hex(0xfff1de), .28 + .24 * Autumn + .38 * Sand));
+    SkyLightComp->SetLowerHemisphereColor(LerpColor(MulColor(L.HemiGround, .52), MulColor(Hex(0xffba80), .46), Sand));
+    // Real-time sky capture is already time-sliced by the renderer.
+    Fog->SetFogDensity(float(FMath::Clamp(L.FogDensity * (1.65 + Sand * .4 + Jungle * 1.85), .0022, .025)));
+    Fog->SetFogHeightFalloff(.15f+.18f*Jungle);
+    Fog->SetStartDistance(1800.f-1350.f*Jungle);
+    Fog->SetVolumetricFogExtinctionScale(1.5f+Jungle);
     Fog->SetFogInscatteringColor(L.FogColor);
-    Fog->SetDirectionalInscatteringColor(MulColor(L.SunColor, 0.85));
-    Fog->SetDirectionalInscatteringExponent(4.0f);
-    Fog->SetDirectionalInscatteringStartDistance(0.0f);
+    Fog->SetDirectionalInscatteringColor(MulColor(L.SunColor, 0.92));
+    if (PostProcess)
+    {
+        FPostProcessSettings& S = PostProcess->Settings;
+        const float WhiteTemp = 6650.f+290.f*Autumn-650.f*Snow;
+        S.bOverride_WhiteTemp = true;
+        S.WhiteTemp = FMath::Lerp(WhiteTemp,6100.f,float(Sand));
+        S.bOverride_WhiteTint = true;
+        S.WhiteTint = 0.06f*Autumn-.04f*Snow;
+        S.bOverride_BloomIntensity = true;
+        S.BloomIntensity = .28f + .12f * float(Sand);
+        S.bOverride_ColorSaturation = true;
+        const float Sat = .99f-.07f*Snow;
+        S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+    }
+    if (WaterMaterial)
+    {
+        WaterMaterial->SetScalarParameterValue(TEXT("Winter"), Snow);
+        WaterMaterial->SetScalarParameterValue(TEXT("Autumn"), Autumn);
+    }
+    if (AsphaltMaterial)
+    {
+        float Wet = .12f+.22f*Snow+.08f*Autumn+.26f*Jungle;
+        Wet *= 1.f - .70f * float(Sand);
+        AsphaltMaterial->SetScalarParameterValue(TEXT("Wetness"), Wet);
+    }
+    const float Frost = 0.84f*Snow;
+    for (UMaterialInstanceDynamic* Mid : PropSeasonMIDs)
+    {
+        if (Mid) Mid->SetScalarParameterValue(TEXT("Frost"), Frost);
+    }
 }
 
-void AApexRoad::SetSunShadows(bool bEnabled)
+void AApexRoad::ConfigureLighting(int32 Quality, bool bShadows, bool bRayLighting)
 {
-    Sun->SetCastShadows(bEnabled);
+    Sun->SetCastShadows(bShadows);
+    Sun->SetCastRaytracedShadows(bRayLighting ? ECastRayTracedShadow::Enabled : ECastRayTracedShadow::Disabled);
+    Sun->SetDynamicShadowDistanceMovableLight(Quality==3 ? 20000.f : Quality==2 ? 14500.f : 9000.f);
+    Sun->SetDynamicShadowCascades(Quality);
+    Fog->SetVolumetricFog(Quality>=2);
+}
+
+void AApexRoad::GetChapelInstances(TArray<FTransform>& OutTransforms, const UStaticMesh*& OutMesh) const
+{
+    OutTransforms.Reset();
+    OutMesh = Chapels ? Chapels->GetStaticMesh() : nullptr;
+    if (!Chapels || !OutMesh) return;
+    const int32 Count = Chapels->GetInstanceCount();
+    OutTransforms.Reserve(Count);
+    for (int32 I = 0; I < Count; ++I)
+    {
+        FTransform T;
+        if (Chapels->GetInstanceTransform(I, T, true)) OutTransforms.Add(T);
+    }
+}
+
+void AApexRoad::InitializeLandmarks()
+{
+    if (LandmarkComponents.Num() > 0) return;
+    LandmarkComponents.Reserve(Landmarks::Count);
+    for (int32 I = 0; I < Landmarks::Count; ++I)
+    {
+        const Landmarks::FAssetDef& Def = Landmarks::AssetDefs[I];
+        UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, FName(Def.ComponentName));
+        C->SetupAttachment(RootComponent);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetCastShadow(Def.bCastShadow);
+        C->SetCullDistances(Def.CullStart, Def.CullEnd);
+        if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Def.MeshPath)) C->SetStaticMesh(Mesh);
+        AddInstanceComponent(C);
+        C->RegisterComponent();
+        LandmarkComponents.Add(C);
+    }
+}
+
+void AApexRoad::GetLandmarkInstances(const FString& AssetName, TArray<FTransform>& OutTransforms) const
+{
+    OutTransforms.Reset();
+    for (int32 I = 0; I < LandmarkComponents.Num() && I < Landmarks::Count; ++I)
+    {
+        const Landmarks::FAssetDef& Def = Landmarks::AssetDefs[I];
+        if (!AssetName.Equals(FString(Def.ComponentName), ESearchCase::IgnoreCase) &&
+            !FString(Def.MeshPath).Contains(AssetName)) continue;
+        UInstancedStaticMeshComponent* C = LandmarkComponents[I].Get();
+        if (!C) continue;
+        const int32 Count = C->GetInstanceCount();
+        for (int32 K = 0; K < Count; ++K)
+        {
+            FTransform T;
+            if (C->GetInstanceTransform(K, T, true)) OutTransforms.Add(T);
+        }
+    }
+}
+
+void AApexRoad::FitCarWidth(double CarWidthCm)
+{
+    if (!ensure(FMath::IsFinite(CarWidthCm) && CarWidthCm>140. && CarWidthCm<300.)) return;
+    const double NewWidth = CarWidthCm * RoadWidthRatio * .5;
+    if(FMath::IsNearlyEqual(NewWidth,LaneHalfWidth,.001)) return;
+    LaneHalfWidth=NewWidth;
+    GrassPress.Reset();
+    Cell=MIN_int32;
+    for(auto& Tile:Tiles) Tile.Index=MIN_int32;
 }
 
 void AApexRoad::Stream(double FocusX)
 {
     LastFocusS = FocusX;
     if (!bStarted) return;
-    if(HorizonMaterial)
-    {
-        const FBlend B=ComputeBlend(FocusX*.01);
-        const double Sand=FMath::Lerp(ZoneDefs[B.A].Biome==2?1.:0.,ZoneDefs[B.B].Biome==2?1.:0.,B.T);
-        HorizonMaterial->SetScalarParameterValue(TEXT("Sand"),Sand);
-        HorizonMaterial->SetScalarParameterValue(TEXT("Autumn"),Season==2?1.f:0.f);
-        HorizonMaterial->SetScalarParameterValue(TEXT("Winter"),Season==ApexSeasons::Winter?1.f:0.f);
-    }
+    Season=Climate[ApexRegions::Index(FocusX)];
+    ApexSnowPeaks::Update(*this,FocusX);
     UpdateAtmosphere(FocusX);
     const int32 NewCell = FMath::FloorToInt(FocusX / ChunkLenCm);
     if (NewCell == Cell) return;
@@ -1770,12 +3250,12 @@ void AApexRoad::RebuildWorld(int32 NewCell)
 {
     if (!Surface) return;
     constexpr int32 Behind=5, Ahead=7, Count=Behind+Ahead;
-    const FVector HorizonPoint = ApexPath::PointAt(double(NewCell) * ChunkLenCm, 0.0);
+    const FVector HorizonPoint = ApexPath::CenterAt(double(NewCell) * ChunkLenCm);
     Horizon->SetRelativeLocation(FVector(HorizonPoint.X, HorizonPoint.Y, 0.0));
+    SkyLightComp->SetRelativeLocation(HorizonPoint + FVector(0,0,250.));
     if(!Tiles.Num())
     {
         Tiles.SetNum(Count);
-        TArray<UInstancedStaticMeshComponent*> Templates={Broadleaf,Conifer,Bush,Cactus,Rock,Grass,Flower,Decor};
         for(int32 I=0;I<Count;++I)
         {
             auto& Tile=Tiles[I];
@@ -1786,16 +3266,21 @@ void AApexRoad::RebuildWorld(int32 NewCell)
                 Component->RegisterComponent();
             };
             Tile.Ground=I==0?Surface.Get():NewObject<UProceduralMeshComponent>(this);
-            Tile.Lake=I==0?Water.Get():NewObject<UProceduralMeshComponent>(this);
             if(I>0)
             {
-                for(auto* Mesh:{Tile.Ground.Get(),Tile.Lake.Get()})
-                { Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); Make(Mesh); }
-                Tile.Lake->SetCastShadow(false);
+                Tile.Ground->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Make(Tile.Ground);
             }
-            for(auto* Template:Templates)
+            Tile.Ground->SetMaterial(RoadSection::Asphalt, AsphaltMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Shoulder, TerrainMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Paint, PaintMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Detail, RoadDetailMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Rail, RailMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Sign, SignMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Wetland, WaterMaterial);
+            for (const auto& Template : PropTemplates)
             {
-                auto* Comp=Template;
+                auto* Comp = Template.Get();
                 if(I>0)
                 {
                     Comp=NewObject<UInstancedStaticMeshComponent>(this);
@@ -1803,9 +3288,16 @@ void AApexRoad::RebuildWorld(int32 NewCell)
                     Comp->SetNumCustomDataFloats(3);
                     Comp->SetStaticMesh(Template->GetStaticMesh());
                     Comp->SetCastShadow(Template->CastShadow);
+                    Comp->SetVisibleInRayTracing(Template->bVisibleInRayTracing);
                     Comp->SetCullDistances(Template->InstanceStartCullDistance,Template->InstanceEndCullDistance);
                     for(int32 M=0;M<Template->GetNumMaterials();++M) Comp->SetMaterial(M,Template->GetMaterial(M));
                     Make(Comp);
+                }
+                // These leaves receive lighting but need no Lumen surface cards.
+                if (!Template->bVisibleInRayTracing)
+                {
+                    Comp->SetAffectDynamicIndirectLighting(false);
+                    Comp->SetAffectDistanceFieldLighting(false);
                 }
                 Tile.Props.Add(Comp);
             }
@@ -1814,23 +3306,34 @@ void AApexRoad::RebuildWorld(int32 NewCell)
     for(int32 Index=NewCell-Behind;Index<NewCell+Ahead;++Index)
     {
         auto& Tile=Tiles[(Index%Count+Count)%Count];
-        if(Tile.Index==Index && Tile.Season==Season) continue;
-        Tile.Index=Index; Tile.Season=Season;
+        if(Tile.Index==Index) continue;
+        Tile.Index=Index;
         const double Start=Index*ChunkLenCm,End=Start+ChunkLenCm;
-        Tile.Ground->ClearAllMeshSections(); Tile.Lake->ClearAllMeshSections();
-        for(auto& Comp:Tile.Props) Comp->ClearInstances();
-        FStrip Asphalt,Terrain,Paint,RoadDetail;
-        auto& Rows = Tile.StationRows;
-        BuildStationRows(Start,End,Rows);
-        BuildRoadGeometry(Asphalt,RoadDetail,Paint,Rows,Start,End);
-        BuildTerrainGeometry(Terrain,Rows,Season);
-        Asphalt.Commit(Tile.Ground,0); Tile.Ground->SetMaterial(0,AsphaltMaterial);
-        Terrain.Commit(Tile.Ground,1); Tile.Ground->SetMaterial(1,TerrainMaterial);
-        Paint.Commit(Tile.Ground,2); Tile.Ground->SetMaterial(2,PaintMaterial);
-        RoadDetail.Commit(Tile.Ground,3); Tile.Ground->SetMaterial(3,RoadDetailMaterial);
-        auto& P=Tile.Props;
-        BuildProps(Start,End,Season,P[0],P[1],P[2],P[3],P[4],P[5],P[6],P[7]);
-        for(auto& Comp:P) Comp->MarkRenderStateDirty();
+        BuildStationRows(Start, End, Tile.StationRows);
+        TArray<FRoadRow> Rows;
+        Rows.Reserve(Tile.StationRows.Num());
+        for (double S : Tile.StationRows) Rows.Add({S, ApexPath::FrameAt(S), ApexPath::ElevationAt(S), ApexRegions::BlendAt(S)});
+        {
+            FStrip Asphalt, Paint, RoadDetail, Rail, Sign;
+            BuildRoadGeometry(LaneHalfWidth, Asphalt, RoadDetail, Paint, Rows, Start, End);
+            Roadside::AppendSites(Paint, Sign, Start, End, Season);
+            BuildRailGeometry(Rail, Start, End);
+            Asphalt.Commit(Tile.Ground, RoadSection::Asphalt);
+            Paint.Commit(Tile.Ground, RoadSection::Paint);
+            RoadDetail.Commit(Tile.Ground, RoadSection::Detail);
+            Rail.Commit(Tile.Ground, RoadSection::Rail);
+            Sign.Commit(Tile.Ground, RoadSection::Sign);
+        }
+        FStrip Marsh, Terrain;
+        BuildWetland(Marsh,Start,End);
+        Marsh.Commit(Tile.Ground, RoadSection::Wetland);
+        BuildTerrainSide(LaneHalfWidth,Terrain, Rows, false, Season);
+        BuildTerrainSide(LaneHalfWidth,Terrain, Rows, true, Season);
+        Terrain.Commit(Tile.Ground, RoadSection::Shoulder);
+        BuildProps(LaneHalfWidth,Start, End, Climate[ApexRegions::Index((Start+End)*.5)], Tile.Props, Rows);
+        for (int32 Slot : {PropSlot::Grass,PropSlot::GrassB,PropSlot::Flower,PropSlot::FlowerB,
+            PropSlot::Fern,PropSlot::Bush,PropSlot::Calathea,PropSlot::Anthurium})
+            GrassPress.Bind(Tile.Props[Slot].Get(),Slot==PropSlot::Bush);
     }
 
     // Non-overlapping world-space terrain grid surrounding the curved near
@@ -1846,77 +3349,97 @@ void AApexRoad::RebuildWorld(int32 NewCell)
             Mesh->SetMobility(EComponentMobility::Movable);
             Mesh->SetupAttachment(RootComponent);
             AddInstanceComponent(Mesh);
+            Mesh->SetMaterial(0, TerrainMaterial);
+            Mesh->SetMaterial(1, WaterMaterial);
             Mesh->RegisterComponent();
             TerrainTiles[I].Mesh = Mesh;
-            TerrainTiles[I].TileX = MIN_int32;
-            TerrainTiles[I].TileY = MIN_int32;
-            TerrainTiles[I].Season = -1;
         }
     }
     // Bias the surrounding grid window slightly ahead of the focused station cell.
-    const double TerrainHintS = double(NewCell + 1) * ChunkLenCm;
-    const FVector FocusWorld = ApexPath::PointAt(TerrainHintS, 0.0);
+    const double TerrainHintS = (double(NewCell)+.5) * ChunkLenCm;
+    const FVector FocusWorld = ApexPath::CenterAt(TerrainHintS);
+    // Cull whole instance batches before submitting them for individual LOD
+    // and lighting work. World bounds keep the opposite leg of hairpins visible.
+    // Cover both ends of the current cell plus a camera and run-off margin.
+    for (const FApexRoadTile& Tile : Tiles)
+    {
+        for (UInstancedStaticMeshComponent* Batch : Tile.Props)
+        {
+            const double Range = Batch->InstanceEndCullDistance + ChunkLenCm * .5 + 5000.;
+            const bool bVisible = Batch->GetInstanceCount() > 0 &&
+                (Batch->InstanceEndCullDistance <= 0 ||
+                Batch->Bounds.GetBox().ComputeSquaredDistanceToPoint(FocusWorld) <= Range * Range);
+            if (Batch->IsVisible() != bVisible) Batch->SetVisibility(bVisible);
+        }
+    }
     const int32 FocusTileX = FMath::FloorToInt(FocusWorld.X / TerrainGridTileCm);
     const int32 FocusTileY = FMath::FloorToInt(FocusWorld.Y / TerrainGridTileCm);
-    if (FocusTileX != TerrainGridFocusX || FocusTileY != TerrainGridFocusY || TerrainGridSeason != Season)
+    if (FocusTileX != TerrainGridFocusX || FocusTileY != TerrainGridFocusY)
     {
         TerrainGridFocusX = FocusTileX;
         TerrainGridFocusY = FocusTileY;
-        TerrainGridSeason = Season;
-        struct FDesiredTile { int32 X; int32 Y; };
-        TArray<FDesiredTile> Desired;
-        Desired.Reserve(TerrainGridWindow);
-        for (int32 DY = -TerrainGridWindowRadius; DY <= TerrainGridWindowRadius; ++DY)
+        for (int32 Y = FocusTileY - TerrainGridWindowRadius; Y <= FocusTileY + TerrainGridWindowRadius; ++Y)
         {
-            for (int32 DX = -TerrainGridWindowRadius; DX <= TerrainGridWindowRadius; ++DX)
+            for (int32 X = FocusTileX - TerrainGridWindowRadius; X <= FocusTileX + TerrainGridWindowRadius; ++X)
             {
-                Desired.Add({FocusTileX + DX, FocusTileY + DY});
+                auto& Tile = TerrainTiles[TerrainSlot(X, Y)];
+                if (Tile.TileX == X && Tile.TileY == Y) continue;
+                Tile.TileX = X;
+                Tile.TileY = Y;
+                FStrip GridStrip, GridWater;
+                BuildWorldTerrainTile(GridStrip, GridWater, X, Y, Season, TerrainHintS);
+                GridStrip.Commit(Tile.Mesh, 0);
+                GridWater.Commit(Tile.Mesh, 1);
             }
-        }
-        TArray<bool> Used;
-        Used.Init(false, TerrainTiles.Num());
-        TArray<int32> Unclaimed;
-        for (int32 D = 0; D < Desired.Num(); ++D)
-        {
-            int32 Found = -1;
-            for (int32 I = 0; I < TerrainTiles.Num(); ++I)
-            {
-                const auto& Tile = TerrainTiles[I];
-                if (!Used[I] && Tile.Mesh && Tile.TileX == Desired[D].X && Tile.TileY == Desired[D].Y && Tile.Season == Season)
-                {
-                    Used[I] = true;
-                    Found = I;
-                    break;
-                }
-            }
-            if (Found < 0) Unclaimed.Add(D);
-        }
-        for (const int32 D : Unclaimed)
-        {
-            int32 Slot = -1;
-            for (int32 I = 0; I < TerrainTiles.Num(); ++I)
-            {
-                if (!Used[I])
-                {
-                    Slot = I;
-                    Used[I] = true;
-                    break;
-                }
-            }
-            if (Slot < 0) continue;
-            auto& Tile = TerrainTiles[Slot];
-            Tile.TileX = Desired[D].X;
-            Tile.TileY = Desired[D].Y;
-            Tile.Season = Season;
-            Tile.Mesh->ClearAllMeshSections();
-            FStrip GridStrip,GridWater;
-            BuildWorldTerrainTile(GridStrip, Tile.TileX, Tile.TileY, Season, TerrainHintS);
-            BuildWorldWaterTile(GridWater, Tile.TileX, Tile.TileY, TerrainHintS);
-            GridStrip.Commit(Tile.Mesh, 0);
-            Tile.Mesh->SetMaterial(0, TerrainMaterial);
-            GridWater.Commit(Tile.Mesh, 1);
-            Tile.Mesh->SetMaterial(1, WaterMaterial);
-            Tile.Mesh->MarkRenderStateDirty();
         }
     }
+
+    // Parish church landmarks for the streamed road window. Rebuilt with the
+    // cell so the 9 km loop repeats identically on every lap.
+    if (Chapels)
+    {
+        Chapels->ClearInstances();
+        if (Chapels->GetStaticMesh())
+        {
+            const double WindowStart = double(NewCell - Behind) * ChunkLenCm;
+            const double WindowEnd = double(NewCell + Ahead) * ChunkLenCm;
+            const double Cycle = ApexPath::CycleLengthCm;
+            TArray<FTransform> Transforms;
+            for (double Offset = FMath::FloorToDouble(WindowStart / Cycle) * Cycle; Offset < WindowEnd; Offset += Cycle)
+            {
+                for (const Roadside::FSite& Site : Roadside::Sites)
+                {
+                    if (Site.Feature != Roadside::EFeature::Chapel) continue;
+                    const double S = Offset + Site.StationM * 100.0;
+                    if (S < WindowStart - 2000.0 || S > WindowEnd + 2000.0) continue;
+                    Roadside::FChapelPlacement Placement;
+                    if (!Roadside::ComputeChapelPlacement(Site, Offset, Season, Placement)) continue;
+                    Transforms.Add(FTransform(FRotator(0.0, Placement.YawDeg, 0.0), Placement.Location, FVector::OneVector));
+                }
+            }
+            if (Transforms.Num() > 0) Chapels->AddInstances(Transforms, false, false, false);
+        }
+    }
+
+    // World-diversity landmarks (touge gate/shrine/lodge, hairpin furniture,
+    // lakeside boathouse, desert arch/outpost/motel/oasis, castle ruins).
+    if (LandmarkComponents.Num() == Landmarks::Count)
+    {
+        TArray<TArray<FTransform>> PerKind;
+        Landmarks::CollectInstances(double(NewCell - Behind) * ChunkLenCm, double(NewCell + Ahead) * ChunkLenCm, Season, PerKind);
+        LandmarkInstanceCount = 0;
+        for (int32 I = 0; I < Landmarks::Count; ++I)
+        {
+            UInstancedStaticMeshComponent* C = LandmarkComponents[I].Get();
+            if (!C) continue;
+            C->ClearInstances();
+            if (C->GetStaticMesh() && PerKind.IsValidIndex(I) && PerKind[I].Num() > 0)
+            {
+                C->AddInstances(PerKind[I], false, false, false);
+                LandmarkInstanceCount += PerKind[I].Num();
+            }
+        }
+    }
+    ApexPassDetails::Update(*this, (NewCell - Behind) * ChunkLenCm, (NewCell + Ahead) * ChunkLenCm);
+    ApexStructureCollision::Rebuild(*this);
 }

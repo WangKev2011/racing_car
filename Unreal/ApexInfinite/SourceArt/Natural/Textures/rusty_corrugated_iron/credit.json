@@ -1,0 +1,17 @@
+﻿{
+  "id": "rusty_corrugated_iron",
+  "name": "Rusty Corrugated Iron",
+  "authors": {
+    "Charlotte Baglioni": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rusty_corrugated_iron",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "rusty_corrugated_iron_diffuse_2k.jpg",
+    "nor_dx": "rusty_corrugated_iron_nor_dx_2k.jpg",
+    "arm": "rusty_corrugated_iron_arm_2k.jpg",
+    "Rough": "rusty_corrugated_iron_rough_2k.jpg",
+    "AO": "rusty_corrugated_iron_ao_2k.jpg"
+  }
+}

@@ -1,0 +1,19 @@
+﻿{
+  "id": "pine_tree_01",
+  "name": "Pine Tree 01",
+  "authors": {
+    "Rob Tuytel": "photography",
+    "Rico Cilliers": "modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/pine_tree_01",
+  "resolution": "2k",
+  "maps": {
+    "twig_diff": "pine_tree_01_twig_diff_2k.jpg",
+    "twig_alpha": "pine_tree_01_twig_alpha_2k.jpg",
+    "twig_nor_dx": "pine_tree_01_twig_nor_dx_2k.jpg",
+    "twig_arm": "pine_tree_01_twig_arm_2k.jpg",
+    "bark_diff": "pine_tree_01_bark_diff_2k.jpg",
+    "bark_nor_dx": "pine_tree_01_bark_nor_dx_2k.jpg"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "rock_09",
+  "name": "Rock 09",
+  "authors": {
+    "Jenelle van Heerden": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rock_09",
+  "resolution": "2k",
+  "gltf": "rock_09_2k.gltf",
+  "include_urls": {
+    "textures/rock_09_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_nor_gl_2k.jpg",
+    "textures/rock_09_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_diff_2k.jpg",
+    "rock_09.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_09/rock_09.bin",
+    "textures/rock_09_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_arm_2k.jpg"
+  }
+}

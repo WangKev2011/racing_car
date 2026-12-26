@@ -1,0 +1,17 @@
+﻿{
+  "id": "red_sand",
+  "name": "Red Sand",
+  "authors": {
+    "Rohit Seervi": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/red_sand",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "red_sand_diffuse_2k.jpg",
+    "nor_dx": "red_sand_nor_dx_2k.jpg",
+    "arm": "red_sand_arm_2k.jpg",
+    "Rough": "red_sand_rough_2k.jpg",
+    "AO": "red_sand_ao_2k.jpg"
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "id": "utopia",
+  "display_name": "Pagani Utopia",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/pagani-utopia-2023/source/Pagani Utopia 2023.gltf",
+  "source_credits": {
+    "author": "zirodesign (https://sketchfab.com/zirodesign)",
+    "license": "Standard (https://sketchfab.com/licenses)",
+    "source": "https://sketchfab.com/3d-models/pagani-utopia-2023-4787fa901db1454bb971ba83739d1de6",
+    "title": "Pagani Utopia 2023"
+  },
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/utopia.glb",
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.358831,
+    "height_y_roof": 1.171224,
+    "length_z": 4.67,
+    "wheelbase_m": 2.821033,
+    "front_track_m": 1.732131,
+    "rear_track_m": 1.728477
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.179415,
+      0.0,
+      -2.335
+    ],
+    "max": [
+      1.179415,
+      1.171224,
+      2.335
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": "SteeringWheel",
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Rim",
+      "BrakeRotor",
+      "Tire",
+      "BrakeCaliper"
+    ],
+    "non_spinning": [
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "glass": [
+      "WindowGlass",
+      "LampLensGlassRed",
+      "LampLensGlassClear"
+    ],
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightEmissive"
+    ],
+    "all_materials": [
+      "WindowGlass",
+      "LampLensGlassRed",
+      "LampLensGlassClear",
+      "CSR2_Coloured",
+      "BodyPaint",
+      "LicensePlate",
+      "CSR2_Light.001",
+      "TaillightEmissive",
+      "CSR2_Interior",
+      "CSR2_InteriorA",
+      "CSR2_InteriorColourZone",
+      "CSR2_Grille5",
+      "CSR2_Grille4",
+      "CSR2_Grille3",
+      "CSR2_Grille2",
+      "CSR2_Grille1",
+      "CSR2_Engine",
+      "CSR2_EngineA",
+      "CSR2_Carbon1",
+      "CSR2_Carbon1M",
+      "CSR2_Base",
+      "CSR2_Badge",
+      "CSR2_InteriorZone2A",
+      "CSR2_InteriorZone1",
+      "GaugeDisplay",
+      "ConsoleDisplay",
+      "CSR2_Wheel1A_Rim",
+      "BrakeRotor",
+      "CSR2_Wheel1A_Tire",
+      "CaliperColor",
+      "CaliperZone",
+      "CaliperBadge",
+      "HeadlightEmissive"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.866066,
+        0.362994,
+        -1.284769
+      ],
+      "radius_m": 0.362945,
+      "width_m": 0.296572,
+      "ground_contact_y_gltf": 4.9e-05
+    },
+    "FR": {
+      "center_gltf": [
+        0.866065,
+        0.362994,
+        -1.284767
+      ],
+      "radius_m": 0.362945,
+      "width_m": 0.296572,
+      "ground_contact_y_gltf": 4.9e-05
+    },
+    "RL": {
+      "center_gltf": [
+        -0.864241,
+        0.381547,
+        1.536264
+      ],
+      "radius_m": 0.381547,
+      "width_m": 0.345574,
+      "ground_contact_y_gltf": 1e-06
+    },
+    "RR": {
+      "center_gltf": [
+        0.864236,
+        0.381547,
+        1.536267
+      ],
+      "radius_m": 0.381547,
+      "width_m": 0.345574,
+      "ground_contact_y_gltf": 0.0
+    }
+  },
+  "camera_anchors_gltf": {
+    "cockpit": [
+      -0.334,
+      0.962,
+      0.035
+    ],
+    "hood": [
+      0,
+      0.99,
+      -1.1
+    ]
+  },
+  "needs_supplemental_interior": false,
+  "steering_wheel_center_gltf": [
+    -0.334012,
+    0.71346,
+    -0.437243
+  ],
+  "steering_axis_gltf": [
+    0,
+    0.2794,
+    0.9602
+  ],
+  "headlights_gltf": [
+    [
+      -0.65596,
+      0.62732,
+      -1.88466
+    ],
+    [
+      -0.79338,
+      0.63712,
+      -1.83677
+    ],
+    [
+      0.65596,
+      0.62732,
+      -1.88466
+    ],
+    [
+      0.79338,
+      0.63712,
+      -1.83677
+    ]
+  ],
+  "taillights_gltf": [
+    [
+      -0.80938,
+      0.58335,
+      2.19723
+    ],
+    [
+      -0.79934,
+      0.73085,
+      2.15817
+    ],
+    [
+      0.80938,
+      0.58335,
+      2.19723
+    ],
+    [
+      0.79934,
+      0.73085,
+      2.15817
+    ]
+  ],
+  "exhaust_tips_gltf": [
+    [
+      -0.0434,
+      0.6382,
+      2.311,
+      0.035
+    ],
+    [
+      -0.0422,
+      0.7192,
+      2.294,
+      0.035
+    ],
+    [
+      0.0434,
+      0.6382,
+      2.311,
+      0.035
+    ],
+    [
+      0.0422,
+      0.7192,
+      2.294,
+      0.035
+    ]
+  ],
+  "geometry_stats": {
+    "source_tris": 333354,
+    "exported_tris": 157931,
+    "exported_verts": 166907,
+    "glb_size_bytes": 9440832,
+    "embedded_images": 43
+  }
+}

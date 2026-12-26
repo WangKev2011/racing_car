@@ -16,7 +16,10 @@ public:
     virtual void DrawHUD() override;
 
 private:
+    void DrawPanel(float X, float Y, float W, float H, float Scale);
+    void DrawCorner(float X, float Y, float DX, float DY, float Scale);
     void DrawRightGauge(const AApexCar* Car, const AApexPlayerController* PC, float Scale);
     void DrawRouteMinimap(const AApexCar* Car, float Scale);
+    void DrawWindshield(const AApexCar* Car);
     void DrawOdometer(const AApexCar* Car, float Scale);
 };

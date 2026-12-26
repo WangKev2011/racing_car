@@ -1,0 +1,17 @@
+﻿{
+  "id": "asphalt_02",
+  "name": "Asphalt 02",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/asphalt_02",
+  "resolution": "4k",
+  "maps": {
+    "Diffuse": "asphalt_02_diffuse_4k.jpg",
+    "nor_dx": "asphalt_02_nor_dx_4k.jpg",
+    "arm": "asphalt_02_arm_4k.jpg",
+    "Rough": "asphalt_02_rough_4k.jpg",
+    "AO": "asphalt_02_ao_4k.jpg"
+  }
+}

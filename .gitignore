@@ -12,3 +12,9 @@ Unreal/**/DerivedDataCache/
 Unreal/**/Saved/
 Unreal/**/.vs/
 Unreal/**/*.pdb
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+*.zip
+*.7z
+*.rar

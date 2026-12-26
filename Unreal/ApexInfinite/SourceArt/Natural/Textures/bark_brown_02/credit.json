@@ -1,0 +1,17 @@
+﻿{
+  "id": "bark_brown_02",
+  "name": "Bark Brown 02",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/bark_brown_02",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "bark_brown_02_diffuse_2k.jpg",
+    "nor_dx": "bark_brown_02_nor_dx_2k.jpg",
+    "arm": "bark_brown_02_arm_2k.jpg",
+    "Rough": "bark_brown_02_rough_2k.jpg",
+    "AO": "bark_brown_02_ao_2k.jpg"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "flower_gazania",
+  "name": "Flower Gazania",
+  "authors": {
+    "James Ray Cock": "modeling",
+    "Jenelle van Heerden": "Photography"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/flower_gazania",
+  "resolution": "2k",
+  "gltf": "flower_gazania_2k.gltf",
+  "include_urls": {
+    "textures/flower_gazania_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_diff_2k.jpg",
+    "flower_gazania.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin",
+    "textures/flower_gazania_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_arm_2k.jpg",
+    "textures/flower_gazania_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_nor_gl_2k.jpg"
+  }
+}

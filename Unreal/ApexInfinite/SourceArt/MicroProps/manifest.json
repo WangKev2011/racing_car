@@ -1,0 +1,1367 @@
+{
+  "kit": "ApexInfinite original micro-props",
+  "props": {
+    "SM_Micro_Chozuya": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_Chozuya.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_Chozuya.png",
+      "description": "Rough-hewn stone water basin on a plinth with water surface, bamboo feed pipe on a stone post, ladle rack and two ladles.",
+      "placement": "Left side of the approach before the steps, 2-3 m off the path.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.7,
+        -0.43,
+        0.0
+      ],
+      "bounds_max": [
+        0.7,
+        0.43,
+        1.14
+      ],
+      "size_m": [
+        1.4,
+        0.86,
+        1.14
+      ],
+      "tris": 968,
+      "verts": 784,
+      "materials": [
+        "Micro_Stone",
+        "Micro_Water",
+        "Micro_Bamboo",
+        "Micro_Rope",
+        "Micro_TimberLight"
+      ]
+    },
+    "SM_Micro_EmaRack": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_EmaRack.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_EmaRack.png",
+      "description": "1.9 m wooden ema rack with copper-green gable roof on stone footings, ~18 hanging pentagonal plaques on red cords.",
+      "placement": "Beside the shrine or under trees near the lanterns, parallel to the path.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.99,
+        -0.31,
+        0.0
+      ],
+      "bounds_max": [
+        0.99,
+        0.31,
+        1.955
+      ],
+      "size_m": [
+        1.98,
+        0.621,
+        1.955
+      ],
+      "tris": 968,
+      "verts": 1452,
+      "materials": [
+        "Micro_Stone",
+        "Micro_Timber",
+        "Micro_Copper",
+        "Micro_TimberLight",
+        "Micro_Cord"
+      ]
+    },
+    "SM_Micro_OfferingBox": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_OfferingBox.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_OfferingBox.png",
+      "description": "1 m ribbed wooden offering box with diamond coin slats, framed panels and iron corner straps.",
+      "placement": "In front of the small shrine building / at the top of the steps, front facing the approach.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.51,
+        -0.287,
+        0.0
+      ],
+      "bounds_max": [
+        0.51,
+        0.285,
+        0.52
+      ],
+      "size_m": [
+        1.02,
+        0.572,
+        0.52
+      ],
+      "tris": 1092,
+      "verts": 1512,
+      "materials": [
+        "Micro_Timber",
+        "Micro_TimberLight",
+        "Micro_Shadow",
+        "Micro_Iron"
+      ]
+    },
+    "SM_Micro_Shimenawa": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_Shimenawa.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_Shimenawa.png",
+      "description": "3 m three-strand twisted straw rope thickening to the centre, three straw tassels, four zigzag paper streamers.",
+      "placement": "Hang between torii pillars just under the lower beam (attach points at z=0, x=+-1.5); scale X to pillar gap.",
+      "pivot": "hang_top",
+      "tile_period_m": null,
+      "bounds_min": [
+        -1.509,
+        -0.118,
+        -0.655
+      ],
+      "bounds_max": [
+        1.51,
+        0.116,
+        0.036
+      ],
+      "size_m": [
+        3.019,
+        0.233,
+        0.691
+      ],
+      "tris": 3060,
+      "verts": 1958,
+      "materials": [
+        "Micro_Rope",
+        "Micro_Paper"
+      ]
+    },
+    "SM_Micro_ShrineSign": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_ShrineSign.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_ShrineSign.png",
+      "description": "Wooden shrine notice board on two posts with copper roof cap; blank UV 0..1 sign face (Micro_SignBlank).",
+      "placement": "Next to the torii foot or the road entrance; apply an original text texture to Micro_SignBlank.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.63,
+        -0.194,
+        0.0
+      ],
+      "bounds_max": [
+        0.63,
+        0.194,
+        1.85
+      ],
+      "size_m": [
+        1.26,
+        0.387,
+        1.85
+      ],
+      "tris": 378,
+      "verts": 436,
+      "materials": [
+        "Micro_Timber",
+        "Micro_SignBlank",
+        "Micro_Copper"
+      ]
+    },
+    "SM_Micro_ShrineSteps": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_ShrineSteps.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_ShrineSteps.png",
+      "description": "5 worn granite steps (2.4 m wide, 0.16 m rise) split into irregular slabs, sloped side stones, end posts, moss.",
+      "placement": "Torii approach: stairs ascend +Y; put the torii 1-2 m behind the top landing; bottom edge 0.2 m into terrain.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -1.557,
+        -1.356,
+        0.0
+      ],
+      "bounds_max": [
+        1.555,
+        1.503,
+        1.009
+      ],
+      "size_m": [
+        3.112,
+        2.859,
+        1.009
+      ],
+      "tris": 2292,
+      "verts": 1347,
+      "materials": [
+        "Micro_Stone",
+        "Micro_Moss"
+      ]
+    },
+    "SM_Micro_StoneLantern": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_StoneLantern.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_StoneLantern.png",
+      "description": "Original hexagonal stone lantern ~1.8 m with glowing paper chamber, moon cut-outs, curled roof corners, moss.",
+      "placement": "Flank the approach every 6-8 m in mirrored pairs, 1.6-2 m off the path centre; emissive works at dusk.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.487,
+        -0.424,
+        0.0
+      ],
+      "bounds_max": [
+        0.487,
+        0.423,
+        1.798
+      ],
+      "size_m": [
+        0.974,
+        0.847,
+        1.798
+      ],
+      "tris": 1286,
+      "verts": 1376,
+      "materials": [
+        "Micro_Stone",
+        "Micro_LanternGlow",
+        "Micro_Moss"
+      ]
+    },
+    "SM_Micro_StoneLanternPair": {
+      "group": "A",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_StoneLanternPair.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_StoneLanternPair.png",
+      "description": "Two slightly different stone lanterns 3.4 m apart (pre-placed pair for quick dressing).",
+      "placement": "Drop centred on the path in front of the torii or the steps.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -2.188,
+        -0.43,
+        0.0
+      ],
+      "bounds_max": [
+        2.182,
+        0.43,
+        1.799
+      ],
+      "size_m": [
+        4.37,
+        0.86,
+        1.799
+      ],
+      "tris": 2572,
+      "verts": 2773,
+      "materials": [
+        "Micro_Stone",
+        "Micro_LanternGlow",
+        "Micro_Moss"
+      ]
+    },
+    "SM_Micro_CulvertHead": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_CulvertHead.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_CulvertHead.png",
+      "description": "2.2 m concrete culvert headwall with bored pipe, coping, flared wing walls, apron, trickle of water and riprap.",
+      "placement": "Where the road crosses a gully: bury the back (+Y) into the embankment, apron facing the ditch.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -2.146,
+        -1.05,
+        0.0
+      ],
+      "bounds_max": [
+        2.146,
+        1.56,
+        1.183
+      ],
+      "size_m": [
+        4.293,
+        2.61,
+        1.183
+      ],
+      "tris": 800,
+      "verts": 846,
+      "materials": [
+        "Micro_Concrete",
+        "Micro_Shadow",
+        "Micro_Water",
+        "Micro_Stone"
+      ]
+    },
+    "SM_Micro_Delineator": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_Delineator.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_Delineator.png",
+      "description": "1.09 m white round delineator post with black band and orange domed reflector facing -Y.",
+      "placement": "Every 40-60 m on straights, every 8-15 m around hairpins, 0.5 m outside the edge line; reflector faces traffic.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.075,
+        -0.105,
+        0.0
+      ],
+      "bounds_max": [
+        0.075,
+        0.075,
+        1.09
+      ],
+      "size_m": [
+        0.15,
+        0.181,
+        1.09
+      ],
+      "tris": 352,
+      "verts": 302,
+      "materials": [
+        "Micro_PlasticBlack",
+        "Micro_PlasticWhite",
+        "Micro_Iron",
+        "Micro_ReflectorOrange"
+      ]
+    },
+    "SM_Micro_DrainGrate": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_DrainGrate.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_DrainGrate.png",
+      "description": "1.0 x 0.5 m concrete-framed iron storm drain grate with dark pit.",
+      "placement": "Sink 0.10 m so the frame is flush with the road edge; every 30-50 m along kerbs / hairpin apexes.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.5,
+        -0.25,
+        0.0
+      ],
+      "bounds_max": [
+        0.5,
+        0.25,
+        0.12
+      ],
+      "size_m": [
+        1.0,
+        0.5,
+        0.12
+      ],
+      "tris": 452,
+      "verts": 648,
+      "materials": [
+        "Micro_Concrete",
+        "Micro_Shadow",
+        "Micro_Iron",
+        "Micro_Rust"
+      ]
+    },
+    "SM_Micro_DryStoneWall": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_DryStoneWall.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_DryStoneWall.png",
+      "description": "4 m battered dry-stone wall (0.62 m base, ~1.05 m with coping) of irregular coursed blocks with edge-set coping.",
+      "placement": "Field boundaries, outer verge of mountain roads, shrine grounds; tile along X, vary yaw/scale per segment.",
+      "pivot": "bottom_center",
+      "tile_period_m": 4.0,
+      "bounds_min": [
+        -2.007,
+        -0.332,
+        0.0
+      ],
+      "bounds_max": [
+        2.005,
+        0.328,
+        1.142
+      ],
+      "size_m": [
+        4.011,
+        0.66,
+        1.142
+      ],
+      "tris": 3796,
+      "verts": 2662,
+      "materials": [
+        "Micro_Stone",
+        "Micro_Moss"
+      ]
+    },
+    "SM_Micro_KmMarker": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_KmMarker.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_KmMarker.png",
+      "description": "0.83 m concrete kilometre post with hip cap and blank front panel (UV 0..1) for numbers.",
+      "placement": "Every 200-500 m on the road shoulder, front panel facing traffic; number texture applied later.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.17,
+        -0.13,
+        0.0
+      ],
+      "bounds_max": [
+        0.17,
+        0.13,
+        0.83
+      ],
+      "size_m": [
+        0.34,
+        0.26,
+        0.83
+      ],
+      "tris": 124,
+      "verts": 113,
+      "materials": [
+        "Micro_Concrete",
+        "Micro_PlasticWhite",
+        "Micro_SignBlank"
+      ]
+    },
+    "SM_Micro_TimberRetainingWall": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_TimberRetainingWall.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_TimberRetainingWall.png",
+      "description": "4 m weathered horizontal-plank retaining wall with round posts, bolts and cap rail; tiles every 4 m along X.",
+      "placement": "Inside of hairpins and cut slopes; face -Y toward the road, earth behind +Y; chain segments end to end.",
+      "pivot": "bottom_center",
+      "tile_period_m": 4.0,
+      "bounds_min": [
+        -2.0,
+        -0.178,
+        0.0
+      ],
+      "bounds_max": [
+        2.0,
+        0.095,
+        1.344
+      ],
+      "size_m": [
+        4.0,
+        0.273,
+        1.344
+      ],
+      "tris": 724,
+      "verts": 610,
+      "materials": [
+        "Micro_TimberWeathered",
+        "Micro_Timber",
+        "Micro_Iron"
+      ]
+    },
+    "SM_Micro_TyreStack": {
+      "group": "B",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_TyreStack.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_TyreStack.png",
+      "description": "Stack of four worn tyres (0.65 m dia) with the top one askew.",
+      "placement": "Hairpin run-off areas, marshal posts, garages; cluster 2-4 stacks.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.353,
+        -0.337,
+        0.0
+      ],
+      "bounds_max": [
+        0.345,
+        0.353,
+        0.85
+      ],
+      "size_m": [
+        0.697,
+        0.69,
+        0.85
+      ],
+      "tris": 1760,
+      "verts": 880,
+      "materials": [
+        "Micro_Rubber"
+      ]
+    },
+    "SM_Micro_Bench": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_Bench.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_Bench.png",
+      "description": "1.8 m slatted timber bench on cast-iron frames with bolt heads.",
+      "placement": "Viewpoints and rest areas, back to the road, facing the vista (+Y side open).",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.9,
+        -0.25,
+        0.0
+      ],
+      "bounds_max": [
+        0.9,
+        0.376,
+        0.868
+      ],
+      "size_m": [
+        1.8,
+        0.626,
+        0.868
+      ],
+      "tris": 780,
+      "verts": 936,
+      "materials": [
+        "Micro_Iron",
+        "Micro_Timber"
+      ]
+    },
+    "SM_Micro_BuntingLine": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_BuntingLine.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_BuntingLine.png",
+      "description": "4 m sagging cord with 14 triangular double-sided pennants in red / cream / blue.",
+      "placement": "Between lamp posts / trees at rest areas and the start area; attach points at z=0, x=+-2.",
+      "pivot": "hang_top",
+      "tile_period_m": null,
+      "bounds_min": [
+        -2.001,
+        -0.024,
+        -0.593
+      ],
+      "bounds_max": [
+        2.001,
+        0.053,
+        0.004
+      ],
+      "size_m": [
+        4.002,
+        0.076,
+        0.597
+      ],
+      "tris": 302,
+      "verts": 342,
+      "materials": [
+        "Micro_Cord",
+        "Micro_FabricRed",
+        "Micro_FabricCream",
+        "Micro_FabricBlue"
+      ]
+    },
+    "SM_Micro_FirewoodPile": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_FirewoodPile.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_FirewoodPile.png",
+      "description": "1.7 m stacked split firewood (bark / split face / end grain slots) on rails between stakes.",
+      "placement": "Against the forest lodge, cabins and rest huts.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.876,
+        -0.245,
+        0.0
+      ],
+      "bounds_max": [
+        0.88,
+        0.25,
+        1.021
+      ],
+      "size_m": [
+        1.756,
+        0.495,
+        1.021
+      ],
+      "tris": 1372,
+      "verts": 2034,
+      "materials": [
+        "Micro_TimberWeathered",
+        "Micro_Bark",
+        "Micro_EndGrain",
+        "Micro_SplitWood"
+      ]
+    },
+    "SM_Micro_LanternString": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_LanternString.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_LanternString.png",
+      "description": "3 m sagging wire with three tin-shaded warm emissive bulbs.",
+      "placement": "Under eaves and between posts at the touge stop / rest areas; attach points at z=0, x=+-1.5.",
+      "pivot": "hang_top",
+      "tile_period_m": null,
+      "bounds_min": [
+        -1.502,
+        -0.073,
+        -0.535
+      ],
+      "bounds_max": [
+        1.502,
+        0.073,
+        0.005
+      ],
+      "size_m": [
+        3.004,
+        0.146,
+        0.54
+      ],
+      "tris": 1132,
+      "verts": 874,
+      "materials": [
+        "Micro_PlasticBlack",
+        "Micro_Iron",
+        "Micro_Rust",
+        "Micro_BulbWarm"
+      ]
+    },
+    "SM_Micro_PicnicTable": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_PicnicTable.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_PicnicTable.png",
+      "description": "1.8 m picnic table with attached benches, A-frame legs and braces.",
+      "placement": "Rest-area lawns, lake shore, near the touge stop.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.9,
+        -0.81,
+        0.0
+      ],
+      "bounds_max": [
+        0.9,
+        0.81,
+        0.785
+      ],
+      "size_m": [
+        1.8,
+        1.62,
+        0.785
+      ],
+      "tris": 996,
+      "verts": 1200,
+      "materials": [
+        "Micro_Timber",
+        "Micro_Iron"
+      ]
+    },
+    "SM_Micro_RopeBarrier": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_RopeBarrier.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_RopeBarrier.png",
+      "description": "3 m low rope-and-post barrier, three turned posts with twin-strand sagging rope.",
+      "placement": "Edge of viewpoints and shrine paths; chain by overlapping end posts (3 m period).",
+      "pivot": "bottom_center",
+      "tile_period_m": 3.0,
+      "bounds_min": [
+        -1.566,
+        -0.104,
+        0.0
+      ],
+      "bounds_max": [
+        1.569,
+        0.068,
+        0.846
+      ],
+      "size_m": [
+        3.135,
+        0.172,
+        0.846
+      ],
+      "tris": 1706,
+      "verts": 987,
+      "materials": [
+        "Micro_Timber",
+        "Micro_Iron",
+        "Micro_Rope"
+      ]
+    },
+    "SM_Micro_RouteMapBoard": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_RouteMapBoard.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_RouteMapBoard.png",
+      "description": "2.2 m roofed wooden route-map board on posts with ledge; blank UV 0..1 map face.",
+      "placement": "Rest-area entrances and trailheads; apply an original route map to Micro_SignBlank.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -1.13,
+        -0.32,
+        0.0
+      ],
+      "bounds_max": [
+        1.13,
+        0.32,
+        2.255
+      ],
+      "size_m": [
+        2.26,
+        0.64,
+        2.255
+      ],
+      "tris": 422,
+      "verts": 484,
+      "materials": [
+        "Micro_Timber",
+        "Micro_SignBlank"
+      ]
+    },
+    "SM_Micro_ViewingBinoculars": {
+      "group": "C",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_ViewingBinoculars.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_ViewingBinoculars.png",
+      "description": "Coin-operated viewing binoculars on a green pedestal and concrete pad; objectives look +Y.",
+      "placement": "Edge of viewpoints / observation decks, aimed at the landmark vista.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.3,
+        -0.3,
+        0.0
+      ],
+      "bounds_max": [
+        0.3,
+        0.3,
+        1.253
+      ],
+      "size_m": [
+        0.6,
+        0.6,
+        1.253
+      ],
+      "tris": 1400,
+      "verts": 1172,
+      "materials": [
+        "Micro_Concrete",
+        "Micro_PaintGreen",
+        "Micro_Chrome",
+        "Micro_Shadow",
+        "Micro_Glass",
+        "Micro_Rubber",
+        "Micro_Iron"
+      ]
+    },
+    "SM_Micro_CowSkull": {
+      "group": "D",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_CowSkull.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_CowSkull.png",
+      "description": "Stylised bleached cow skull with curved horns, lying on the ground.",
+      "placement": "Desert verges, fence posts and the windpump area (sparingly, 1 per km).",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.343,
+        -0.273,
+        0.0
+      ],
+      "bounds_max": [
+        0.343,
+        0.189,
+        0.327
+      ],
+      "size_m": [
+        0.686,
+        0.462,
+        0.327
+      ],
+      "tris": 718,
+      "verts": 423,
+      "materials": [
+        "Micro_Bone",
+        "Micro_Shadow",
+        "Micro_Horn"
+      ]
+    },
+    "SM_Micro_FencePostWire": {
+      "group": "D",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_FencePostWire.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_FencePostWire.png",
+      "description": "Weathered fence post with two rusty barbed-wire strands to the next post (2 m period).",
+      "placement": "Desert ranch fences along the road, 6-15 m off the shoulder; tile along X.",
+      "pivot": "bottom_center",
+      "tile_period_m": 2.0,
+      "bounds_min": [
+        -0.063,
+        -0.083,
+        0.0
+      ],
+      "bounds_max": [
+        2.0,
+        0.067,
+        1.27
+      ],
+      "size_m": [
+        2.063,
+        0.15,
+        1.27
+      ],
+      "tris": 662,
+      "verts": 934,
+      "materials": [
+        "Micro_TimberWeathered",
+        "Micro_Rust",
+        "Micro_Iron"
+      ]
+    },
+    "SM_Micro_OilDrum": {
+      "group": "D",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_OilDrum.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_OilDrum.png",
+      "description": "200 L steel drum (0.58 m dia, 0.88 m) with rolling hoops, chimes, bungs, dented red paint.",
+      "placement": "Gas station, windpump, motel yards; cluster with tyre stacks.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.291,
+        -0.291,
+        0.0
+      ],
+      "bounds_max": [
+        0.292,
+        0.291,
+        0.886
+      ],
+      "size_m": [
+        0.582,
+        0.582,
+        0.886
+      ],
+      "tris": 1016,
+      "verts": 735,
+      "materials": [
+        "Micro_DrumPaint",
+        "Micro_Rust"
+      ]
+    },
+    "SM_Micro_SignpostCluster": {
+      "group": "D",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_SignpostCluster.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_SignpostCluster.png",
+      "description": "2.8 m weathered post with four arrow boards at different headings; blank UV 0..1 faces both sides; rock pile.",
+      "placement": "Desert junctions and motel / gas station forecourts.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.76,
+        -0.744,
+        0.0
+      ],
+      "bounds_max": [
+        0.952,
+        0.643,
+        2.851
+      ],
+      "size_m": [
+        1.713,
+        1.387,
+        2.851
+      ],
+      "tris": 292,
+      "verts": 406,
+      "materials": [
+        "Micro_TimberWeathered",
+        "Micro_SignBlank",
+        "Micro_Iron",
+        "Micro_Stone"
+      ]
+    },
+    "SM_Micro_Tumbleweed": {
+      "group": "D",
+      "file": "Unreal/ApexInfinite/SourceArt/MicroProps/SM_Micro_Tumbleweed.glb",
+      "preview": "qa/opus-microprops/thumbs/SM_Micro_Tumbleweed.png",
+      "description": "0.6 m tumbleweed made of tangled tapering twig arcs.",
+      "placement": "Scatter in desert ditches and against fences; good candidate for a rolling physics prop.",
+      "pivot": "bottom_center",
+      "tile_period_m": null,
+      "bounds_min": [
+        -0.286,
+        -0.31,
+        0.0
+      ],
+      "bounds_max": [
+        0.268,
+        0.295,
+        0.522
+      ],
+      "size_m": [
+        0.555,
+        0.606,
+        0.522
+      ],
+      "tris": 1748,
+      "verts": 2208,
+      "materials": [
+        "Micro_DryBrush"
+      ]
+    }
+  },
+  "generator": "Unreal/ApexInfinite/SourceArt/Blender/build_microprops.py",
+  "units": "metres",
+  "axes": "Blender +Z up, +Y forward (into scene), front/readable side faces -Y; GLB exported Y-up (glTF standard)",
+  "pivot": "bottom_center (footprint centre at z=0) unless entry pivot == hang_top (attach points at z=0)",
+  "vertex_color": "COLOR_0 rgb = weathering/grime multiplier, a = up-facing mask (snow/moss/dust)",
+  "uv": "UVMap: world-scale box projection (1 UV = material tile metres, random offset per part); ropes/tubes u-around v-along; Micro_SignBlank faces 0..1",
+  "license": "Original procedural geometry authored for ApexInfinite; no third-party meshes or textures",
+  "materials": {
+    "Micro_Stone": {
+      "base_color_linear": [
+        0.34,
+        0.33,
+        0.3
+      ],
+      "roughness": 0.88,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.2
+    },
+    "Micro_StoneDark": {
+      "base_color_linear": [
+        0.2,
+        0.2,
+        0.19
+      ],
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.2
+    },
+    "Micro_Moss": {
+      "base_color_linear": [
+        0.1,
+        0.18,
+        0.05
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.6
+    },
+    "Micro_Concrete": {
+      "base_color_linear": [
+        0.48,
+        0.47,
+        0.44
+      ],
+      "roughness": 0.92,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.5
+    },
+    "Micro_Timber": {
+      "base_color_linear": [
+        0.22,
+        0.13,
+        0.07
+      ],
+      "roughness": 0.78,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.0
+    },
+    "Micro_TimberWeathered": {
+      "base_color_linear": [
+        0.31,
+        0.27,
+        0.22
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.0
+    },
+    "Micro_TimberLight": {
+      "base_color_linear": [
+        0.56,
+        0.4,
+        0.24
+      ],
+      "roughness": 0.7,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.6
+    },
+    "Micro_Bark": {
+      "base_color_linear": [
+        0.11,
+        0.08,
+        0.05
+      ],
+      "roughness": 0.96,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_EndGrain": {
+      "base_color_linear": [
+        0.58,
+        0.42,
+        0.26
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_SplitWood": {
+      "base_color_linear": [
+        0.5,
+        0.36,
+        0.21
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_Bamboo": {
+      "base_color_linear": [
+        0.42,
+        0.4,
+        0.17
+      ],
+      "roughness": 0.55,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_Iron": {
+      "base_color_linear": [
+        0.055,
+        0.055,
+        0.06
+      ],
+      "roughness": 0.55,
+      "metallic": 1.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_Rust": {
+      "base_color_linear": [
+        0.24,
+        0.1,
+        0.04
+      ],
+      "roughness": 0.85,
+      "metallic": 0.3,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_Chrome": {
+      "base_color_linear": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "roughness": 0.15,
+      "metallic": 1.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_Copper": {
+      "base_color_linear": [
+        0.16,
+        0.34,
+        0.28
+      ],
+      "roughness": 0.65,
+      "metallic": 0.35,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.0
+    },
+    "Micro_Rope": {
+      "base_color_linear": [
+        0.55,
+        0.44,
+        0.24
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_Cord": {
+      "base_color_linear": [
+        0.55,
+        0.06,
+        0.04
+      ],
+      "roughness": 0.8,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_Paper": {
+      "base_color_linear": [
+        0.86,
+        0.85,
+        0.8
+      ],
+      "roughness": 0.7,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": true,
+      "tile_m": 0.3
+    },
+    "Micro_LanternGlow": {
+      "base_color_linear": [
+        1.0,
+        0.8,
+        0.52
+      ],
+      "roughness": 0.6,
+      "metallic": 0.0,
+      "emission": [
+        1.0,
+        0.58,
+        0.28
+      ],
+      "emission_strength": 3.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_BulbWarm": {
+      "base_color_linear": [
+        1.0,
+        0.85,
+        0.6
+      ],
+      "roughness": 0.1,
+      "metallic": 0.0,
+      "emission": [
+        1.0,
+        0.62,
+        0.3
+      ],
+      "emission_strength": 12.0,
+      "double_sided": false,
+      "tile_m": 0.2
+    },
+    "Micro_Glass": {
+      "base_color_linear": [
+        0.03,
+        0.045,
+        0.05
+      ],
+      "roughness": 0.05,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_Water": {
+      "base_color_linear": [
+        0.025,
+        0.055,
+        0.055
+      ],
+      "roughness": 0.03,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.0
+    },
+    "Micro_SignBlank": {
+      "base_color_linear": [
+        0.82,
+        0.8,
+        0.72
+      ],
+      "roughness": 0.75,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": true,
+      "tile_m": 1.0
+    },
+    "Micro_PlasticWhite": {
+      "base_color_linear": [
+        0.8,
+        0.8,
+        0.78
+      ],
+      "roughness": 0.4,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_PlasticBlack": {
+      "base_color_linear": [
+        0.02,
+        0.02,
+        0.022
+      ],
+      "roughness": 0.5,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_ReflectorOrange": {
+      "base_color_linear": [
+        1.0,
+        0.3,
+        0.02
+      ],
+      "roughness": 0.2,
+      "metallic": 0.0,
+      "emission": [
+        1.0,
+        0.28,
+        0.02
+      ],
+      "emission_strength": 0.4,
+      "double_sided": false,
+      "tile_m": 0.2
+    },
+    "Micro_Rubber": {
+      "base_color_linear": [
+        0.022,
+        0.022,
+        0.024
+      ],
+      "roughness": 0.86,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_PaintGreen": {
+      "base_color_linear": [
+        0.05,
+        0.2,
+        0.11
+      ],
+      "roughness": 0.4,
+      "metallic": 0.25,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.5
+    },
+    "Micro_DrumPaint": {
+      "base_color_linear": [
+        0.33,
+        0.06,
+        0.035
+      ],
+      "roughness": 0.55,
+      "metallic": 0.4,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.6
+    },
+    "Micro_FabricRed": {
+      "base_color_linear": [
+        0.62,
+        0.05,
+        0.035
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": true,
+      "tile_m": 0.3
+    },
+    "Micro_FabricCream": {
+      "base_color_linear": [
+        0.8,
+        0.74,
+        0.58
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": true,
+      "tile_m": 0.3
+    },
+    "Micro_FabricBlue": {
+      "base_color_linear": [
+        0.04,
+        0.13,
+        0.42
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": true,
+      "tile_m": 0.3
+    },
+    "Micro_Bone": {
+      "base_color_linear": [
+        0.78,
+        0.72,
+        0.6
+      ],
+      "roughness": 0.7,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_Horn": {
+      "base_color_linear": [
+        0.3,
+        0.25,
+        0.18
+      ],
+      "roughness": 0.55,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    },
+    "Micro_Shadow": {
+      "base_color_linear": [
+        0.012,
+        0.011,
+        0.01
+      ],
+      "roughness": 1.0,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 1.0
+    },
+    "Micro_DryBrush": {
+      "base_color_linear": [
+        0.43,
+        0.32,
+        0.17
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0,
+      "emission": null,
+      "emission_strength": 0.0,
+      "double_sided": false,
+      "tile_m": 0.3
+    }
+  }
+}

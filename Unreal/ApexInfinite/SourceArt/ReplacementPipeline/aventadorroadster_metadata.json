@@ -1,0 +1,294 @@
+{
+  "id": "aventadorroadster",
+  "display_name": "Lamborghini Aventador Roadster",
+  "source": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/lamborghini-aventador-roadster-wwwvecarzcom/source/Sketchfab_2026_12_19_21_09_39.glb",
+  "glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/aventadorroadster.glb",
+  "coordinate_system": "glTF metres, +Y up, -Z front, +X right, grounded, centered XZ",
+  "dimensions_m": {
+    "width_x": 2.278505,
+    "length_z": 4.779999,
+    "height_y_roof": 1.122459,
+    "wheelbase_m": 2.707631
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.139252,
+      0.0,
+      -2.39
+    ],
+    "max": [
+      1.139252,
+      1.122459,
+      2.389999
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.8628,
+        0.32587,
+        -1.257204
+      ],
+      "center_blender": [
+        -0.8628,
+        1.257204,
+        0.32587
+      ],
+      "radius_m": 0.32587,
+      "width_m": 0.258655,
+      "ground_contact_y_gltf": 0.0
+    },
+    "FR": {
+      "center_gltf": [
+        0.862616,
+        0.32587,
+        -1.257204
+      ],
+      "center_blender": [
+        0.862616,
+        1.257204,
+        0.32587
+      ],
+      "radius_m": 0.32587,
+      "width_m": 0.258655,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RL": {
+      "center_gltf": [
+        -0.855985,
+        0.346534,
+        1.450427
+      ],
+      "center_blender": [
+        -0.855985,
+        -1.450427,
+        0.346534
+      ],
+      "radius_m": 0.346534,
+      "width_m": 0.317445,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RR": {
+      "center_gltf": [
+        0.855599,
+        0.346534,
+        1.450427
+      ],
+      "center_blender": [
+        0.855599,
+        -1.450427,
+        0.346534
+      ],
+      "radius_m": 0.346534,
+      "width_m": 0.317445,
+      "ground_contact_y_gltf": 0.0
+    }
+  },
+  "has_interior": true,
+  "needs_cockpit_proxy": false,
+  "steering_wheel_center_gltf": [
+    -0.37576,
+    0.730632,
+    -0.367436
+  ],
+  "steering_axis_towards_driver_gltf": [
+    0,
+    0.265,
+    0.964
+  ],
+  "display_gltf": {
+    "center": [
+      -0.376,
+      0.761,
+      -0.58
+    ],
+    "width": 0.31,
+    "height": 0.12
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0,
+      2.38,
+      6.35
+    ],
+    "hood": [
+      0,
+      0.96,
+      -0.95
+    ],
+    "cockpit": [
+      -0.376,
+      0.966,
+      0.116
+    ],
+    "cinematic_offset": [
+      5.4,
+      3.2,
+      5.4
+    ],
+    "look_height": 0.78
+  },
+  "exhaust_tips_gltf": [
+    [
+      -0.128,
+      0.292,
+      2.363,
+      0.043
+    ],
+    [
+      -0.045,
+      0.292,
+      2.363,
+      0.043
+    ],
+    [
+      0.045,
+      0.292,
+      2.363,
+      0.043
+    ],
+    [
+      0.128,
+      0.292,
+      2.363,
+      0.043
+    ]
+  ],
+  "headlights_gltf": [
+    [
+      -0.68,
+      0.56,
+      -1.92
+    ],
+    [
+      0.68,
+      0.56,
+      -1.92
+    ]
+  ],
+  "taillights_gltf": [
+    [
+      -0.678,
+      0.752,
+      2.166
+    ],
+    [
+      0.678,
+      0.752,
+      2.166
+    ]
+  ],
+  "materials": [
+    "light_int_chrome",
+    "r_light_int",
+    "engine_black",
+    "gird_2",
+    "GRID",
+    "r_light_fog",
+    "light_glass",
+    "int_light",
+    "mark",
+    "BodyPaint",
+    "shikuodeng",
+    "zhegai",
+    "logo_metal",
+    "body_black",
+    "f_turn_light",
+    "f_light_int",
+    "r_turn_int",
+    "EXT_Windows",
+    "r_turn_light",
+    "sanre",
+    "HeadlightEmissive",
+    "lp_7004",
+    "gird_engine",
+    "engine_bianzhi",
+    "engine_mark2",
+    "engine_guanzi",
+    "engine_zhezhou",
+    "engine_mark1",
+    "wing_black",
+    "engine_color",
+    "engine_metal",
+    "engine_carbon",
+    "engine_mosha",
+    "lambo",
+    "r_light_fanguang",
+    "paiqi_hole",
+    "body_metal",
+    "plate_metal",
+    "int_light_hole",
+    "f_bulb",
+    "TaillightEmissive",
+    "plate_light",
+    "plate",
+    "chuangdian",
+    "INT_Windows",
+    "body_2black",
+    "int_plastic1",
+    "int_alcantara",
+    "int_leather",
+    "int_leather_color",
+    "int_metal2",
+    "int_plastic2",
+    "dash",
+    "stereo",
+    "screen",
+    "xuanniu",
+    "int_b_black",
+    "airbag",
+    "key_hole",
+    "fengxian1",
+    "int_red",
+    "int_red_gloss",
+    "int_metal",
+    "anquandai",
+    "dash_2",
+    "int_1leather",
+    "seat_logo_leather",
+    "fengxian_black",
+    "light_black",
+    "f_turn_bulb",
+    "glass_engine",
+    "M_Interior_SetSVJ_Max",
+    "intake",
+    "int_plastic3",
+    "mirror",
+    "r_light_reverse",
+    "f_turn_glass",
+    "somerubber",
+    "roof",
+    "wing_glass",
+    "wing_metal",
+    "wing_bulb",
+    "light_metal",
+    "hard_leather",
+    "airbag2",
+    "steer_fengxian",
+    "steer_circle_leather",
+    "caliper_color",
+    "caliper",
+    "disc_black",
+    "disc_f",
+    "disc_logo",
+    "disc_metal",
+    "wheel_black",
+    "rim",
+    "logo",
+    "tyre_main",
+    "tyre_side",
+    "caliper_black",
+    "caliper_metala",
+    "disc_r"
+  ],
+  "geometry_stats": {
+    "source_tris": 640158,
+    "exported_tris": 267541,
+    "glb_size_bytes": 12152600,
+    "embedded_images": 110
+  },
+  "notes": [
+    "Factory hardtop installed as supplied. Full original cockpit. Calipers steer without spinning.",
+    "Baked texture maps resized for runtime. Flat transparent light and glass colours use PBR factors."
+  ]
+}

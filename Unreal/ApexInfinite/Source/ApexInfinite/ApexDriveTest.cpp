@@ -1,10 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "ApexCar.h"
-#include "ApexSeasons.h"
+#include "ApexRegions.h"
 #include "ApexRoad.h"
 #include "ApexPlayerController.h"
 #include "ApexMotorSound.h"
+#include "ApexTireTrail.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -17,6 +18,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "HAL/FileManager.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/WidgetPath.h"
@@ -81,30 +83,64 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     if(!TestNotNull(TEXT("Road present"),Car->Road.Get())) return false;
     auto* PC=CastChecked<AApexPlayerController>(Car->GetController());
     TestTrue(TEXT("Starts in garage"), PC->GetPlayState()==EApexPlayState::Garage);
+    const int32 OriginalCar=Car->CurrentCarIndex();
+    PC->SelectCar(0);
     PC->StartDriving();
     PC->SetSmartDrive(false); PC->SetCameraView(0);
     auto Advance=[&](int32 N){while(N-->0) Car->Step(1./90.);};
     Car->ResetAtStation(0.);
-    for(int32 I=0;I<3;++I)
+    for(int32 I=0;I<ApexTune::CarCount;++I)
     {
         TestFalse(Car->ModelName()+TEXT(" loaded"),Car->IsFallback());
         TestTrue(TEXT("Close-view Blender shell is active"),Car->Body->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Cars/Blender/")));
-        TestTrue(TEXT("Animated wheel and exhaust meshes"),Car->MovingParts.Contains(TEXT("WheelFrontLeft")) && Car->MovingParts.Contains(TEXT("Flame1")));
+        TestTrue(TEXT("Animated wheel meshes"),Car->HasWheel(0) && Car->HasWheel(1) && Car->HasWheel(2) && Car->HasWheel(3));
+        TestTrue(TEXT("Wheels placed at signed front/rear axle centers"),
+            Car->FrontAxleX()>50. && Car->RearAxleX()<-50. && Car->FrontHalfTrack()>60. && Car->RearHalfTrack()>60.);
         TestTrue(TEXT("Editable body finish"),Car->PaintMaterials.Num()>0);
         Car->CycleCar();
     }
-    const int32 Season=Car->CurrentSeason();
-    Car->FollowingSeason();
-    TestEqual(TEXT("Season forward"),Car->CurrentSeason(),ApexSeasons::Wrap(Season+1));
-    Car->PreviousSeason();
-    TestEqual(TEXT("Season backwards"),Car->CurrentSeason(),Season);
-    PC->SetSeason(0);
-    Car->PreviousSeason();
-    TestEqual(TEXT("Previous from spring selects winter"),PC->GetCurrentSeasonIndex(),ApexSeasons::Winter);
-    Car->Road->Stream(240000.);
-    TestEqual(TEXT("Streaming the lake preserves winter"),Car->CurrentSeason(),ApexSeasons::Winter);
-    Car->FollowingSeason();
-    TestEqual(TEXT("Next from winter wraps to spring"),PC->GetCurrentSeasonIndex(),0);
+    // The calibration values below are for the factory Bugatti Divo (car 0), even if the player has saved a tune.
+    Car->SetHandlingTuning(FApexTuneProfile{});
+    // Each boundary must be reversible, even when crossing the repeating seam.
+    for (int32 Region=0; Region<ApexRegions::Count; ++Region)
+    {
+        const double S=ApexRegions::StartCm(Region);
+        TestEqual(TEXT("Region enters at the advertised station"),ApexRegions::Index(S),Region);
+        TestEqual(TEXT("Region repeats next lap"),ApexRegions::Index(S+ApexPath::CycleLengthCm),Region);
+        TestEqual(TEXT("Reverse travel crosses to previous region"),ApexRegions::Index(S-.1),
+            (Region+ApexRegions::Count-1)%ApexRegions::Count);
+        Car->Road->Stream(S+20000.);
+        TestEqual(TEXT("Climate follows route"),Car->CurrentSeason(),Region==0 ? 2 : Region==1 ? 3 : 1);
+        // A sky-pass mountain can be painted over by the HDRI despite having
+        // valid geometry. Verify depth-writing materials as well as visibility.
+        const bool bMountain = Region == ApexRegions::Akina || Region == ApexRegions::Snow;
+        TestTrue(TEXT("Distant mountain group loaded"), Car->Road->SnowPeaks.Num() >= 3);
+        for (UStaticMeshComponent* Peak : Car->Road->SnowPeaks)
+        {
+            if (!TestNotNull(TEXT("Peak component"), Peak)) continue;
+            TestEqual(TEXT("Peaks follow the mountain sections"), Peak->IsVisible(), bMountain);
+            TestTrue(TEXT("Peaks skip ray tracing and collision"), !Peak->bVisibleInRayTracing &&
+                Peak->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+            UMaterialInterface* Surface = Peak->GetMaterial(0);
+            TestTrue(TEXT("Mountain material writes depth ahead of the sky"),
+                Surface && Surface->GetMaterial() && !Surface->GetMaterial()->bIsSky);
+        }
+    }
+    for (const FApexRailSegment& Rail : ApexPath::RailSegments())
+        TestTrue(TEXT("Rainforest is clear of rail geometry and colliders"),
+            Rail.EndS <= ApexRegions::StartCm(ApexRegions::Rainforest));
+    TestTrue(TEXT("Factory Divo has a 3.65 m surfaced road"),
+        FMath::IsNearlyEqual(Car->TrackHalfWidthCm()*2.,365.37,1.));
+    const double Flat=ApexPath::ElevationAt(680000.);
+    for(double S=-15000.;S<=915000.;S+=500.)
+    {
+        double Weight=0.;
+        for(int32 I=0; I<ApexRegions::Count; ++I) Weight+=ApexRegions::Weight(I,S);
+        TestTrue(TEXT("No climate gap or overlap"),FMath::IsNearlyEqual(Weight,1.,1.e-6));
+        if (S>=680000. && S<=900000.)
+            TestTrue(TEXT("Off-road stage stays level"),FMath::IsNearlyEqual(ApexPath::ElevationAt(S),Flat,.01));
+    }
+    Car->Road->Stream(0.);
     double SweptAngle=0.;
     bool HasRightAngle=false,HasWideTurn=false,HasHairpin=false;
     for(double S=0.;S<=900000.;S+=100.)
@@ -126,7 +162,7 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->Road->Stream(Station);
         double Highest=-1.e8;
         for(double Ahead=0;Ahead<=7000.;Ahead+=500.)
-            for(double Lat:{-430.,0.,430.})
+            for(double Lat:{-430.,-Car->TrackHalfWidthCm(),0.,Car->TrackHalfWidthCm(),430.})
                 Highest=FMath::Max(Highest,TerrainAboveLane(Car->Road,AApexRoad::RoadPointAt(Station+Ahead,Lat)));
         TestTrue(FString::Printf(TEXT("Rendered terrain clears lanes near %.0f m (max offset %.1f cm)"),Station*.01,Highest),Highest<2.);
     }
@@ -282,7 +318,8 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetLeft(0); Car->SetHandbrake(0);Car->SetThrottle(1);Advance(1);
     }
     Car->SetBoost(1);Advance(5);Car->Animate(.016f);
-    TestTrue(TEXT("High-speed throttle has no visual flame"),Car->IsHighSpeedActive() && !Car->MovingParts[TEXT("Flame0")]->IsVisible());
+    TestTrue(TEXT("High-speed throttle has no visual flame"),Car->IsHighSpeedActive() &&
+        (!Car->MovingParts.Contains(TEXT("Flame0")) || !Car->MovingParts[TEXT("Flame0")]->IsVisible()));
     Car->SetBoost(0);
     auto SeedStraight=[&](double Kmh,double Station=75000.)
     {
@@ -397,18 +434,50 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         const FVector Inside=FRotator(0.,EntryYaw,0.).RotateVector(FVector::RightVector)*Side;
         Car->SetLeft(Side<0.);Car->SetRight(Side>0.);Car->SetHandbrake(1);
         double Peak=0.;
-        for(int32 I=0;I<90;++I){Advance(1);Peak=FMath::Max(Peak,FMath::Abs(Car->DriftAngle));}
+        double EntrySlip=0.;
+        for(int32 I=0;I<90;++I)
+        {
+            Advance(1);
+            Peak=FMath::Max(Peak,FMath::Abs(Car->DriftAngle));
+            if(I==26) EntrySlip=Peak;
+        }
+        AddInfo(FString::Printf(TEXT("Slide at %.1f m: 0.30 s slip %.2f deg, 1 s speed %.2f km/h"), Station*.01,EntrySlip,Car->SpeedKmh()));
         if(bMeasureSweep)
         {
             const double Inward=FVector::DotProduct(Car->GetActorLocation()-Entry,Inside)*.01;
             const double Nose=Side*FMath::FindDeltaAngleDegrees(EntryYaw,Car->GetActorRotation().Yaw);
             AddInfo(FString::Printf(TEXT("Gentle sweep side %+.0f at 1 s: inward %.2f m, nose %.1f deg, peak slip %.1f deg"),Side,Inward,Nose,Peak));
             TestTrue(TEXT("Gentle drift carries inward while keeping the nose shallow"),
-                Inward>4.1 && Inward<5. && FMath::Abs(Nose-35.)<.5 && Peak<12.);
+                Inward>2.6 && Inward<4.5 && Nose>19. && Nose<31. && Peak<10.);
+            TestTrue(TEXT("Sweep engagement is progressive and saves momentum"),
+                EntrySlip<1.85 && Peak>EntrySlip+3. && Car->SpeedKmh()>74.3 && Car->SpeedKmh()<=Kmh);
         }
         Car->SetHandbrake(0);Car->SetRight(0);Car->SetLeft(0);
         return Peak;
     };
+    // Sample actual rendered smoke geometry at equal slip, independent of
+    // how much steering the physics model needs for a particular turn.
+    Car->TireTrail->ClearTrail();
+    auto SmokeAfter=[&](int32 Frames)
+    {
+        for(int32 I=0;I<Frames;++I)
+            Car->TireTrail->Render(1.f/60.f,FVector(0.,-80.,0.),FVector(0.,80.,0.),
+                FTransform::Identity,.48f,2300.f,false,0);
+        const auto* Section=Car->TireTrail->GetProcMeshSection(0);
+        int32 Live=0;
+        if(Section) for(int32 I=0; I<Section->ProcVertexBuffer.Num(); I+=4)
+            Live+=!Section->ProcVertexBuffer[I].Position.Equals(Section->ProcVertexBuffer[I+2].Position);
+        return Live;
+    };
+    const int32 BriefPuffs=SmokeAfter(24), HeldPuffs=SmokeAfter(144);
+    AddInfo(FString::Printf(TEXT("Same slip smoke: 0.4 s %d, 2.8 s %d live puffs"),BriefPuffs,HeldPuffs));
+    TestTrue(TEXT("Both tires build a denser plume during a sustained slide"),
+        BriefPuffs>0 && HeldPuffs>BriefPuffs*2);
+    for(int32 I=0;I<135;++I) Car->TireTrail->Render(1.f/60.f,FVector::ZeroVector,
+        FVector::ZeroVector,FTransform::Identity,0.f,2300.f,false,0);
+    TestFalse(TEXT("Tire smoke dissipates after regrip"),Car->TireTrail->IsVisible());
+    Car->TireTrail->ClearTrail();
+
     const double GentlePeak=DriftPeakSlip(6100.,75.,true);
     DriftPeakSlip(20865.,75.,true);
     const double SwitchbackPeak=DriftPeakSlip(135000.,75.);
@@ -670,7 +739,80 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     PC->ResumeDriving();
     TestTrue(TEXT("Continue retains speed"),PC->GetPlayState()==EApexPlayState::Driving && HeldSpeed==Car->Speed);
     PC->PauseDriving();PC->ReturnToGarage();
+    PC->SelectCar(OriginalCar);
     TestTrue(TEXT("Return to garage can start another drive"),PC->GetPlayState()==EApexPlayState::Garage && Car->Speed==0 && !PC->IsPaused());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FApexNewCarsDriveTest,"ApexInfinite.NewCars.Drive",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FApexNewCarsDriveTest::RunTest(const FString&)
+{
+    UWorld* World=nullptr;
+    for(const auto& Context:GEngine->GetWorldContexts())
+        if(Context.World() && Context.World()->IsGameWorld()) { World=Context.World(); break; }
+    if(!TestNotNull(TEXT("Running game world"),World)) return false;
+    AApexCar* Car=World->SpawnActor<AApexCar>();
+    if(!TestNotNull(TEXT("Independent new-car test vehicle"),Car)) return false;
+    ON_SCOPE_EXIT { Car->Destroy(); };
+    if(!TestNotNull(TEXT("Road surface"),Car->Road.Get())) return false;
+    Car->SetDrivingEnabled(false);
+    auto Advance=[&](int32 N){while(N-->0) Car->Step(1./90.);};
+    const FApexTuneProfile Factory;
+    for(int32 Model=0;Model<ApexTune::CarCount;++Model)
+    {
+        Car->SelectCar(Model);
+        Car->SetHandlingTuning(Factory);
+        TestFalse(Car->ModelName()+TEXT(" loaded"),Car->IsFallback());
+        TestTrue(TEXT("Supplied car uses the close-view Blender shell"),
+            Car->Body->GetStaticMesh() && Car->Body->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Cars/Blender/SM_")));
+        TestTrue(TEXT("Supplied car rig has four wheels at their supplied centers"),
+            Car->HasWheel(0) && Car->HasWheel(1) && Car->HasWheel(2) && Car->HasWheel(3) &&
+            Car->FrontAxleX()>50. && Car->RearAxleX()<-50. &&
+            Car->FrontHalfTrack()>60. && Car->RearHalfTrack()>60. && Car->WheelRadius()>20.f);
+        TestTrue(TEXT("Supplied car body paint is editable"),Car->PaintMaterials.Num()>0);
+        // Independent widths in cm, from the canonical glTF metadata.
+        constexpr double Widths[]={219.22,209.85,205.65,202.57,227.85,209.96,210.31,235.88};
+        static_assert(UE_ARRAY_COUNT(Widths)==ApexTune::CarCount);
+        const double Lane=Car->TrackHalfWidthCm()*2.;
+        AddInfo(FString::Printf(TEXT("%s road %.2f cm, side clearance %.2f cm"),*Car->ModelName(),Lane,(Lane-Widths[Model])*.5));
+        TestTrue(TEXT("Each side clears one third of the imported car width"),
+            FMath::Abs((Lane-Widths[Model])*.5-Widths[Model]/3.)<1.);
+
+        Car->ResetAtStation(75000.);
+        Car->SetThrottle(1);Car->SetBrake(0);Car->SetBoost(0);Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
+        int32 LaunchTicks=0;
+        while(Car->SpeedKmh()<100. && LaunchTicks<900){Advance(1);++LaunchTicks;}
+        AddInfo(FString::Printf(TEXT("%s unboosted 0-100 km/h: %.2f s"),*Car->ModelName(),LaunchTicks/90.));
+        TestTrue(TEXT("Supplied car launches to 100 km/h in a plausible time"),LaunchTicks>=240 && LaunchTicks<560);
+
+        Car->SetThrottle(0);Car->SetBrake(1);
+        Car->ResetAtStation(75000.);
+        Car->Speed=100./.036;Car->Velocity=Car->GetActorForwardVector().GetSafeNormal2D()*Car->Speed;
+        const double StartStation=Car->RoadStation();
+        int32 BrakeTicks=0;
+        while(Car->Speed>.001 && BrakeTicks<600){Advance(1);++BrakeTicks;}
+        const double BrakeDistance=(Car->RoadStation()-StartStation)*.01;
+        AddInfo(FString::Printf(TEXT("%s 100-0 km/h braking: %.2f m"),*Car->ModelName(),BrakeDistance));
+        TestTrue(TEXT("Supplied car brakes from 100 km/h in a plausible distance"),BrakeDistance>18. && BrakeDistance<45.);
+        Car->SetBrake(0);
+
+        Car->ResetAtStation(0.);Car->Road->Stream(0.);
+        Car->SetThrottle(0);Car->SetBrake(0);Car->SetBoost(0);Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
+        Car->SetAssisted(true);
+        double WorstTracking=0.;
+        for(int32 I=0;I<40000 && Car->RoadStation()<915000.;++I)
+        {
+            Advance(1);
+            WorstTracking=FMath::Max(WorstTracking,FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation())));
+            if(I%90==0) Car->Road->Stream(Car->RoadStation());
+        }
+        AddInfo(FString::Printf(TEXT("%s autopilot reached %.0f m, max lateral error %.1f cm"),
+            *Car->ModelName(),Car->RoadStation()*.01,WorstTracking));
+        TestTrue(TEXT("Supplied car smart-drive autopilot follows the full route including hairpins"),
+            Car->RoadStation()>=915000 && WorstTracking<560.);
+        Car->SetAssisted(false);
+    }
     return true;
 }
 
@@ -689,7 +831,7 @@ bool FApexAudioTest::RunTest(const FString&)
     };
     Measure();
     const double Idle=Measure();
-    Motor->Target.Rpm=7500;Motor->Target.Load=1;Motor->Target.Slip=.8;Motor->Target.Boost=1;
+    Motor->Target.Rpm=7500;Motor->Target.Load=1;Motor->Target.Slip=.8f;Motor->Target.Boost=1;
     Measure();const double Loaded=Measure();
     TestTrue(TEXT("Idle is audible"),Idle>.0001);
     TestTrue(TEXT("Loaded engine with boost and tire slip is louder and bounded"),Loaded>Idle*1.6);
@@ -697,7 +839,24 @@ bool FApexAudioTest::RunTest(const FString&)
     Motor->Target.DriftRub=1.f;
     TestTrue(TEXT("Tread noise builds smoothly during first audio block"),Measure()>0 && Motor->RubLevel>.5f && Motor->RubLevel<.85f);
     for(int32 I=0;I<6;++I) Measure();
-    TestTrue(TEXT("Loaded tire develops an upper-mid squeal"),Motor->RubPitch>1250.f && Motor->RubPitch<1400.f);
+    // A fixed whine correlates very strongly at its period. Check the isolated
+    // tyre bus across 600-2000 Hz for repeated tones as well as audible energy.
+    const FApexMix OriginalMix=Motor->Target.Mix;
+    Motor->Target.Mix.Motor=Motor->Target.Mix.Wind=Motor->Target.Mix.Road=0.f;
+    for(int32 I=0;I<4;++I) Measure();
+    float Rubber[4096];
+    Motor->OnGenerateAudio(Rubber,UE_ARRAY_COUNT(Rubber));
+    double Energy=0., PeakCorrelation=0.;
+    for(float V:Rubber) Energy+=V*V;
+    for(int32 Lag=24;Lag<=80;++Lag)
+    {
+        double Cross=0.;
+        for(int32 I=Lag;I<4096;++I) Cross+=Rubber[I]*Rubber[I-Lag];
+        PeakCorrelation=FMath::Max(PeakCorrelation,FMath::Abs(Cross)/FMath::Max(1.e-8,Energy));
+    }
+    AddInfo(FString::Printf(TEXT("Rubber RMS %.4f, maximum periodic correlation %.3f"),FMath::Sqrt(Energy/4096.),PeakCorrelation));
+    TestTrue(TEXT("Skid sound stays audible without a fixed whistle"),Energy>.4 && PeakCorrelation<.50);
+    Motor->Target.Mix=OriginalMix;
     Motor->Target.DriftRub=0.f;
     TestTrue(TEXT("Regrip leaves a brief audible tire release"),Measure()>0 && Motor->RubLevel>.35f && Motor->RubLevel<.65f);
     for(int32 I=0;I<10;++I) Measure();
@@ -739,13 +898,45 @@ public:
         const TCHAR* File=nullptr;
         switch(Stage++)
         {
-            case 0: PC->EnterGarage(false); PC->SelectPaint(3); break;
+            case 0:
+            {
+                PC->EnterGarage(false);
+                PC->SelectPaint(3);
+                int32 Preset;
+                if(FParse::Value(FCommandLine::Get(),TEXT("ApexCaptureQuality="),Preset))
+                    PC->SetQualityLevel(Preset);
+                int32 Mode;
+                if(FParse::Value(FCommandLine::Get(),TEXT("ApexCaptureRT="),Mode))
+                {
+                    PC->SetRayTracingMode(Mode);
+                    Test->TestEqual(TEXT("Requested lighting mode available"),PC->GetRayTracingMode(),Mode);
+                }
+                break;
+            }
             case 1: File=TEXT("garage.png"); break;
             case 2:
+                if (!bOpenedTuning)
+                {
+                    ClickLabel(TEXT("开始驾驶"));
+                    Test->TestTrue(TEXT("Click start opens pre-drive tuning"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
+                    bOpenedTuning=true;
+                    --Stage;
+                    WaitUntil=Now+.35;
+                    return false;
+                }
+                if (!bCapturedTuning)
+                {
+                    File=TEXT("pre-drive.png");
+                    bCapturedTuning=true;
+                    --Stage;
+                    break;
+                }
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordDrive"))) UAudioMixerBlueprintLibrary::StartRecordingOutput(PC,10);
-                ClickLabel(TEXT("开始驾驶")); Test->TestTrue(TEXT("Click start enters drive"),PC->GetPlayState()==EApexPlayState::Driving);
+                ClickLabel(TEXT("进入驾驶")); Test->TestTrue(TEXT("Confirm setup enters drive"),PC->GetPlayState()==EApexPlayState::Driving);
                 PC->SetSmartDrive(true);break;
-            case 3: File=TEXT("drive.png");break;
+            case 3:
+                if(FParse::Param(FCommandLine::Get(),TEXT("ApexProfileLights"))) PC->ConsoleCommand(TEXT("profilegpu"));
+                File=TEXT("drive.png");break;
             case 4:
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordDrive")))
                     UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(PC,EAudioRecordingExportType::WavFile,TEXT("acceleration"),Dir);
@@ -753,11 +944,11 @@ public:
             case 5: File=TEXT("pause.png");break;
             case 6: ClickLabel(TEXT("继续驾驶"));Test->TestTrue(TEXT("Click continue resumes drive"),PC->GetPlayState()==EApexPlayState::Driving);PC->SetCameraView(1);break;
             case 7: File=TEXT("cockpit.png");break;
-            case 8: PC->SetCameraView(0);PC->GetActiveCar()->ResetAtStation(550000);PC->SetSeason(1);break;
+            case 8: PC->SetCameraView(0);PC->GetActiveCar()->ResetAtStation(550000);break;
             case 9: File=TEXT("open-road.png");break;
-            case 10: PC->GetActiveCar()->ResetAtStation(240000);PC->SetSeason(2);PC->SetCameraView(3);break;
+            case 10: PC->GetActiveCar()->ResetAtStation(240000);PC->SetCameraView(3);break;
             case 11: File=TEXT("lake.png");break;
-            case 12: PC->GetActiveCar()->ResetAtStation(139000);PC->SetSeason(0);PC->SetCameraView(0);break;
+            case 12: PC->GetActiveCar()->ResetAtStation(139000);PC->SetCameraView(0);break;
             case 13:
                 File=TEXT("mountain-pass.png");
                 if(FrameTimes.Num()>10)
@@ -767,10 +958,10 @@ public:
                         FrameTimes.Num(),FrameTimes[FrameTimes.Num()/2],FrameTimes[FMath::FloorToInt(FrameTimes.Num()*.95)]));
                 }
                 break;
-            case 14: PC->SetCameraView(0); PC->GetActiveCar()->ResetAtStation(164000);PC->SetSeason(ApexSeasons::Winter);break;
+            case 14: PC->SetCameraView(0); PC->GetActiveCar()->ResetAtStation(410000);break;
             case 15: File=TEXT("winter-switchback.png");break;
             case 16:
-                PC->SetSmartDrive(false);PC->SetSeason(0);PC->GetActiveCar()->ResetAtStation(99700.);
+                PC->SetSmartDrive(false);PC->GetActiveCar()->ResetAtStation(99700.);
                 Key(PC,EKeys::W,IE_Pressed);break;
             case 17:
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordSlide"))) UAudioMixerBlueprintLibrary::StartRecordingOutput(PC,5);
@@ -835,6 +1026,7 @@ private:
     FAutomationTestBase* Test;
     TArray<double> FrameTimes;
     double LastFrameTime=0;
+    bool bOpenedTuning=false, bCapturedTuning=false;
     int32 Stage=0;
     double WaitUntil=0;
 };

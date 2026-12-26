@@ -1,0 +1,112 @@
+{
+  "fern_02": {
+    "gltf": "fern_02_unit.gltf",
+    "node": "fern_02_a",
+    "mesh_index": 2
+  },
+  "shrub_02": {
+    "gltf": "shrub_02_unit.gltf",
+    "node": "shrub_02_b",
+    "mesh_index": 1
+  },
+  "shrub_03": {
+    "gltf": "shrub_03_unit.gltf",
+    "node": "shrub_03_b",
+    "mesh_index": 1
+  },
+  "shrub_04": {
+    "gltf": "shrub_04_unit.gltf",
+    "node": "shrub_04",
+    "mesh_index": 0
+  },
+  "shrub_sorrel_01": {
+    "gltf": "shrub_sorrel_01_unit.gltf",
+    "node": "shrub_sorrel_01_a",
+    "mesh_index": 2
+  },
+  "grass_medium_01": {
+    "gltf": "grass_medium_01_unit.gltf",
+    "node": "grass_medium_01_mid_b_LOD0",
+    "mesh_index": 2
+  },
+  "grass_medium_02": {
+    "gltf": "grass_medium_02_unit.gltf",
+    "node": "grass_medium_02_b",
+    "mesh_index": 1
+  },
+  "grass_bermuda_01": {
+    "gltf": "grass_bermuda_01_unit.gltf",
+    "node": "grass_bermuda_01_medium_a",
+    "mesh_index": 3
+  },
+  "flower_gazania": {
+    "gltf": "flower_gazania_unit.gltf",
+    "node": "flower_gazania_a_LOD0",
+    "mesh_index": 0
+  },
+  "flower_ursinia": {
+    "gltf": "flower_ursinia_unit.gltf",
+    "node": "flower_ursinia_b_LOD0",
+    "mesh_index": 1
+  },
+  "periwinkle_plant": {
+    "gltf": "periwinkle_plant_unit.gltf",
+    "node": "periwinkle_plant_03_LOD0",
+    "mesh_index": 2
+  },
+  "nettle_plant": {
+    "gltf": "nettle_plant_unit.gltf",
+    "node": "nettle_plant_medium_a_LOD0",
+    "mesh_index": 0
+  },
+  "weed_plant_02": {
+    "gltf": "weed_plant_02_unit.gltf",
+    "node": "weed_plant_02_a_LOD0",
+    "mesh_index": 0
+  },
+  "rock_moss_set_01": {
+    "gltf": "rock_moss_set_01_unit.gltf",
+    "node": "rock_moss_set_01_rock01",
+    "mesh_index": 0
+  },
+  "rock_07": {
+    "gltf": "rock_07_unit.gltf",
+    "node": "rock_07",
+    "mesh_index": 0
+  },
+  "rock_09": {
+    "gltf": "rock_09_unit.gltf",
+    "node": "rock_09_LOD0",
+    "mesh_index": 0
+  },
+  "boulder_01": {
+    "gltf": "boulder_01_unit.gltf",
+    "node": "boulder_01",
+    "mesh_index": 0
+  },
+  "wild_rooibos_bush": {
+    "gltf": "wild_rooibos_bush_unit.gltf",
+    "node": "wild_rooibos_bush_a",
+    "mesh_index": 0
+  },
+  "cheiridopsis_succulent": {
+    "gltf": "cheiridopsis_succulent_unit.gltf",
+    "node": "cheiridopsis_succulent_a_LOD0",
+    "mesh_index": 0
+  },
+  "dead_tree_trunk": {
+    "gltf": "dead_tree_trunk_unit.gltf",
+    "node": "dead_tree_trunk",
+    "mesh_index": 0
+  },
+  "tree_stump_01": {
+    "gltf": "tree_stump_01_unit.gltf",
+    "node": "tree_stump_01",
+    "mesh_index": 0
+  },
+  "dry_branches_medium_01": {
+    "gltf": "dry_branches_medium_01_unit.gltf",
+    "node": "dry_branches_medium_01_a",
+    "mesh_index": 2
+  }
+}

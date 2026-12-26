@@ -1,0 +1,17 @@
+﻿{
+  "id": "forest_floor",
+  "name": "Forest Floor",
+  "authors": {
+    "eye-candy.xyz": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/forest_floor",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "forest_floor_diffuse_2k.jpg",
+    "nor_dx": "forest_floor_nor_dx_2k.jpg",
+    "arm": "forest_floor_arm_2k.jpg",
+    "Rough": "forest_floor_rough_2k.jpg",
+    "AO": "forest_floor_ao_2k.jpg"
+  }
+}

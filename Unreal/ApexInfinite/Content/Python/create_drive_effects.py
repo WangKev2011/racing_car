@@ -37,10 +37,9 @@ lib.connect_material_property(color, "RGB", unreal.MaterialProperty.MP_EMISSIVE_
 lib.connect_material_property(alpha, "", unreal.MaterialProperty.MP_OPACITY)
 lib.recompile_material(material)
 unreal.EditorAssetLibrary.save_loaded_asset(material)
-# Record the Interchange PBR parameters shared by every native colorway.
-body = unreal.load_asset("/Game/Cars/Rig/aventador/Body")
+# Record the Interchange PBR parameters shared by the replacement vehicle bodies.
+body = unreal.load_asset("/Game/Cars/Rig/divo/Body")
 for slot in body.static_materials:
     if any(n in str(slot.material_slot_name) for n in ("body", "Lamp")):
         mat = slot.material_interface
         unreal.log_warning("APEX_SLOT " + str(slot.material_slot_name) + " " + str(lib.get_vector_parameter_names(mat)) + " " + str(lib.get_scalar_parameter_names(mat)))
-

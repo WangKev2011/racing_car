@@ -2,7 +2,7 @@
 under /Game/World/Foliage.
 
 Run from the repository root:
-  "C:\\Users\\Administrator\\Epic Games\\UE_5.9\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe" ^
+  "%UE_ROOT%\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe" ^
     "Unreal/ApexInfinite/ApexInfinite.uproject" -run=pythonscript ^
     -script="Unreal/ApexInfinite/Content/Python/build_foliage_assets.py" ^
     -unattended -nullrhi -nosound -NoSplash -NoP4 -stdout
@@ -10,6 +10,9 @@ Run from the repository root:
 from pathlib import Path
 import os
 import unreal
+
+from apex_import import import_file, import_task, static_mesh_paths
+from apex_material import const, fresh_material, mul, tex_sample, wire_any
 
 ROOT = "/Game/World/Foliage"
 TEX_DIR = ROOT + "/Textures"
@@ -26,41 +29,9 @@ def log(msg):
     unreal.log("APEX_FOLIAGE " + str(msg))
 
 
-def fresh_asset(name, folder, cls, factory):
-    path = folder + "/" + name
-    if editor.does_asset_exist(path):
-        asset=unreal.load_asset(path)
-        lib.delete_all_material_expressions(asset)
-        return asset
-    asset = tools.create_asset(name, folder, cls, factory)
-    if not asset:
-        raise RuntimeError("create_asset failed: " + path)
-    return asset
-
-
-def wire_any(src, outs, dst, dst_in):
-    for out in outs:
-        if lib.connect_material_expressions(src, out, dst, dst_in):
-            return out
-    raise RuntimeError("connect failed for %s -> %s.%s" % (src.get_name(), dst.get_name(), dst_in))
-
-
-def const1(mat, x, y, value):
-    node = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, x, y)
-    node.r = float(value)
-    return node
-
-
 def const3(mat, x, y, r, g, b):
     node = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, x, y)
     node.constant = unreal.LinearColor(float(r), float(g), float(b), 1.0)
-    return node
-
-
-def mul(mat, x, y, a, a_out, b, b_out):
-    node = lib.create_material_expression(mat, unreal.MaterialExpressionMultiply, x, y)
-    wire_any(a, a_out, node, "A")
-    wire_any(b, b_out, node, "B")
     return node
 
 
@@ -76,13 +47,7 @@ def import_textures():
         fp = (source / filename).resolve()
         if not fp.exists():
             raise RuntimeError("Missing source texture: " + str(fp))
-        task = unreal.AssetImportTask()
-        task.set_editor_property("filename", str(fp))
-        task.set_editor_property("destination_path", TEX_DIR)
-        task.set_editor_property("automated", True)
-        task.set_editor_property("replace_existing", True)
-        task.set_editor_property("save", True)
-        tasks.append(task)
+        tasks.append(import_task(fp, TEX_DIR))
     tools.import_asset_tasks(tasks)
 
     textures = {}
@@ -106,16 +71,14 @@ def import_textures():
 
 
 def make_foliage_material(name, texture, default_rgb, boost, roughness, subsurface_scale):
-    mat = fresh_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat = fresh_material(name, MAT_DIR)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("opacity_mask_clip_value", 0.34)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
 
-    sample = lib.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -1100, -180)
-    sample.texture = texture
-    sample.sampler_type = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    sample = tex_sample(mat, -1100, -180, texture)
     # The untextured glTF cards carry bottom-origin UVs; the authored PNG starts at its top.
     uv=lib.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-1540,-180)
     uv.set_editor_property("v_tiling",-1.)
@@ -140,7 +103,7 @@ def make_foliage_material(name, texture, default_rgb, boost, roughness, subsurfa
     wire_any(inst, ("",), sum_rgb, "A")
     wire_any(ones, ("",), sum_rgb, "B")
 
-    thresh = const1(mat, -880, 380, 0.001)
+    thresh = const(mat, -880, 380, 0.001)
     fallback = const3(mat, -880, 480, default_rgb[0], default_rgb[1], default_rgb[2])
 
     choose = lib.create_material_expression(mat, unreal.MaterialExpressionIf, -660, 180)
@@ -151,21 +114,21 @@ def make_foliage_material(name, texture, default_rgb, boost, roughness, subsurfa
     wire_any(fallback, ("",), choose, "ALessThanB")
 
     tinted = mul(mat, -440, -40, sample, ("RGB",), choose, ("",))
-    boost_c = const1(mat, -440, 140, boost)
+    boost_c = const(mat, -440, 140, boost)
     base_col = mul(mat, -240, -20, tinted, ("",), boost_c, ("",))
     lib.connect_material_property(base_col, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # Backlit foliage subsurface tint
-    sub_c = const1(mat, -240, 160, subsurface_scale)
+    sub_c = const(mat, -240, 160, subsurface_scale)
     sub_col = mul(mat, -60, 140, base_col, ("",), sub_c, ("",))
     lib.connect_material_property(sub_col, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
 
     # Masked silhouette from texture alpha
     lib.connect_material_property(sample, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
 
-    rough = const1(mat, -240, 280, roughness)
+    rough = const(mat, -240, 280, roughness)
     lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    spec = const1(mat, -240, 380, 0.24)
+    spec = const(mat, -240, 380, 0.24)
     lib.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
 
     editor.save_loaded_asset(mat)
@@ -183,22 +146,20 @@ def make_foliage_material(name, texture, default_rgb, boost, roughness, subsurfa
 
 
 def make_bark_material(texture):
-    mat = fresh_asset("M_FoliageBark", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat = fresh_material("M_FoliageBark", MAT_DIR)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("two_sided", False)
     mat.set_editor_property("used_with_instanced_static_meshes", True)
 
-    sample = lib.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -760, -80)
-    sample.texture = texture
-    sample.sampler_type = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    sample = tex_sample(mat, -760, -80, texture)
 
     tint = const3(mat, -760, 140, 0.92, 0.86, 0.78)
     base = mul(mat, -480, 0, sample, ("RGB",), tint, ("",))
     lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
-    rough = const1(mat, -480, 200, 0.88)
+    rough = const(mat, -480, 200, 0.88)
     lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    spec = const1(mat, -480, 300, 0.16)
+    spec = const(mat, -480, 300, 0.16)
     lib.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
 
     editor.save_loaded_asset(mat)
@@ -223,20 +184,8 @@ def import_meshes(materials):
         if editor.does_directory_exist(sub_folder):
             editor.delete_directory(sub_folder)
 
-        task = unreal.AssetImportTask()
-        task.set_editor_property("filename", str(glb_path))
-        task.set_editor_property("destination_path", sub_folder)
-        task.set_editor_property("automated", True)
-        task.set_editor_property("replace_existing", True)
-        task.set_editor_property("save", True)
-        tools.import_asset_tasks([task])
-
-        assets = editor.list_assets(sub_folder, recursive=True)
-        meshes = [
-            p
-            for p in assets
-            if editor.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
-        ]
+        import_file(glb_path, sub_folder)
+        meshes = static_mesh_paths(sub_folder)
         if not meshes:
             raise RuntimeError("StaticMesh import failed for " + name)
 
@@ -285,9 +234,9 @@ def import_meshes(materials):
 
 textures = import_textures()
 materials = {
-    "broadleaf": make_foliage_material("M_FoliageBroadleaf", textures["T_BroadleafBranch"], (0.24, 0.44, 0.14), 1.30, 0.62, 0.44),
-    "conifer": make_foliage_material("M_FoliageConifer", textures["T_ConiferBough"], (0.11, 0.30, 0.17), 1.35, 0.68, 0.36),
-    "grass": make_foliage_material("M_FoliageGrass", textures["T_GrassClump"], (0.28, 0.48, 0.16), 1.38, 0.56, 0.48),
+    "broadleaf": make_foliage_material("M_FoliageBroadleaf", textures["T_BroadleafBranch"], (0.24, 0.44, 0.14), 1.42, 0.62, 0.44),
+    "conifer": make_foliage_material("M_FoliageConifer", textures["T_ConiferBough"], (0.11, 0.30, 0.17), 1.42, 0.68, 0.36),
+    "grass": make_foliage_material("M_FoliageGrass", textures["T_GrassClump"], (0.28, 0.48, 0.16), 1.42, 0.56, 0.48),
     "bark": make_bark_material(textures["T_TreeBark"]),
 }
 if not os.environ.get("APEX_FOLIAGE_MATERIALS_ONLY"):

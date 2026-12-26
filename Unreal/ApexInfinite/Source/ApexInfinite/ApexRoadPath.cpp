@@ -1,10 +1,13 @@
 #include "ApexRoadPath.h"
+#include "ApexRegions.h"
+#include "Algo/BinarySearch.h"
 
 namespace
 {
 constexpr double PathPi = 3.14159265358979323846;
 constexpr double SampleStepCm = 25.0;
 constexpr double SpatialCellCm = 2000.0;
+constexpr double MaxRailStepCm = 800.0;
 constexpr double BranchWindowCm = 5000.0;
 constexpr double CoarseStepCm = 1000.0;
 constexpr double CoarseCellCm = 4000.0;
@@ -15,14 +18,6 @@ struct FCurvKey
     double S = 0.0;
     double K = 0.0;
     double CumAngle = 0.0;
-};
-
-struct FPathSample
-{
-    double X = 0.0;
-    double Y = 0.0;
-    double Z = 0.0;
-    double Heading = 0.0;
 };
 
 struct FPathCmd
@@ -109,7 +104,7 @@ uint64 CellKey(int32 X, int32 Y)
 struct FApexPathState
 {
     TArray<FCurvKey> Keys;
-    TArray<FPathSample> Samples;
+    TArray<FVector> Samples;
     TArray<FApexRailSegment> Rails;
     TArray<double> Chevrons;
     TMap<uint64, TArray<int32>> Spatial;
@@ -281,7 +276,6 @@ struct FApexPathState
             Samples[I].X = X;
             Samples[I].Y = Y;
             Samples[I].Z = ElevationLocal(S);
-            Samples[I].Heading = HeadingLocal(S);
             if (I == SampleCount) break;
             const double SMid = (double(I) + 0.5) * SampleStepCm;
             const double HMid = HeadingLocal(SMid);
@@ -298,7 +292,7 @@ struct FApexPathState
         double Z = 2700.0 * FMath::Sin(2.0 * PathPi * U / ApexPath::CycleLengthCm + 0.7)
             + 800.0 * FMath::Sin(4.0 * PathPi * U / ApexPath::CycleLengthCm + 2.1)
             + 220.0 * FMath::Sin(6.0 * PathPi * U / ApexPath::CycleLengthCm + 0.2);
-        for (const int32 Zone : {1, 4, 7})
+        for (const int32 Zone : {1, 4})
         {
             const double Local = U - double(Zone) * ApexPath::ZoneLengthCm;
             if (Local > 0.0 && Local < ApexPath::ZoneLengthCm)
@@ -308,10 +302,16 @@ struct FApexPathState
                 Z += W * W * (1650.0 + 310.0 * FMath::Sin(4.0 * PathPi * Local / ApexPath::ZoneLengthCm));
             }
         }
-        return Z + 125.0 * FMath::Sin(48.0 * PathPi * U / ApexPath::CycleLengthCm);
+        Z += 125.0 * FMath::Sin(48.0 * PathPi * U / ApexPath::CycleLengthCm);
+        // The gravel stage is level. Ease the preceding approach to the same
+        // height as the start line, with zero grade at both ends of the loop.
+        static const double Datum = 2700.*FMath::Sin(.7)+800.*FMath::Sin(2.1)+220.*FMath::Sin(.2);
+        const double Entry=ApexRegions::StartCm(ApexRegions::Rainforest);
+        const double Relief=FMath::SmoothStep(0.,24000.,U)*(1.-FMath::SmoothStep(Entry-105000.,Entry,U));
+        return FMath::Lerp(Datum,Z,Relief);
     }
 
-    void SampleAt(double S, double& OutX, double& OutY, double& OutZ, double& OutHeading) const
+    FVector SampleAt(double S) const
     {
         const double Cycles = FMath::FloorToDouble(S / ApexPath::CycleLengthCm);
         double Local = S - Cycles * ApexPath::CycleLengthCm;
@@ -320,12 +320,10 @@ struct FApexPathState
         const double FI = Local / SampleStepCm;
         const int32 I = FMath::Clamp(FMath::FloorToInt(FI), 0, SampleCount - 1);
         const double T = FMath::Clamp(FI - double(I), 0.0, 1.0);
-        const FPathSample& A = Samples[I];
-        const FPathSample& B = Samples[FMath::Min(I + 1, SampleCount)];
-        OutX = A.X + (B.X - A.X) * T + Cycles * TransX;
-        OutY = A.Y + (B.Y - A.Y) * T + Cycles * TransY;
-        OutZ = A.Z + (B.Z - A.Z) * T;
-        OutHeading = A.Heading + (B.Heading - A.Heading) * T;
+        const FVector& A = Samples[I];
+        const FVector& B = Samples[FMath::Min(I + 1, SampleCount)];
+        return FVector(A.X + (B.X - A.X) * T + Cycles * TransX,
+            A.Y + (B.Y - A.Y) * T + Cycles * TransY, A.Z + (B.Z - A.Z) * T);
     }
 
     void BuildSpatialGrid()
@@ -352,7 +350,7 @@ struct FApexPathState
         double MaxY = TNumericLimits<double>::Lowest();
         for (int32 I = 0; I < Count; ++I)
         {
-            const FPathSample& P = Samples[I * Stride];
+            const FVector& P = Samples[I * Stride];
             CoarseX[I] = P.X;
             CoarseY[I] = P.Y;
             CoarseZ[I] = P.Z;
@@ -429,7 +427,9 @@ struct FApexPathState
     {
         Rails.Reset();
         TArray<FRailSpan> Spans;
-        for (const int32 Zone : {1, 4, 7})
+        // Only the two paved mountain passes carry W-beams. The rainforest
+        // stage deliberately leaves both shoulders open, including collision.
+        for (const int32 Zone : {1, 4})
         {
             const double ZS = double(Zone) * ApexPath::ZoneLengthCm;
             const double ZE = ZS + ApexPath::ZoneLengthCm;
@@ -451,8 +451,8 @@ struct FApexPathState
                 const double K = FMath::Max(
                     FMath::Abs(CurvatureLocal(S)),
                     FMath::Max(FMath::Abs(CurvatureLocal(FMath::Min(Span.B, S + 250.0))), FMath::Abs(CurvatureLocal(FMath::Min(Span.B, S + 500.0)))));
-                double Step = K > 1e-9 ? FMath::Sqrt(40.0 / K) : 800.0;
-                Step = FMath::Clamp(Step, 250.0, 800.0);
+                double Step = K > 1e-9 ? FMath::Sqrt(40.0 / K) : MaxRailStepCm;
+                Step = FMath::Clamp(Step, 250.0, MaxRailStepCm);
                 if (S + Step > Span.B) Step = Span.B - S;
                 if (Step < 1.0) break;
                 Rails.Add({S, S + Step, Span.Side});
@@ -463,7 +463,7 @@ struct FApexPathState
     }
 
     // Nearest sample in the 3x3 spatial cells around a base-cycle XY point.
-    bool FindNearestSampleInGrid(double WX, double WY, int32& OutIndex, double& OutD2) const
+    bool FindNearestSampleInGrid(double WX, double WY, int32 First, int32 Last, int32& OutIndex, double& OutD2) const
     {
         const int32 IX = FMath::FloorToInt(WX / SpatialCellCm);
         const int32 IY = FMath::FloorToInt(WY / SpatialCellCm);
@@ -478,6 +478,7 @@ struct FApexPathState
                 {
                     for (const int32 Idx : *Cell)
                     {
+                        if (Idx < First || Idx > Last) continue;
                         const double DXp = Samples[Idx].X - WX;
                         const double DYp = Samples[Idx].Y - WY;
                         const double D2 = DXp * DXp + DYp * DYp;
@@ -498,11 +499,7 @@ struct FApexPathState
 
     double CenterDist2(const FVector& World, double S) const
     {
-        double X, Y, Z, H;
-        SampleAt(S, X, Y, Z, H);
-        const double DX = X - World.X;
-        const double DY = Y - World.Y;
-        return DX * DX + DY * DY;
+        return FVector::DistSquaredXY(SampleAt(S), World);
     }
 
     double RefineStationDist(const FVector& World, double GuessS, double HalfWindow = -1.0, int32 Iterations = 22) const
@@ -537,6 +534,18 @@ struct FApexPathState
         return 0.5 * (A + B);
     }
 
+    void FillNearest(const FVector& World, double S, FApexRoadNearest& Out) const
+    {
+        Out.Center = SampleAt(S);
+        const double H = HeadingLocal(ApexPath::NormalizeStation(S));
+        const FVector Delta = World - Out.Center;
+        Out.Station = S;
+        Out.Distance = Delta.Size2D();
+        Out.Lateral = -Delta.X * FMath::Sin(H) + Delta.Y * FMath::Cos(H);
+        Out.RoadZ = ElevationLocal(S);
+        Out.Center.Z = Out.RoadZ;
+    }
+
     bool NearestRoadInternal(const FVector& World, double HintS, FApexRoadNearest& Out) const
     {
         const int32 HintCycle = FMath::FloorToInt(HintS / ApexPath::CycleLengthCm);
@@ -549,15 +558,11 @@ struct FApexPathState
             const double WY = World.Y - double(Cycle) * TransY;
             int32 SampleIdx = -1;
             double SampleD2 = 0.0;
-            if (!FindNearestSampleInGrid(WX, WY, SampleIdx, SampleD2)) continue;
+            if (!FindNearestSampleInGrid(WX, WY, 0, SampleCount - 1, SampleIdx, SampleD2)) continue;
             const double BaseS = double(SampleIdx) * SampleStepCm;
             const double GuessWorldS = BaseS + double(Cycle) * ApexPath::CycleLengthCm;
             const double RefinedS = RefineStationDist(World, GuessWorldS);
-            double X, Y, Z, H;
-            SampleAt(RefinedS, X, Y, Z, H);
-            const double DX = X - World.X;
-            const double DY = Y - World.Y;
-            const double D2 = DX * DX + DY * DY;
+            const double D2 = CenterDist2(World, RefinedS);
             if (D2 < BestD2)
             {
                 BestD2 = D2;
@@ -566,16 +571,7 @@ struct FApexPathState
             }
         }
         if (!bFound) return false;
-        double X, Y, Z, H;
-        SampleAt(BestS, X, Y, Z, H);
-        const double Hx = HeadingLocal(ApexPath::NormalizeStation(BestS));
-        const double Rx = -FMath::Sin(Hx);
-        const double Ry = FMath::Cos(Hx);
-        Out.Station = BestS;
-        Out.Distance = FMath::Sqrt(BestD2);
-        Out.Lateral = (World.X - X) * Rx + (World.Y - Y) * Ry;
-        Out.RoadZ = ElevationLocal(ApexPath::NormalizeStation(BestS));
-        Out.Center = FVector(X, Y, Out.RoadZ);
+        FillNearest(World, BestS, Out);
         return true;
     }
 
@@ -665,19 +661,7 @@ struct FApexPathState
 
         const double GuessWorldS = double(BestIdx) * CoarseStepCm + double(BestCycle) * ApexPath::CycleLengthCm;
         const double RefinedS = RefineStationDist(World, GuessWorldS, CoarseStepCm * 0.8, 16);
-        double X, Y, Z, H;
-        SampleAt(RefinedS, X, Y, Z, H);
-        const double Hx = HeadingLocal(ApexPath::NormalizeStation(RefinedS));
-        const double Rx = -FMath::Sin(Hx);
-        const double Ry = FMath::Cos(Hx);
-        const double DXp = World.X - X;
-        const double DYp = World.Y - Y;
-        const double D2 = DXp * DXp + DYp * DYp;
-        OutNearest.Station = RefinedS;
-        OutNearest.Distance = FMath::Sqrt(D2);
-        OutNearest.Lateral = DXp * Rx + DYp * Ry;
-        OutNearest.RoadZ = ElevationLocal(ApexPath::NormalizeStation(RefinedS));
-        OutNearest.Center = FVector(X, Y, OutNearest.RoadZ);
+        FillNearest(World, RefinedS, OutNearest);
         if (OutNearest.Distance <= NearLimit)
         {
             MinZ = FMath::Min(MinZ, OutNearest.RoadZ);
@@ -718,16 +702,17 @@ double ElevationAt(double S)
 
 FVector PointAt(double S, double LatCm)
 {
-    const FApexPathState& St = State();
-    double X, Y, Z, Heading;
-    St.SampleAt(S, X, Y, Z, Heading);
-    const double H = St.HeadingLocal(NormalizeStation(S));
-    return FVector(X - FMath::Sin(H) * LatCm, Y + FMath::Cos(H) * LatCm, Z);
+    return FrameAt(S).Point(LatCm);
+}
+
+FApexRoadFrame FrameAt(double S)
+{
+    return {CenterAt(S), RightAt(S)};
 }
 
 FVector CenterAt(double S)
 {
-    return PointAt(S, 0.0);
+    return State().SampleAt(S);
 }
 
 FVector RightAt(double S)
@@ -761,30 +746,19 @@ double StationAt(const FVector& World, double HintS)
     // Branch-safe: only consider samples whose unwrapped station is near HintS.
     for (int32 Cycle = HintCycle - 1; Cycle <= HintCycle + 1; ++Cycle)
     {
-        const double WX = World.X - double(Cycle) * St.TransX;
-        const double WY = World.Y - double(Cycle) * St.TransY;
-        const int32 IX = FMath::FloorToInt(WX / SpatialCellCm);
-        const int32 IY = FMath::FloorToInt(WY / SpatialCellCm);
-        for (int32 DX = -1; DX <= 1; ++DX)
+        const double Offset = double(Cycle) * CycleLengthCm;
+        const double LocalHint = HintS - Offset;
+        if (LocalHint + BranchWindowCm < 0.0 || LocalHint - BranchWindowCm >= CycleLengthCm) continue;
+        const int32 First = FMath::CeilToInt((LocalHint - BranchWindowCm) / SampleStepCm);
+        const int32 Last = FMath::FloorToInt((LocalHint + BranchWindowCm) / SampleStepCm);
+        int32 Idx;
+        double D2;
+        if (St.FindNearestSampleInGrid(World.X - Cycle * St.TransX, World.Y - Cycle * St.TransY, First, Last, Idx, D2)
+            && D2 < BestD2)
         {
-            for (int32 DY = -1; DY <= 1; ++DY)
-            {
-                if (const TArray<int32>* Cell = St.Spatial.Find(CellKey(IX + DX, IY + DY)))
-                {
-                    for (const int32 Idx : *Cell)
-                    {
-                        const double CandidateS = double(Idx) * SampleStepCm + double(Cycle) * CycleLengthCm;
-                        if (FMath::Abs(CandidateS - HintS) > BranchWindowCm) continue;
-                        const double D2 = St.CenterDist2(World, CandidateS);
-                        if (D2 < BestD2)
-                        {
-                            BestD2 = D2;
-                            BestS = CandidateS;
-                            bFound = true;
-                        }
-                    }
-                }
-            }
+            BestD2 = D2;
+            BestS = double(Idx) * SampleStepCm + Offset;
+            bFound = true;
         }
     }
     if (bFound)
@@ -805,27 +779,7 @@ double StationAt(const FVector& World, double HintS)
         }
     }
     if (!bFound) return HintS;
-    double A = BestS - Step;
-    double B = BestS + Step;
-    const double GR = 0.6180339887498949;
-    double C = B - GR * (B - A);
-    double D = A + GR * (B - A);
-    double FC = St.CenterDist2(World, C);
-    double FD = St.CenterDist2(World, D);
-    for (int32 I = 0; I < 24; ++I)
-    {
-        if (FC < FD)
-        {
-            B = D; D = C; FD = FC;
-            C = B - GR * (B - A); FC = St.CenterDist2(World, C);
-        }
-        else
-        {
-            A = C; C = D; FC = FD;
-            D = A + GR * (B - A); FD = St.CenterDist2(World, D);
-        }
-    }
-    return 0.5 * (A + B);
+    return St.RefineStationDist(World, BestS, Step, 24);
 }
 
 bool NearestRoad(const FVector& World, double HintS, FApexRoadNearest& Out)
@@ -856,21 +810,37 @@ FVector RailPointWorld(double WorldS, int32 Side, double HeightCm)
     return P;
 }
 
-void AppendRailSegments(double WorldStartS, double WorldEndS, TArray<TPair<FVector, FVector>>& Out)
+void VisitRailSegments(double StartS, double EndS, TFunctionRef<void(const FApexRailSegment&, double)> Visit)
 {
-    if (WorldEndS < WorldStartS) Swap(WorldStartS, WorldEndS);
-    const TArray<FApexRailSegment>& Rails = State().Rails;
-    for (const FApexRailSegment& Seg : Rails)
+    if (EndS < StartS) Swap(StartS, EndS);
+    const auto& Rails = State().Rails;
+    const double FirstCycle = FMath::FloorToDouble(StartS / CycleLengthCm);
+    const double LastCycle = FMath::FloorToDouble(EndS / CycleLengthCm);
+    // Retain base-segment order on queries spanning multiple cycles. Most queries
+    // fit in one cycle and search only the sorted starts that can overlap.
+    int32 First = 0, End = Rails.Num();
+    if (FirstCycle == LastCycle)
     {
-        const double KMin = FMath::FloorToDouble((WorldStartS - Seg.EndS) / CycleLengthCm) - 1.0;
-        const double KMax = FMath::CeilToDouble((WorldEndS - Seg.StartS) / CycleLengthCm) + 1.0;
-        for (double K = KMin; K <= KMax; K += 1.0)
+        const double Offset = FirstCycle * CycleLengthCm;
+        First = Algo::LowerBoundBy(Rails, StartS, [Offset](const FApexRailSegment& R) { return (R.StartS + MaxRailStepCm) + Offset; });
+        End = Algo::UpperBoundBy(Rails, EndS, [Offset](const FApexRailSegment& R) { return R.StartS + Offset; });
+    }
+    for (int32 I = First; I < End; ++I)
+    {
+        const auto& R = Rails[I];
+        for (double Cycle = FirstCycle; Cycle <= LastCycle; ++Cycle)
         {
-            const double S0 = Seg.StartS + K * CycleLengthCm;
-            const double S1 = Seg.EndS + K * CycleLengthCm;
-            if (S1 < WorldStartS || S0 > WorldEndS) continue;
-            Out.Add(TPair<FVector, FVector>(RailPointWorld(S0, Seg.Side), RailPointWorld(S1, Seg.Side)));
+            const double Offset = Cycle * CycleLengthCm;
+            if (R.EndS + Offset >= StartS && R.StartS + Offset <= EndS) Visit(R, Offset);
         }
     }
+}
+
+void AppendRailSegments(double WorldStartS, double WorldEndS, TArray<TPair<FVector, FVector>>& Out)
+{
+    VisitRailSegments(WorldStartS, WorldEndS, [&](const FApexRailSegment& R, double Offset)
+    {
+        Out.Emplace(RailPointWorld(R.StartS + Offset, R.Side), RailPointWorld(R.EndS + Offset, R.Side));
+    });
 }
 } // namespace ApexPath

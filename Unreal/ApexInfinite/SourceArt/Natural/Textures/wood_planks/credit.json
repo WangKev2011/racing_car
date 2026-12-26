@@ -1,0 +1,17 @@
+﻿{
+  "id": "wood_planks",
+  "name": "Wood Planks",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wood_planks",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "wood_planks_diffuse_2k.jpg",
+    "nor_dx": "wood_planks_nor_dx_2k.jpg",
+    "arm": "wood_planks_arm_2k.jpg",
+    "Rough": "wood_planks_rough_2k.jpg",
+    "AO": "wood_planks_ao_2k.jpg"
+  }
+}

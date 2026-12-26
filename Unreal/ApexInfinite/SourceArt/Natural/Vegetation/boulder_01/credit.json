@@ -1,0 +1,17 @@
+{
+  "id": "boulder_01",
+  "name": "Boulder 01",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/boulder_01",
+  "resolution": "2k",
+  "gltf": "boulder_01_2k.gltf",
+  "include_urls": {
+    "textures/boulder_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_nor_gl_2k.jpg",
+    "textures/boulder_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_diff_2k.jpg",
+    "boulder_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin",
+    "textures/boulder_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_arm_2k.jpg"
+  }
+}

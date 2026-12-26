@@ -1,0 +1,18 @@
+{
+  "id": "asphalt_04",
+  "name": "Asphalt 04",
+  "authors": {
+    "Jenelle van Heerden": "Processing",
+    "Sergej Majboroda": "Photography"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/asphalt_04",
+  "resolution": "4k",
+  "maps": {
+    "Diffuse": "asphalt_04_diffuse_4k.jpg",
+    "nor_dx": "asphalt_04_nor_dx_4k.jpg",
+    "arm": "asphalt_04_arm_4k.jpg",
+    "Rough": "asphalt_04_rough_4k.jpg",
+    "AO": "asphalt_04_ao_4k.jpg"
+  }
+}

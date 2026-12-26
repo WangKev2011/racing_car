@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ApexGrassPress.h"
 #include "ApexRoad.generated.h"
 
 class UProceduralMeshComponent;
@@ -11,15 +12,15 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UStaticMeshComponent;
+class UPostProcessComponent;
 
 USTRUCT()
 struct FApexRoadTile
 {
     GENERATED_BODY()
-    int32 Index=MIN_int32, Season=-1;
+    int32 Index=MIN_int32;
     TArray<double> StationRows;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Ground;
-    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Lake;
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Props;
 };
 
@@ -27,7 +28,7 @@ USTRUCT()
 struct FApexTerrainGridTile
 {
     GENERATED_BODY()
-    int32 TileX=MIN_int32, TileY=MIN_int32, Season=-1;
+    int32 TileX=MIN_int32, TileY=MIN_int32;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 };
 
@@ -56,23 +57,33 @@ public:
     static double CenterYCurvature(double X);
     static double GroundZ(double X,double Y,int32 Season);
     void Stream(double S);
-    void NextSeason(int32 Direction);
-    void SetSunShadows(bool bEnabled);
-    int32 Season = 0;
+    // Allow one third of the measured width on each side, including mirrors.
+    static constexpr double RoadWidthRatio = 5. / 3.;
+    static constexpr double DefaultHalfWidthCm = 219.22 * RoadWidthRatio * .5;
+    void FitCarWidth(double CarWidthCm);
+    double HalfWidthCm() const { return LaneHalfWidth; }
+    FApexGrassPress GrassPress;
+    void ConfigureLighting(int32 Quality, bool bShadows, bool bRayLighting);
+    /** World transforms of currently streamed chapel landmark instances and their mesh (used by tests). */
+    void GetChapelInstances(TArray<FTransform>& OutTransforms, const UStaticMesh*& OutMesh) const;
+    /** World transforms of streamed landmark instances for a component/asset name (e.g. "LmTorii" or "SM_ApexOasis"). */
+    void GetLandmarkInstances(const FString& AssetName, TArray<FTransform>& OutTransforms) const;
+    int32 GetLandmarkInstanceCount() const { return LandmarkInstanceCount; }
+    // Climate at the driver only. Mesh generation always samples its own station.
+    int32 Season = 2;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SnowPeaks;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> PassDetails;
 private:
     void RebuildWorld(int32 NewCell);
     void UpdateAtmosphere(double FocusX);
+    void InitializeLandmarks();
 
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Surface;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Water;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Broadleaf;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Conifer;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bush;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cactus;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Rock;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Grass;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Flower;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Decor;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chapels;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> LandmarkComponents;
+    int32 LandmarkInstanceCount = 0;
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> PropTemplates;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Horizon;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HorizonMaterial;
     UPROPERTY() TArray<FApexRoadTile> Tiles;
@@ -82,6 +93,7 @@ private:
     UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY() TObjectPtr<USkyLightComponent> SkyLightComp;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
+    UPROPERTY() TObjectPtr<UPostProcessComponent> PostProcess;
 
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TerrainMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AsphaltMaterial;
@@ -89,11 +101,17 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RoadDetailMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PropMaterial;
-    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TrunkMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RockMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RailMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> SignMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StemMaterial;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> PropSeasonMIDs;
 
+    int32 AtmosSeason = -1, AtmosZoneA = -1, AtmosZoneB = -1;
+    double AtmosBlend = 0.0;
     int32 Cell = MIN_int32;
     double LastFocusS = 0.0;
+    double LaneHalfWidth = DefaultHalfWidthCm; // Replaced by the active imported mesh bounds.
     bool bStarted = false;
     mutable double RailCacheHint = -1e30;
     mutable double RailCacheStart = 0.0;
@@ -101,5 +119,4 @@ private:
     mutable TArray<TPair<FVector, FVector>> RailCache;
     int32 TerrainGridFocusX = MIN_int32;
     int32 TerrainGridFocusY = MIN_int32;
-    int32 TerrainGridSeason = -1;
 };

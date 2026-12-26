@@ -1,0 +1,17 @@
+{
+  "id": "rock_moss_set_01",
+  "name": "Rock Moss Set 01",
+  "authors": {
+    "Kless Gyzen": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/rock_moss_set_01",
+  "resolution": "2k",
+  "gltf": "rock_moss_set_01_2k.gltf",
+  "include_urls": {
+    "rock_moss_set_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+    "textures/rock_moss_set_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_diff_2k.jpg",
+    "textures/rock_moss_set_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_nor_gl_2k.jpg",
+    "textures/rock_moss_set_01_rough_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_rough_2k.jpg"
+  }
+}

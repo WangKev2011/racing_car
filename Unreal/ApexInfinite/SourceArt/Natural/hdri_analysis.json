@@ -1,0 +1,158 @@
+{
+  "autumn_field_puresky": {
+    "sun_u": 0.6006,
+    "sun_v": 0.3384,
+    "sun_az_deg": 36.2,
+    "sun_el_deg": 29.1,
+    "bright_u": 0.6006,
+    "bright_v": 0.3384,
+    "bright_az_deg": 36.2,
+    "bright_el_deg": 29.1,
+    "zenith_rgb": [
+      0.066,
+      0.138,
+      0.28
+    ],
+    "horizon_rgb": [
+      0.554,
+      0.795,
+      1.046
+    ],
+    "mean_rgb": [
+      0.687,
+      0.731,
+      0.794
+    ],
+    "max_lum": 153492.1
+  },
+  "belfast_sunset_puresky": {
+    "sun_u": 0.5992,
+    "sun_v": 0.4858,
+    "sun_az_deg": 35.7,
+    "sun_el_deg": 2.6,
+    "bright_u": 0.6045,
+    "bright_v": 0.4883,
+    "bright_az_deg": 37.6,
+    "bright_el_deg": 2.1,
+    "zenith_rgb": [
+      0.841,
+      0.909,
+      1.421
+    ],
+    "horizon_rgb": [
+      3.176,
+      2.14,
+      1.599
+    ],
+    "mean_rgb": [
+      1.0,
+      0.932,
+      1.015
+    ],
+    "max_lum": 29.4
+  },
+  "kloofendal_38d_partly_cloudy_puresky": {
+    "sun_u": 0.5998,
+    "sun_v": 0.2888,
+    "sun_az_deg": 35.9,
+    "sun_el_deg": 38.0,
+    "bright_u": 0.5994,
+    "bright_v": 0.2896,
+    "bright_az_deg": 35.8,
+    "bright_el_deg": 37.9,
+    "zenith_rgb": [
+      0.117,
+      0.157,
+      0.229
+    ],
+    "horizon_rgb": [
+      0.43,
+      0.46,
+      0.486
+    ],
+    "mean_rgb": [
+      0.445,
+      0.463,
+      0.488
+    ],
+    "max_lum": 45286.3
+  },
+  "kloofendal_48d_partly_cloudy_puresky": {
+    "sun_u": 0.595,
+    "sun_v": 0.2338,
+    "sun_az_deg": 34.2,
+    "sun_el_deg": 47.9,
+    "bright_u": 0.595,
+    "bright_v": 0.2339,
+    "bright_az_deg": 34.2,
+    "bright_el_deg": 47.9,
+    "zenith_rgb": [
+      0.467,
+      0.516,
+      0.681
+    ],
+    "horizon_rgb": [
+      0.411,
+      0.462,
+      0.599
+    ],
+    "mean_rgb": [
+      0.584,
+      0.634,
+      0.758
+    ],
+    "max_lum": 74608.8
+  },
+  "kloofendal_overcast_puresky": {
+    "sun_u": 0.5915,
+    "sun_v": 0.3743,
+    "sun_az_deg": 32.9,
+    "sun_el_deg": 22.6,
+    "bright_u": 0.5818,
+    "bright_v": 0.3716,
+    "bright_az_deg": 29.4,
+    "bright_el_deg": 23.1,
+    "zenith_rgb": [
+      0.998,
+      1.137,
+      1.417
+    ],
+    "horizon_rgb": [
+      0.783,
+      0.833,
+      0.935
+    ],
+    "mean_rgb": [
+      0.833,
+      0.89,
+      1.0
+    ],
+    "max_lum": 6.0
+  },
+  "kloppenheim_06_puresky": {
+    "sun_u": 0.5888,
+    "sun_v": 0.4266,
+    "sun_az_deg": 32.0,
+    "sun_el_deg": 13.2,
+    "bright_u": 0.6118,
+    "bright_v": 0.4741,
+    "bright_az_deg": 40.3,
+    "bright_el_deg": 4.7,
+    "zenith_rgb": [
+      0.253,
+      0.389,
+      0.648
+    ],
+    "horizon_rgb": [
+      1.062,
+      1.002,
+      0.985
+    ],
+    "mean_rgb": [
+      0.494,
+      0.568,
+      0.754
+    ],
+    "max_lum": 46.2
+  }
+}

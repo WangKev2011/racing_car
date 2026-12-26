@@ -1,0 +1,18 @@
+﻿{
+  "id": "corrugated_iron",
+  "name": "Corrugated Iron",
+  "authors": {
+    "Jenelle van Heerden": "Processing",
+    "Dimitrios Savva": "Photography"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/corrugated_iron",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "corrugated_iron_diffuse_2k.jpg",
+    "nor_dx": "corrugated_iron_nor_dx_2k.jpg",
+    "arm": "corrugated_iron_arm_2k.jpg",
+    "Rough": "corrugated_iron_rough_2k.jpg",
+    "AO": "corrugated_iron_ao_2k.jpg"
+  }
+}

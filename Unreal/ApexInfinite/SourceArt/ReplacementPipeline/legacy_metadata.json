@@ -1,0 +1,220 @@
+{
+  "id": "legacy",
+  "display_name": "Lamborghini V12 Vision Gran Turismo",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/future-is-our-legacy/source/FUTUR IS LEGACY.blend",
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/legacy.glb",
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0.0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.0985,
+    "length_z": 4.8,
+    "height_y": 0.9713,
+    "wheelbase_m": 2.7455,
+    "front_track_m": 1.6519,
+    "rear_track_m": 1.7601,
+    "applied_uniform_scale_from_blend": 1.12552
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.0492,
+      0.0,
+      -2.4
+    ],
+    "max": [
+      1.0492,
+      0.9713,
+      2.4
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": null,
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Tire",
+      "Rim",
+      "BrakeRotor",
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "glass": [
+      "Glass_Canopy"
+    ],
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightEmissive"
+    ],
+    "all_materials": [
+      "BadgeWhite",
+      "BodyPaint",
+      "BrakeCaliper",
+      "BrakeRotor",
+      "CarbonWeave",
+      "Glass_Canopy",
+      "GoldAccent",
+      "HeadlightEmissive",
+      "Logo_LamborghiniCrest",
+      "MeshGrille",
+      "RimDarkAlloy",
+      "RimMachinedSilver",
+      "SidePodGlossBlack",
+      "TaillightEmissive",
+      "TireSidewall",
+      "TireTread",
+      "TricoloreGreen",
+      "TricoloreRed",
+      "TrimBlack",
+      "WheelCenterCap_Black",
+      "WheelCenterCap_Gold",
+      "WheelHubDetail"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.82593,
+        0.34169,
+        -1.27144
+      ],
+      "center_blender": [
+        -0.82593,
+        1.27144,
+        0.34169
+      ],
+      "radius_m": 0.34169,
+      "width_m": 0.27772,
+      "ground_contact_y_gltf": 0.0
+    },
+    "FR": {
+      "center_gltf": [
+        0.82593,
+        0.34169,
+        -1.27144
+      ],
+      "center_blender": [
+        0.82593,
+        1.27144,
+        0.34169
+      ],
+      "radius_m": 0.34169,
+      "width_m": 0.27772,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RL": {
+      "center_gltf": [
+        -0.88007,
+        0.36409,
+        1.47403
+      ],
+      "center_blender": [
+        -0.88007,
+        -1.47403,
+        0.36409
+      ],
+      "radius_m": 0.36409,
+      "width_m": 0.29592,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RR": {
+      "center_gltf": [
+        0.88007,
+        0.36409,
+        1.47403
+      ],
+      "center_blender": [
+        0.88007,
+        -1.47403,
+        0.36409
+      ],
+      "radius_m": 0.36409,
+      "width_m": 0.29592,
+      "ground_contact_y_gltf": 0.0
+    }
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0.0,
+      2.25,
+      6.25
+    ],
+    "hood": [
+      0.0,
+      0.78,
+      -0.98
+    ],
+    "cockpit": [
+      0.0,
+      0.84,
+      0.05
+    ],
+    "cinematic_offset": [
+      5.2,
+      3.0,
+      5.2
+    ],
+    "look_height": 0.62
+  },
+  "exhaust_tips_gltf": [
+    [
+      -0.36,
+      0.35,
+      2.12,
+      0.045
+    ],
+    [
+      -0.12,
+      0.35,
+      2.12,
+      0.045
+    ],
+    [
+      0.12,
+      0.35,
+      2.12,
+      0.045
+    ],
+    [
+      0.36,
+      0.35,
+      2.12,
+      0.045
+    ]
+  ],
+  "geometry_stats": {
+    "source_tris_evaluated": 666744,
+    "exported_tris": 223356,
+    "exported_verts": 202382,
+    "glb_size_bytes": 8668416,
+    "glb_size_mb": 8.267,
+    "embedded_images": 5
+  },
+  "textures_resolved": {
+    "CarbonWeave": "textures/Fabric004_4K_Colorcopie.jpeg (1024px JPEG embedded, darkened carbon tint)",
+    "GoldAccent/BrakeCaliper": "textures/TexturesCom_Paint_GoldFake_512_albedo.jpeg (512px JPEG embedded)",
+    "Logo_LamborghiniCrest": "textures/lamborghini_PNG10709.png (512px PNG with alpha embedded)",
+    "TireTread": "textures/tire1b_reflections2.jpeg (512px JPEG embedded, darkened rubber tint)",
+    "TireSidewall": "textures/WheelsGT_texture.png (1024px JPEG embedded, Pirelli P Zero sidewall)"
+  },
+  "limitations": [
+    "Source .blend contained an upside-down reflected Terzo Millennio car below Z=0 (chassis_carpaint02_LOD2), a 27.4 m mirror studio disc (Circle.005), a trophy/emblem object with a +17.06 m origin offset (Gran_Turismo_trophy.001), and 0-tri placeholders (Cube.001, wheelFR_tire_tires_LOD2); all were excluded, isolating only the upright Lamborghini V12 Vision Gran Turismo.",
+    "Source upright car measured ~4.265 units long (~0.863 units tall) facing -Y; rotated 180 deg Z to glTF -Z forward and uniformly scaled by ~1.1255 to real-world metric length 4.80 m (width 2.098 m, height 0.971 m, wheelbase 2.745 m).",
+    "Rear wheels (Circle.004) sat ~6.5 mm higher than front wheels in the source file; leveled vertically so all four tires contact ground y = 0.0 cleanly.",
+    "Source bare-metal brake rotor texture (TexturesCom_MetalBare0201_6_S.jpg) was not included in textures/; replaced with a clean brushed bare-metal PBR material (BrakeRotor).",
+    "Source model is a single-seat concept exterior with heavily tinted canopy glass and no modeled interior cockpit or steering wheel; Glass_Canopy uses glossy dark smoked tint."
+  ]
+}

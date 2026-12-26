@@ -1,0 +1,17 @@
+{
+  "id": "worn_asphalt",
+  "name": "Worn Asphalt",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/worn_asphalt",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "worn_asphalt_diffuse_2k.jpg",
+    "nor_dx": "worn_asphalt_nor_dx_2k.jpg",
+    "arm": "worn_asphalt_arm_2k.jpg",
+    "Rough": "worn_asphalt_rough_2k.jpg",
+    "AO": "worn_asphalt_ao_2k.jpg"
+  }
+}

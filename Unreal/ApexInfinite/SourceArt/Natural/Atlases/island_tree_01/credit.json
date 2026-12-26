@@ -1,0 +1,20 @@
+﻿{
+  "id": "island_tree_01",
+  "name": "Island Tree 01",
+  "authors": {
+    "Rob Tuytel": "scanning, processing",
+    "Rico Cilliers": "cleanup, processing"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/island_tree_01",
+  "resolution": "2k",
+  "maps": {
+    "leaves_diff": "island_tree_01_leaves_diff_2k.jpg",
+    "leaves_alpha": "island_tree_01_leaves_alpha_2k.jpg",
+    "leaves_nor_dx": "island_tree_01_leaves_nor_dx_2k.jpg",
+    "leaves_arm": "island_tree_01_leaves_arm_2k.jpg",
+    "branches_diff": "island_tree_01_branches_diff_2k.jpg",
+    "branches_nor_dx": "island_tree_01_branches_nor_dx_2k.jpg",
+    "branches_arm": "island_tree_01_branches_arm_2k.jpg"
+  }
+}

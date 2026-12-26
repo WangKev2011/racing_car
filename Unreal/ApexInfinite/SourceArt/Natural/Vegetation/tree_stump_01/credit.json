@@ -1,0 +1,17 @@
+{
+  "id": "tree_stump_01",
+  "name": "Tree Stump 01",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/tree_stump_01",
+  "resolution": "2k",
+  "gltf": "tree_stump_01_2k.gltf",
+  "include_urls": {
+    "tree_stump_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_stump_01/tree_stump_01.bin",
+    "textures/tree_stump_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_nor_gl_2k.jpg",
+    "textures/tree_stump_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_diff_2k.jpg",
+    "textures/tree_stump_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_arm_2k.jpg"
+  }
+}

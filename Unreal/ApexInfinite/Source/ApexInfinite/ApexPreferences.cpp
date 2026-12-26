@@ -1,5 +1,26 @@
 #include "ApexPreferences.h"
 #include "GameFramework/PlayerInput.h"
+#include "Misc/ConfigCacheIni.h"
+
+void UApexPreferences::PostInitProperties()
+{
+    Super::PostInitProperties();
+    // Migrate alongside the initial config load. UE may later reset its cached
+    // GameUserSettings file if an older profile lacks an engine version.
+    if (HasAnyFlags(RF_ClassDefaultObject) && GConfig && !GGameUserSettingsIni.IsEmpty())
+        if (const FConfigFile* Config=GConfig->FindConfigFile(GGameUserSettingsIni))
+            LoadRayTracingPreference(*Config);
+}
+
+void UApexPreferences::LoadRayTracingPreference(const FConfigFile& Config)
+{
+    const FString Section=GetClass()->GetPathName();
+    bRayReflections=true;
+    const bool bHasReflections=Config.GetBool(*Section,TEXT("bRayReflections"),bRayReflections);
+    // Only new profiles default to GI. Never infer GI from a legacy opt-in to reflections.
+    if(!Config.GetBool(*Section,TEXT("bRayLighting"),bRayLighting))
+        bRayLighting=!bHasReflections;
+}
 
 TConstArrayView<FApexBinding> UApexPreferences::Bindings()
 {
@@ -8,7 +29,6 @@ TConstArrayView<FApexBinding> UApexPreferences::Bindings()
         {"SteerLeft",TEXT("向左转"),EKeys::A,true},{"SteerRight",TEXT("向右转"),EKeys::D,true},
         {"Handbrake",TEXT("手刹"),EKeys::SpaceBar,true},{"Boost",TEXT("高速油门"),EKeys::LeftShift,true},
         {"Camera",TEXT("切换视角"),EKeys::C,false},{"NextCar",TEXT("切换车型"),EKeys::Tab,false},
-        {"SeasonBack",TEXT("上一季"),EKeys::Q,false},{"SeasonNext",TEXT("下一季"),EKeys::E,false},
         {"AutoDrive",TEXT("智能驾驶"),EKeys::F,false},{"ResetCar",TEXT("复位车辆"),EKeys::R,false},
         {"ToggleMute",TEXT("静音"),EKeys::M,false},{"PauseMenu",TEXT("暂停 / 继续"),EKeys::Escape,false}};
     return MakeArrayView(Keys);
@@ -16,8 +36,13 @@ TConstArrayView<FApexBinding> UApexPreferences::Bindings()
 
 FKey UApexPreferences::KeyFor(FName Name) const
 {
-    if(const FKey* Key=KeyOverrides.Find(Name); Key && Key->IsValid()) return *Key;
-    for(const auto& Binding : Bindings()) if(Binding.Name==Name) return Binding.DefaultKey;
+    // Ignore overrides for commands retired in older profiles.
+    for(const auto& Binding : Bindings())
+    {
+        if(Binding.Name!=Name) continue;
+        if(const FKey* Key=KeyOverrides.Find(Name); Key && Key->IsValid()) return *Key;
+        return Binding.DefaultKey;
+    }
     return EKeys::Invalid;
 }
 

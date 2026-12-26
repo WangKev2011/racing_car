@@ -1,9 +1,11 @@
 #include "ApexGarageUI.h"
-#include "ApexSeasons.h"
+#include "ApexRegions.h"
 #include "ApexPreferences.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
+#include "Types/NavigationMetaData.h"
 #include "ApexCar.h"
 #include "ApexPlayerController.h"
 #include "Brushes/SlateColorBrush.h"
@@ -27,19 +29,135 @@ namespace
 FSlateFontInfo FontBold(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Bold", Size); }
 FSlateFontInfo FontRegular(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
 
+// Sits behind the garage controls. Pointer capture keeps a drag alive when
+// crossing the selector dock and automatically cancels on focus loss.
+class SApexOrbitSurface final : public SCompoundWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SApexOrbitSurface) {}
+        SLATE_ARGUMENT(TWeakObjectPtr<AApexPlayerController>, Controller)
+    SLATE_END_ARGS()
+    void Construct(const FArguments& Args)
+    {
+        Controller=Args._Controller;
+        SetCursor(EMouseCursor::GrabHand);
+        ChildSlot[SNew(SSpacer)];
+    }
+    virtual FReply OnMouseButtonDown(const FGeometry&,const FPointerEvent& E) override
+    {
+        if(E.GetEffectingButton()!=EKeys::LeftMouseButton) return FReply::Unhandled();
+        SetCursor(EMouseCursor::GrabHandClosed);
+        return FReply::Handled().CaptureMouse(AsShared());
+    }
+    virtual FReply OnMouseMove(const FGeometry& G,const FPointerEvent& E) override
+    {
+        if(!HasMouseCapture()) return FReply::Unhandled();
+        const FVector2D Delta=G.AbsoluteToLocal(E.GetScreenSpacePosition())-G.AbsoluteToLocal(E.GetLastScreenSpacePosition());
+        const FVector2D Size=G.GetLocalSize();
+        if(Controller.IsValid() && Size.X>0. && Size.Y>0. && !Delta.IsNearlyZero())
+            Controller->DragShowcase(Delta.X/Size.X,Delta.Y/Size.Y);
+        return FReply::Handled();
+    }
+    virtual FReply OnMouseButtonUp(const FGeometry&,const FPointerEvent& E) override
+    {
+        if(E.GetEffectingButton()!=EKeys::LeftMouseButton || !HasMouseCapture()) return FReply::Unhandled();
+        return FReply::Handled().ReleaseMouseCapture();
+    }
+    virtual void OnMouseCaptureLost(const FCaptureLostEvent& E) override
+    {
+        SetCursor(EMouseCursor::GrabHand);
+        SCompoundWidget::OnMouseCaptureLost(E);
+    }
+    virtual FReply OnMouseButtonDoubleClick(const FGeometry&,const FPointerEvent& E) override
+    {
+        if(E.GetEffectingButton()!=EKeys::LeftMouseButton) return FReply::Unhandled();
+        if(Controller.IsValid()) Controller->ResetShowcase();
+        return FReply::Handled();
+    }
+private:
+    TWeakObjectPtr<AApexPlayerController> Controller;
+};
+
+bool IsEditingMenuText(const FKeyEvent& Event)
+{
+    // SEditableTextBox forwards focus to its inner SEditableText.
+    static const FName EditableTextType(TEXT("SEditableText"));
+    const auto Focused = FSlateApplication::Get().GetUserFocusedWidget(Event.GetUserIndex());
+    return Focused && Focused->GetType() == EditableTextType;
+}
+
 const FLinearColor ColTextMain(0.96f, 0.97f, 0.99f, 1.f);
 const FLinearColor ColTextSub(0.72f, 0.77f, 0.84f, 0.92f);
 const FLinearColor ColTextMuted(0.54f, 0.60f, 0.68f, 0.86f);
 const FLinearColor ColAccent(1.0f, 0.56f, 0.14f, 1.f);
 const FLinearColor ColDarkInk(0.05f, 0.06f, 0.08f, 1.f);
 
-constexpr float CarTabW = 86.f;
-constexpr float CarTabH = 34.f;
+constexpr float CarTabW = 150.f;
+constexpr float CarTabH = 38.f;
 constexpr float CarTabGap = 4.f;
+constexpr int32 CarTabCount = ApexTune::CarCount;
+constexpr int32 CarColumns = 4;
+FVector2f CarCell(int32 Index)
+{
+    return FVector2f(float(Index % CarColumns),float(Index / CarColumns));
+}
 
 constexpr float SwatchSlotSize = 30.f;
 constexpr float SwatchDotSize = 20.f;
 constexpr float SwatchSlotGap = 6.f;
+
+TSharedRef<STextBlock> MakeLabel(const FString& Text, const FSlateFontInfo& Font, FLinearColor Color)
+{
+    return SNew(STextBlock).Text(FText::FromString(Text)).Font(Font).ColorAndOpacity(Color);
+}
+
+// An unset dimension lets the box stretch along that axis.
+TSharedRef<SBox> MakeBar(const FSlateBrush* Brush, FOptionalSize Width, FOptionalSize Height)
+{
+    return SNew(SBox).WidthOverride(Width).HeightOverride(Height)
+        [ SNew(SBorder).BorderImage(Brush) ];
+}
+
+TSharedRef<SHorizontalBox> MakeAccentHeading(const FSlateBrush* Brush, float BarWidth, TSharedRef<SWidget> Title)
+{
+    return SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
+        [ MakeBar(Brush, BarWidth, 3.f) ]
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+        [ Title ];
+}
+
+template <typename ActionType>
+FOnClicked ControllerClick(TWeakObjectPtr<AApexPlayerController> Controller, ActionType Action)
+{
+    return FOnClicked::CreateLambda([Controller, Action]
+    {
+        if (AApexPlayerController* PC = Controller.Get())
+        {
+            Action(*PC);
+        }
+        return FReply::Handled();
+    });
+}
+
+TSharedRef<SButton> MakeTextButton(const FButtonStyle* Style, const TCHAR* Label, FOnClicked Click,
+    int32 FontSize = 11, FLinearColor Color = ColTextMain)
+{
+    return SNew(SButton).ButtonStyle(Style).OnClicked(Click)
+        [ MakeLabel(Label, FontBold(FontSize), Color) ];
+}
+
+FOnClicked ModalClick(TWeakObjectPtr<AApexPlayerController> Controller, EApexMenuModal Modal)
+{
+    return ControllerClick(Controller, [Modal](AApexPlayerController& PC) { PC.SetActiveModal(Modal); });
+}
+}
+
+TSharedRef<SButton> SApexMenuOverlay::TuneButton(const TCHAR* Label,
+    TFunction<void(AApexPlayerController&)> Action, bool bPrimary)
+{
+    return MakeTextButton(bPrimary ? PrimaryCtaStyle.Get() : PillButtonStyle.Get(), Label,
+        ControllerClick(Controller, MoveTemp(Action)), 11, bPrimary ? ColDarkInk : ColTextMain);
 }
 
 TWeakPtr<SApexMenuOverlay> SApexMenuOverlay::ActiveOverlay;
@@ -86,7 +204,7 @@ bool SApexMenuOverlay::GetSwatchCenterDelta(int32 SwatchIndex, FVector2f& OutDel
 
 bool SApexMenuOverlay::GetCarHighlightCenterDelta(int32 CarIndex, FVector2f& OutDeltaPx) const
 {
-    if (CarIndex < 0 || CarIndex >= 3) return false;
+    if (CarIndex < 0 || CarIndex >= CarTabCount) return false;
     if (!CarGlideHighlight.IsValid() || !CarTabWidgets[CarIndex].IsValid()) return false;
 
     const FGeometry& HighlightGeo = CarGlideHighlight->GetTickSpaceGeometry();
@@ -132,6 +250,29 @@ bool SApexMenuOverlay::ArePauseControlsReady() const
         if (Size.X < 36.f || Size.Y < 24.f) return false;
     }
     return true;
+}
+
+namespace
+{
+struct FButtonColors
+{
+    FLinearColor Fill;
+    FLinearColor Outline;
+    float OutlineWidth;
+};
+
+TSharedRef<FButtonStyle> MakeRoundedButtonStyle(float Radius, FMargin Padding, FMargin PressedPadding,
+    FButtonColors Normal, FButtonColors Hovered, FButtonColors Pressed)
+{
+    const auto Brush = [Radius](FButtonColors Colors)
+    {
+        return FSlateRoundedBoxBrush(Colors.Fill, Radius, Colors.Outline, Colors.OutlineWidth);
+    };
+    const auto Style = MakeShared<FButtonStyle>();
+    Style->SetNormal(Brush(Normal)).SetHovered(Brush(Hovered)).SetPressed(Brush(Pressed));
+    Style->SetNormalPadding(Padding).SetPressedPadding(PressedPadding);
+    return Style;
+}
 }
 
 void SApexMenuOverlay::InitStyles()
@@ -187,110 +328,46 @@ void SApexMenuOverlay::InitStyles()
         FLinearColor(0.05f, 0.06f, 0.09f, 0.16f), 4.f,
         FLinearColor(0.05f, 0.06f, 0.09f, 0.30f), 1.f);
 
-    PillButtonStyle = MakeShared<FButtonStyle>();
-    PillButtonStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(0.045f, 0.058f, 0.084f, 0.68f), 18.f,
-        FLinearColor(1.f, 1.f, 1.f, 0.18f), 1.1f));
-    PillButtonStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(0.11f, 0.14f, 0.20f, 0.86f), 18.f,
-        FLinearColor(1.f, 1.f, 1.f, 0.40f), 1.2f));
-    PillButtonStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(0.07f, 0.09f, 0.13f, 0.94f), 18.f,
-        FLinearColor(1.f, 0.58f, 0.16f, 0.70f), 1.2f));
-    PillButtonStyle->SetNormalPadding(FMargin(14.f, 8.f));
-    PillButtonStyle->SetPressedPadding(FMargin(14.f, 9.f, 14.f, 7.f));
+    PillButtonStyle = MakeRoundedButtonStyle(18.f, FMargin(14.f, 8.f), FMargin(14.f, 9.f, 14.f, 7.f),
+        { { 0.045f, 0.058f, 0.084f, 0.68f }, { 1.f, 1.f, 1.f, 0.18f }, 1.1f },
+        { { 0.11f, 0.14f, 0.20f, 0.86f }, { 1.f, 1.f, 1.f, 0.40f }, 1.2f },
+        { { 0.07f, 0.09f, 0.13f, 0.94f }, { 1.f, 0.58f, 0.16f, 0.70f }, 1.2f });
 
-    ActivePillButtonStyle = MakeShared<FButtonStyle>();
-    ActivePillButtonStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.20f), 18.f,
-        FLinearColor(1.f, 0.88f, 0.72f, 0.78f), 1.4f));
-    ActivePillButtonStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.28f), 18.f,
-        FLinearColor(1.f, 0.92f, 0.80f, 0.92f), 1.5f));
-    ActivePillButtonStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.24f), 18.f,
-        FLinearColor(1.f, 0.78f, 0.52f, 0.95f), 1.4f));
-    ActivePillButtonStyle->SetNormalPadding(FMargin(14.f, 8.f));
-    ActivePillButtonStyle->SetPressedPadding(FMargin(14.f, 9.f, 14.f, 7.f));
+    ActivePillButtonStyle = MakeRoundedButtonStyle(18.f, FMargin(14.f, 8.f), FMargin(14.f, 9.f, 14.f, 7.f),
+        { { 1.f, 1.f, 1.f, 0.20f }, { 1.f, 0.88f, 0.72f, 0.78f }, 1.4f },
+        { { 1.f, 1.f, 1.f, 0.28f }, { 1.f, 0.92f, 0.80f, 0.92f }, 1.5f },
+        { { 1.f, 1.f, 1.f, 0.24f }, { 1.f, 0.78f, 0.52f, 0.95f }, 1.4f });
 
-    MutedPillButtonStyle = MakeShared<FButtonStyle>();
-    MutedPillButtonStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(0.68f, 0.12f, 0.14f, 0.40f), 18.f,
-        FLinearColor(0.98f, 0.34f, 0.34f, 0.85f), 1.4f));
-    MutedPillButtonStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(0.76f, 0.16f, 0.18f, 0.50f), 18.f,
-        FLinearColor(1.f, 0.42f, 0.42f, 0.95f), 1.4f));
-    MutedPillButtonStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(0.58f, 0.10f, 0.12f, 0.54f), 18.f,
-        FLinearColor(0.98f, 0.34f, 0.34f, 0.95f), 1.4f));
-    MutedPillButtonStyle->SetNormalPadding(FMargin(14.f, 8.f));
-    MutedPillButtonStyle->SetPressedPadding(FMargin(14.f, 9.f, 14.f, 7.f));
+    MutedPillButtonStyle = MakeRoundedButtonStyle(18.f, FMargin(14.f, 8.f), FMargin(14.f, 9.f, 14.f, 7.f),
+        { { 0.68f, 0.12f, 0.14f, 0.40f }, { 0.98f, 0.34f, 0.34f, 0.85f }, 1.4f },
+        { { 0.76f, 0.16f, 0.18f, 0.50f }, { 1.f, 0.42f, 0.42f, 0.95f }, 1.4f },
+        { { 0.58f, 0.10f, 0.12f, 0.54f }, { 0.98f, 0.34f, 0.34f, 0.95f }, 1.4f });
 
-    PrimaryCtaStyle = MakeShared<FButtonStyle>();
-    PrimaryCtaStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(0.97f, 0.98f, 1.0f, 0.95f), 20.f,
-        FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f));
-    PrimaryCtaStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(1.0f, 0.74f, 0.30f, 1.0f), 20.f,
-        FLinearColor(1.f, 0.86f, 0.56f, 1.f), 1.2f));
-    PrimaryCtaStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(0.94f, 0.52f, 0.12f, 1.0f), 20.f,
-        FLinearColor(1.f, 0.70f, 0.34f, 1.f), 1.2f));
-    PrimaryCtaStyle->SetNormalPadding(FMargin(24.f, 10.f));
-    PrimaryCtaStyle->SetPressedPadding(FMargin(24.f, 11.f, 24.f, 9.f));
+    PrimaryCtaStyle = MakeRoundedButtonStyle(20.f, FMargin(24.f, 10.f), FMargin(24.f, 11.f, 24.f, 9.f),
+        { { 0.97f, 0.98f, 1.0f, 0.95f }, { 1.f, 1.f, 1.f, 1.f }, 1.f },
+        { { 1.0f, 0.74f, 0.30f, 1.0f }, { 1.f, 0.86f, 0.56f, 1.f }, 1.2f },
+        { { 0.94f, 0.52f, 0.12f, 1.0f }, { 1.f, 0.70f, 0.34f, 1.f }, 1.2f });
 
     // Refined sharp-cornered editorial Pause action rows (clearly distinct from old centered gray pills)
-    PausePrimaryRowStyle = MakeShared<FButtonStyle>();
-    PausePrimaryRowStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(0.96f, 0.97f, 0.99f, 0.97f), 8.f,
-        FLinearColor(1.f, 1.f, 1.f, 1.f), 1.f));
-    PausePrimaryRowStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(1.0f, 0.78f, 0.36f, 1.0f), 8.f,
-        FLinearColor(1.f, 0.88f, 0.62f, 1.f), 1.2f));
-    PausePrimaryRowStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(0.95f, 0.56f, 0.16f, 1.0f), 8.f,
-        FLinearColor(1.f, 0.72f, 0.36f, 1.f), 1.2f));
-    PausePrimaryRowStyle->SetNormalPadding(FMargin(0.f));
-    PausePrimaryRowStyle->SetPressedPadding(FMargin(0.f));
+    PausePrimaryRowStyle = MakeRoundedButtonStyle(8.f, FMargin(0.f), FMargin(0.f),
+        { { 0.96f, 0.97f, 0.99f, 0.97f }, { 1.f, 1.f, 1.f, 1.f }, 1.f },
+        { { 1.0f, 0.78f, 0.36f, 1.0f }, { 1.f, 0.88f, 0.62f, 1.f }, 1.2f },
+        { { 0.95f, 0.56f, 0.16f, 1.0f }, { 1.f, 0.72f, 0.36f, 1.f }, 1.2f });
 
-    PauseSecondaryRowStyle = MakeShared<FButtonStyle>();
-    PauseSecondaryRowStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.055f), 8.f,
-        FLinearColor(1.f, 1.f, 1.f, 0.18f), 1.1f));
-    PauseSecondaryRowStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.12f), 8.f,
-        FLinearColor(1.f, 0.62f, 0.18f, 0.72f), 1.3f));
-    PauseSecondaryRowStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 0.56f, 0.14f, 0.20f), 8.f,
-        FLinearColor(1.f, 0.62f, 0.18f, 0.92f), 1.3f));
-    PauseSecondaryRowStyle->SetNormalPadding(FMargin(0.f));
-    PauseSecondaryRowStyle->SetPressedPadding(FMargin(0.f));
+    PauseSecondaryRowStyle = MakeRoundedButtonStyle(8.f, FMargin(0.f), FMargin(0.f),
+        { { 1.f, 1.f, 1.f, 0.055f }, { 1.f, 1.f, 1.f, 0.18f }, 1.1f },
+        { { 1.f, 1.f, 1.f, 0.12f }, { 1.f, 0.62f, 0.18f, 0.72f }, 1.3f },
+        { { 1.f, 0.56f, 0.14f, 0.20f }, { 1.f, 0.62f, 0.18f, 0.92f }, 1.3f });
 
-    PauseUtilityRowStyle = MakeShared<FButtonStyle>();
-    PauseUtilityRowStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.035f), 7.f,
-        FLinearColor(1.f, 1.f, 1.f, 0.12f), 1.f));
-    PauseUtilityRowStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 1.f, 1.f, 0.10f), 7.f,
-        FLinearColor(1.f, 1.f, 1.f, 0.34f), 1.1f));
-    PauseUtilityRowStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(1.f, 0.56f, 0.14f, 0.18f), 7.f,
-        FLinearColor(1.f, 0.58f, 0.16f, 0.65f), 1.1f));
-    PauseUtilityRowStyle->SetNormalPadding(FMargin(10.f, 10.f));
-    PauseUtilityRowStyle->SetPressedPadding(FMargin(10.f, 11.f, 10.f, 9.f));
+    PauseUtilityRowStyle = MakeRoundedButtonStyle(7.f, FMargin(10.f, 10.f), FMargin(10.f, 11.f, 10.f, 9.f),
+        { { 1.f, 1.f, 1.f, 0.035f }, { 1.f, 1.f, 1.f, 0.12f }, 1.f },
+        { { 1.f, 1.f, 1.f, 0.10f }, { 1.f, 1.f, 1.f, 0.34f }, 1.1f },
+        { { 1.f, 0.56f, 0.14f, 0.18f }, { 1.f, 0.58f, 0.16f, 0.65f }, 1.1f });
 
-    PauseMutedRowStyle = MakeShared<FButtonStyle>();
-    PauseMutedRowStyle->SetNormal(FSlateRoundedBoxBrush(
-        FLinearColor(0.72f, 0.14f, 0.14f, 0.34f), 7.f,
-        FLinearColor(0.98f, 0.36f, 0.32f, 0.78f), 1.2f));
-    PauseMutedRowStyle->SetHovered(FSlateRoundedBoxBrush(
-        FLinearColor(0.80f, 0.18f, 0.18f, 0.44f), 7.f,
-        FLinearColor(1.f, 0.44f, 0.40f, 0.92f), 1.2f));
-    PauseMutedRowStyle->SetPressed(FSlateRoundedBoxBrush(
-        FLinearColor(0.62f, 0.12f, 0.12f, 0.48f), 7.f,
-        FLinearColor(0.98f, 0.36f, 0.32f, 0.92f), 1.2f));
-    PauseMutedRowStyle->SetNormalPadding(FMargin(10.f, 10.f));
-    PauseMutedRowStyle->SetPressedPadding(FMargin(10.f, 11.f, 10.f, 9.f));
+    PauseMutedRowStyle = MakeRoundedButtonStyle(7.f, FMargin(10.f, 10.f), FMargin(10.f, 11.f, 10.f, 9.f),
+        { { 0.72f, 0.14f, 0.14f, 0.34f }, { 0.98f, 0.36f, 0.32f, 0.78f }, 1.2f },
+        { { 0.80f, 0.18f, 0.18f, 0.44f }, { 1.f, 0.44f, 0.40f, 0.92f }, 1.2f },
+        { { 0.62f, 0.12f, 0.12f, 0.48f }, { 0.98f, 0.36f, 0.32f, 0.92f }, 1.2f });
 
     SwatchButtonStyle = MakeShared<FButtonStyle>();
     SwatchButtonStyle->SetNormal(FSlateNoResource());
@@ -319,28 +396,24 @@ void SApexMenuOverlay::Construct(const FArguments& InArgs)
     ChildSlot
     [
         SNew(SOverlay)
-        + SOverlay::Slot()
-        [
-            BuildGarageLayer()
-        ]
-        + SOverlay::Slot()
-        [
-            BuildHoverKeyGuide()
-        ]
-        + SOverlay::Slot()
-        [
-            BuildPauseLayer()
-        ]
-        + SOverlay::Slot()
-        [
-            BuildHelpModal()
-        ]
-        + SOverlay::Slot()
-        [
-            BuildSettingsModal()
-        ]
+        + SOverlay::Slot() [ BuildGarageLayer() ]
+        + SOverlay::Slot() [ BuildHoverKeyGuide() ]
+        + SOverlay::Slot() [ BuildPauseLayer() ]
+        + SOverlay::Slot() [ BuildHelpModal() ]
+        + SOverlay::Slot() [ BuildSettingsModal() ]
+        + SOverlay::Slot() [ BuildTuneEditor(true) ]
+        + SOverlay::Slot() [ BuildTuneEditor(false) ]
+        + SOverlay::Slot() [ BuildTunePrompt() ]
     ];
 
+    // Keep keyboard and gamepad navigation inside the visible menu.
+    const auto Navigation = MakeShared<FNavigationMetaData>();
+    for (const auto Direction : { EUINavigation::Next, EUINavigation::Previous, EUINavigation::Left,
+        EUINavigation::Right, EUINavigation::Up, EUINavigation::Down })
+    {
+        Navigation->SetNavigationWrap(Direction);
+    }
+    AddMetadata(Navigation);
     ActiveOverlay = StaticCastSharedRef<SApexMenuOverlay>(AsShared());
 }
 
@@ -351,56 +424,56 @@ void SApexMenuOverlay::Tick(const FGeometry& AllottedGeometry, const double InCu
     const AApexPlayerController* PC = Controller.Get();
     if (!PC) return;
 
+    const EApexMenuModal Modal = PC->GetActiveModal();
+    const bool bPrompt = PC->IsTunePromptOpen();
+    if (Modal != LastFocusModal || bPrompt != bLastPromptOpen)
+    {
+        LastFocusModal = Modal;
+        bLastPromptOpen = bPrompt;
+        if (PC->GetPlayState() != EApexPlayState::Driving)
+        {
+            TSharedRef<SWidget> Target = bPrompt ? PromptCancelButton.ToSharedRef() : AsShared();
+            FSlateApplication::Get().SetKeyboardFocus(Target, EFocusCause::SetDirectly);
+        }
+    }
+
     const float Dt = FMath::Clamp(InDeltaTime, 0.f, 0.05f);
     if(PC->GetActiveModal()!=EApexMenuModal::Settings)
     {
         ListeningFor=NAME_None;
         BindingMessage.Reset();
     }
-    const int32 TargetCar = FMath::Clamp(PC->GetSelectedCarIndex(), 0, 2);
+    const int32 TargetCar = FMath::Clamp(PC->GetSelectedCarIndex(), 0, CarTabCount - 1);
 
     if (!bGlideInitialized)
     {
         bGlideInitialized = true;
-        CarGlidePos = float(TargetCar);
-        CarGlideVel = 0.f;
+        CarGlidePos = CarCell(TargetCar);
+        CarGlideVel = FVector2f::ZeroVector;
     }
     else
     {
         // Critically-damped spring glide for the liquid glass vehicle selector capsule
-        const float CarDiff = float(TargetCar) - CarGlidePos;
-        const float CarAccel = CarDiff * 240.f - CarGlideVel * 26.f;
+        const FVector2f CarDiff = CarCell(TargetCar) - CarGlidePos;
+        const FVector2f CarAccel = CarDiff * 240.f - CarGlideVel * 26.f;
         CarGlideVel += CarAccel * Dt;
         CarGlidePos += CarGlideVel * Dt;
-        if (FMath::Abs(CarDiff) < 0.002f && FMath::Abs(CarGlideVel) < 0.01f)
+        if (CarDiff.Size() < 0.002f && CarGlideVel.Size() < 0.01f)
         {
-            CarGlidePos = float(TargetCar);
-            CarGlideVel = 0.f;
+            CarGlidePos = CarCell(TargetCar);
+            CarGlideVel = FVector2f::ZeroVector;
         }
     }
 
     if (CarGlideHighlight.IsValid())
     {
-        // Anchor gliding vehicle highlight to real measured slot layout when available.
-        float GlideX = CarGlidePos * (CarTabW + CarTabGap);
-        if (CarTrackOverlay.IsValid() && CarTabWidgets[0].IsValid() && CarTabWidgets[2].IsValid())
-        {
-            const FGeometry& TrackGeo = CarTrackOverlay->GetTickSpaceGeometry();
-            const FGeometry& FirstGeo = CarTabWidgets[0]->GetTickSpaceGeometry();
-            const FGeometry& LastGeo = CarTabWidgets[2]->GetTickSpaceGeometry();
-            if (FirstGeo.GetAbsoluteSize().X > 1.f && LastGeo.GetAbsoluteSize().X > 1.f)
-            {
-                const float X0 = float(TrackGeo.AbsoluteToLocal(FirstGeo.GetAbsolutePosition()).X);
-                const float X2 = float(TrackGeo.AbsoluteToLocal(LastGeo.GetAbsolutePosition()).X);
-                GlideX = X0 + (X2 - X0) * (CarGlidePos * 0.5f);
-            }
-        }
-
-        const float Speed = FMath::Abs(CarGlideVel);
+        // Each row has fixed-size cells. Work in local Slate units at any DPI.
+        const FVector2f Offset(CarGlidePos.X * (CarTabW + CarTabGap), CarGlidePos.Y * (CarTabH + CarTabGap));
+        const float Speed = CarGlideVel.Size();
         const float StretchX = 1.f + FMath::Min(0.18f, Speed * 0.022f);
         const float StretchY = 1.f - FMath::Min(0.06f, Speed * 0.007f);
         CarGlideHighlight->SetRenderTransform(
-            TOptional<FSlateRenderTransform>(FSlateRenderTransform(FScale2f(StretchX, StretchY), FVector2f(GlideX, 0.f))));
+            TOptional<FSlateRenderTransform>(FSlateRenderTransform(FScale2f(StretchX, StretchY), Offset)));
     }
 
     // Compact hover key guide with automatic dismissal (grace timer on leave + max dwell auto-dismiss)
@@ -456,26 +529,40 @@ void SApexMenuOverlay::Tick(const FGeometry& AllottedGeometry, const double InCu
 
 FReply SApexMenuOverlay::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
+    // The field already handled text editing and navigation. Consume leftover
+    // keys here so a rebound pause or mute shortcut cannot reach the game.
+    if (IsEditingMenuText(InKeyEvent)) return FReply::Handled();
     AApexPlayerController* PC = Controller.Get();
     if (!PC) return FReply::Unhandled();
 
     const FKey Key = InKeyEvent.GetKey();
     const auto* Prefs=GetDefault<UApexPreferences>();
+    if (Key==Prefs->KeyFor("ToggleMute"))
+    {
+        PC->ToggleMute();
+        return FReply::Handled();
+    }
+    const EApexMenuModal Modal = PC->GetActiveModal();
+    if (PC->IsTunePromptOpen() || Modal == EApexMenuModal::Workshop || Modal == EApexMenuModal::PreDrive)
+    {
+        if (!PC->IsTunePromptOpen() && Modal == EApexMenuModal::PreDrive && HasKeyboardFocus()
+            && Key == EKeys::Enter && !InKeyEvent.IsRepeat())
+        {
+            PC->ConfirmDrive();
+        }
+        const FReply Navigation = SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+        return Navigation.IsEventHandled() ? Navigation : FReply::Handled();
+    }
     if (Key == EKeys::Escape || Key==Prefs->KeyFor("PauseMenu"))
     {
         PC->HandlePauseOrBack();
         return FReply::Handled();
     }
-    if ((Key == EKeys::Enter || Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey())
+    if (Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey()
         && PC->GetPlayState() == EApexPlayState::Garage
         && PC->GetActiveModal() == EApexMenuModal::None)
     {
-        PC->StartDriving();
-        return FReply::Handled();
-    }
-    if (Key==Prefs->KeyFor("ToggleMute"))
-    {
-        PC->ToggleMute();
+        if (!InKeyEvent.IsRepeat()) PC->RequestDrive();
         return FReply::Handled();
     }
     return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
@@ -483,7 +570,36 @@ FReply SApexMenuOverlay::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 
 FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
+    if (IsEditingMenuText(Event)) return FReply::Unhandled();
     auto* PC=Controller.Get();
+    if (PC)
+    {
+        const FKey Key = Event.GetKey();
+        const bool bAccept = Key == EKeys::Enter || Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey();
+        const bool bBack = Key == EKeys::Escape || Key == EKeys::Virtual_Gamepad_Back.GetVirtualKey()
+            || Key == GetDefault<UApexPreferences>()->KeyFor("PauseMenu");
+        const bool bEditor = PC->GetActiveModal() == EApexMenuModal::Workshop || PC->GetActiveModal() == EApexMenuModal::PreDrive;
+        if ((PC->IsTunePromptOpen() || bEditor) && bBack)
+        {
+            if (Event.IsRepeat()) return FReply::Handled();
+            if (PC->IsTunePromptOpen()) PC->ResolveTunePrompt(2);
+            else PC->CloseTuneEditor();
+            return FReply::Handled().SetUserFocus(SharedThis(this));
+        }
+        if (Key == EKeys::Enter && PC->GetPlayState() == EApexPlayState::Garage
+            && PC->GetActiveModal() == EApexMenuModal::None && !PC->IsTunePromptOpen())
+        {
+            if (!Event.IsRepeat()) PC->RequestDrive();
+            return FReply::Handled().SetUserFocus(SharedThis(this));
+        }
+        if (bAccept && (bEditor || PC->IsTunePromptOpen())
+            && (PC->GetActiveModal() != LastFocusModal || PC->IsTunePromptOpen() != bLastPromptOpen))
+        {
+            // A click changed panels before the next focus update.
+            return FReply::Handled();
+        }
+        if (Event.IsRepeat() && (bAccept || (bBack && ListeningFor.IsNone()))) return FReply::Handled();
+    }
     if(!PC || PC->GetActiveModal()!=EApexMenuModal::Settings || ListeningFor.IsNone())
         return SCompoundWidget::OnPreviewKeyDown(Geometry,Event);
     if(Event.IsRepeat()) return FReply::Handled();
@@ -504,20 +620,19 @@ FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEv
     return FReply::Handled();
 }
 
-TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
+TSharedRef<SWidget> SApexMenuOverlay::BuildCarSelector()
 {
-    // Liquid Glass Car Selector Track (3 fixed-width tabs + continuous gliding capsule)
-    TSharedRef<SHorizontalBox> CarButtonsRow = SNew(SHorizontalBox);
-    static const TCHAR* ShortNames[] = {
-        TEXT("\u5170\u535A\u57FA\u5C3C"), // 兰博基尼
-        TEXT("\u5E15\u52A0\u5C3C"),       // 帕加尼
-        TEXT("\u5E03\u52A0\u8FEA"),       // 布加迪
-    };
-    for (int32 Idx = 0; Idx < 3; ++Idx)
+    TSharedRef<SVerticalBox> CarRows = SNew(SVerticalBox);
+    TSharedPtr<SHorizontalBox> CarButtonsRow;
+    for (int32 Idx = 0; Idx < CarTabCount; ++Idx)
     {
-        CarButtonsRow->AddSlot()
-        .AutoWidth()
-        .Padding(Idx == 0 ? FMargin(0.f) : FMargin(CarTabGap, 0.f, 0.f, 0.f))
+        if (Idx % CarColumns == 0)
+        {
+            CarRows->AddSlot().AutoHeight().Padding(0.f, Idx ? CarTabGap : 0.f, 0.f, 0.f)
+            [ SAssignNew(CarButtonsRow, SHorizontalBox) ];
+        }
+        CarButtonsRow->AddSlot().AutoWidth()
+        .Padding(Idx % CarColumns == 0 ? 0.f : CarTabGap, 0.f, 0.f, 0.f)
         [
             SAssignNew(CarTabWidgets[Idx], SBox)
             .WidthOverride(CarTabW)
@@ -528,21 +643,22 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                 .ContentPadding(FMargin(0.f))
                 .HAlign(HAlign_Center)
                 .VAlign(VAlign_Center)
-                .OnClicked_Lambda([this, Idx]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get())
-                    {
-                        PC->SelectCar(Idx);
-                    }
-                    return FReply::Handled();
-                })
+                .OnClicked(ControllerClick(Controller, [Idx](AApexPlayerController& PC) { PC.SelectCar(Idx); }))
                 [
                     SNew(STextBlock)
-                    .Text(FText::FromString(ShortNames[Idx]))
-                    .Font(FontBold(11))
+                    .Text_Lambda([this, Idx]()
+                    {
+                        const AApexPlayerController* PC = Controller.Get();
+                        if (!PC || !PC->GetCatalog().IsValidIndex(Idx)) return FText::GetEmpty();
+                        const FApexCarInfo& Car = PC->GetCatalog()[Idx];
+                        return FText::Format(FText::FromString(TEXT("{0}\n{1}")), Car.Brand, Car.Model);
+                    })
+                    .WrapTextAt(CarTabW - 8.f)
+                    .Justification(ETextJustify::Center)
+                    .Font(FontBold(9))
                     .ColorAndOpacity_Lambda([this, Idx]() -> FSlateColor
                     {
-                        const float Dist = FMath::Abs(CarGlidePos - float(Idx));
+                        const float Dist = (CarGlidePos - CarCell(Idx)).Size();
                         const float Weight = 1.f - FMath::Clamp(Dist, 0.f, 1.f);
                         return FSlateColor(FMath::Lerp(ColTextSub, ColTextMain, Weight));
                     })
@@ -551,7 +667,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
         ];
     }
 
-    TSharedRef<SWidget> LiquidCarSelector = SNew(SBorder)
+    return SNew(SBorder)
         .BorderImage(TrackBrush.Get())
         .Padding(FMargin(3.f))
         [
@@ -559,7 +675,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
             // Gliding Liquid Glass highlight capsule
             + SOverlay::Slot()
             .HAlign(HAlign_Left)
-            .VAlign(VAlign_Center)
+            .VAlign(VAlign_Top)
             [
                 SAssignNew(CarGlideHighlight, SBox)
                 .WidthOverride(CarTabW)
@@ -572,11 +688,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                     .HAlign(HAlign_Fill)
                     .VAlign(VAlign_Top)
                     [
-                        SNew(SBox)
-                        .HeightOverride(2.f)
-                        [
-                            SNew(SBorder).BorderImage(LiquidSpecBrush.Get())
-                        ]
+                        MakeBar(LiquidSpecBrush.Get(), FOptionalSize(), 2.f)
                     ]
                 ]
             ]
@@ -585,14 +697,15 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
             .HAlign(HAlign_Left)
             .VAlign(VAlign_Center)
             [
-                CarButtonsRow
+                CarRows
             ]
         ];
 
-    // Intrinsically centered per-button paint swatches:
-    // Each swatch uses zero button content padding and stacks its concentric outer ring
-    // and inner color dot inside a shared 30x30 HAlign_Center/VAlign_Center SOverlay so
-    // ring and dot centers are strictly identical across every swatch and DPI scale.
+}
+
+TSharedRef<SWidget> SApexMenuOverlay::BuildPaintSwatches()
+{
+    // The ring and paint dot share the same centered overlay at every DPI scale.
     TSharedRef<SHorizontalBox> SwatchButtonsRow = SNew(SHorizontalBox);
     for (int32 SwatchIdx = 0; SwatchIdx < 6; ++SwatchIdx)
     {
@@ -632,14 +745,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                     }
                     return FText::GetEmpty();
                 })
-                .OnClicked_Lambda([this, SwatchIdx]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get())
-                    {
-                        PC->SelectPaint(SwatchIdx);
-                    }
-                    return FReply::Handled();
-                })
+                .OnClicked(ControllerClick(Controller, [SwatchIdx](AApexPlayerController& PC) { PC.SelectPaint(SwatchIdx); }))
                 [
                     SNew(SOverlay)
                     // Concentric selection ring (selected outline vs subtle idle outline)
@@ -694,880 +800,525 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
             ]
         ];
     }
+    return SwatchButtonsRow;
+}
+
+TSharedRef<SButton> SApexMenuOverlay::MakeMuteButton(bool bPauseRail)
+{
+    const FButtonStyle* Idle = bPauseRail ? PauseUtilityRowStyle.Get() : PillButtonStyle.Get();
+    const FButtonStyle* Muted = bPauseRail ? PauseMutedRowStyle.Get() : MutedPillButtonStyle.Get();
+    return SNew(SButton).ButtonStyle(SwatchButtonStyle.Get()).ContentPadding(FMargin(0.f))
+        .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC) { PC.ToggleMute(); }))
+        [
+            SNew(SBorder).Padding(bPauseRail ? FMargin(10.f) : FMargin(14.f, 8.f))
+            .HAlign(bPauseRail ? HAlign_Center : HAlign_Fill)
+            .VAlign(bPauseRail ? VAlign_Center : VAlign_Fill)
+            .BorderImage_Lambda([this, Idle, Muted]() -> const FSlateBrush*
+            {
+                const AApexPlayerController* PC = Controller.Get();
+                return (PC && PC->IsAudioMuted()) ? &Muted->Normal : &Idle->Normal;
+            })
+            [
+                SNew(STextBlock).Font(FontBold(11)).ColorAndOpacity(ColTextMain)
+                .Text_Lambda([this]
+                {
+                    const AApexPlayerController* PC = Controller.Get();
+                    return FText::FromString((PC && PC->IsAudioMuted()) ? TEXT("已静音") : TEXT("静音"));
+                })
+            ]
+        ];
+}
+
+TSharedRef<SWidget> SApexMenuOverlay::BuildRegionSelector(bool bPauseRail)
+{
+    const auto Row = SNew(SHorizontalBox);
+    for (int32 I = 0; I < ApexRegions::Count; ++I)
+    {
+        const auto IsCurrent = [this, I]
+        {
+            return Controller.IsValid() && Controller->GetCurrentRegionIndex() == I;
+        };
+        const FString Distance = FString::Printf(TEXT("%.2f km"), AApexPlayerController::RegionEntryCm(I) * .00001);
+        Row->AddSlot().FillWidth(1.f).Padding(I ? 4.f : 0.f, 0.f, 0.f, 0.f)
+        [
+            SNew(SButton).ButtonStyle(PauseSecondaryRowStyle.Get())
+            .HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+            .OnClicked(ControllerClick(Controller, [I](AApexPlayerController& PC) { PC.SelectRegion(I); }))
+            [
+                SNew(SBorder).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                .BorderImage_Lambda([this, IsCurrent]() -> const FSlateBrush*
+                {
+                    return IsCurrent() ? &PausePrimaryRowStyle->Normal : &SwatchButtonStyle->Normal;
+                })
+                .Padding(FMargin(2.f, 6.f))
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    [
+                        SNew(STextBlock).Font(FontBold(bPauseRail ? 10 : 11))
+                        .Text(FText::FromString(ApexRegions::Name(I)))
+                        .ColorAndOpacity_Lambda([IsCurrent] { return FSlateColor(IsCurrent() ? ColDarkInk : ColTextMain); })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+                    [
+                        SNew(STextBlock).Font(FontRegular(9)).Text(FText::FromString(Distance))
+                        .ColorAndOpacity_Lambda([IsCurrent] { return FSlateColor(IsCurrent() ? ColDarkInk : ColTextSub); })
+                    ]
+                ]
+            ]
+        ];
+    }
+    return Row;
+}
+
+TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
+{
+    const auto Brand = SNew(STextBlock).Font(FontBold(12)).ColorAndOpacity(ColAccent)
+        .ShadowOffset(FVector2D(1.f, 1.f)).ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.7f))
+        .Text_Lambda([this]
+        {
+            const AApexPlayerController* PC = Controller.Get();
+            return PC ? PC->GetActiveCarInfo().Brand : FText::FromString(TEXT("BUGATTI"));
+        });
+    const auto Help = MakeTextButton(PillButtonStyle.Get(), TEXT("帮助"), FOnClicked::CreateLambda([this]
+    {
+        bHoverGuideOpen = false;
+        HoverGuideAlpha = 0.f;
+        if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::Help);
+        return FReply::Handled();
+    }));
+    GarageHelpButton = Help;
+
+    const auto DockDivider = [this] { return MakeBar(DividerBrush.Get(), 1.f, FOptionalSize()); };
 
     return SNew(SOverlay)
         .Visibility_Lambda([this]()
         {
             const AApexPlayerController* PC = Controller.Get();
-            return (PC && PC->GetPlayState() == EApexPlayState::Garage)
+            return (PC && PC->GetPlayState() == EApexPlayState::Garage && PC->GetActiveModal() == EApexMenuModal::None
+                && !PC->IsTunePromptOpen())
                 ? EVisibility::SelfHitTestInvisible
                 : EVisibility::Collapsed;
         })
 
-        // Clean Top-Left Brand + Model only
-        + SOverlay::Slot()
-        .HAlign(HAlign_Left)
-        .VAlign(VAlign_Top)
-        .Padding(FMargin(44.f, 36.f, 0.f, 0.f))
+        + SOverlay::Slot() [ SNew(SApexOrbitSurface).Controller(Controller) ]
+        + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(44.f, 36.f, 0.f, 0.f)
         [
             SNew(SVerticalBox)
-            + SVerticalBox::Slot()
-            .AutoHeight()
-            [
-                SNew(SHorizontalBox)
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Center)
-                .Padding(0.f, 0.f, 10.f, 0.f)
-                [
-                    SNew(SBox)
-                    .WidthOverride(24.f)
-                    .HeightOverride(3.f)
-                    [
-                        SNew(SBorder).BorderImage(AccentBarBrush.Get())
-                    ]
-                ]
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Center)
-                [
-                    SNew(STextBlock)
-                    .Text_Lambda([this]()
-                    {
-                        const AApexPlayerController* PC = Controller.Get();
-                        return PC ? PC->GetActiveCarInfo().Brand : FText::FromString(TEXT("LAMBORGHINI"));
-                    })
-                    .Font(FontBold(12))
-                    .ColorAndOpacity(ColAccent)
-                    .ShadowOffset(FVector2D(1.f, 1.f))
-                    .ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.7f))
-                ]
-            ]
-            + SVerticalBox::Slot()
-            .AutoHeight()
-            .Padding(0.f, 4.f, 0.f, 0.f)
+            + SVerticalBox::Slot().AutoHeight()
+            [ MakeAccentHeading(AccentBarBrush.Get(), 24.f, Brand) ]
+            + SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
             [
                 SNew(STextBlock)
                 .Text_Lambda([this]()
                 {
                     const AApexPlayerController* PC = Controller.Get();
-                    return PC ? PC->GetActiveCarInfo().Model : FText::FromString(TEXT("AVENTADOR SVJ"));
+                    return PC ? PC->GetActiveCarInfo().Model : FText::FromString(TEXT("DIVO"));
                 })
                 .Font(FontBold(38))
                 .ColorAndOpacity(ColTextMain)
                 .ShadowOffset(FVector2D(0.f, 2.f))
                 .ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.72f))
             ]
+            + SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
+            [ SNew(STextBlock).Text(FText::FromString(TEXT("拖拽环视 360°   ·   双击复位")))
+                .Font(FontBold(11)).ColorAndOpacity(ColTextMain)
+                .ShadowOffset(FVector2D(1.,1.)).ShadowColorAndOpacity(FLinearColor::Black) ]
         ]
 
-        // Clean Top-Right Utility Pills (Mute / Settings / Help [Hover + Click] / Exit)
-        + SOverlay::Slot()
-        .HAlign(HAlign_Right)
-        .VAlign(VAlign_Top)
-        .Padding(FMargin(0.f, 34.f, 40.f, 0.f))
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 34.f, 40.f, 0.f)
         [
             SNew(SHorizontalBox)
-            + SHorizontalBox::Slot()
-            .AutoWidth()
-            .Padding(0.f, 0.f, 8.f, 0.f)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+            [ MakeMuteButton(false) ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+            [ TuneButton(TEXT("改装"), [](AApexPlayerController& PC) { PC.OpenWorkshop(); }) ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+            [ MakeTextButton(PillButtonStyle.Get(), TEXT("设置"), ModalClick(Controller, EApexMenuModal::Settings)) ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+            [ Help ]
+            + SHorizontalBox::Slot().AutoWidth()
             [
-                SNew(SButton)
-                .ButtonStyle(SwatchButtonStyle.Get())
-                .ContentPadding(FMargin(0.f))
-                .OnClicked_Lambda([this]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->ToggleMute();
-                    return FReply::Handled();
-                })
-                [
-                    SNew(SBorder)
-                    .Padding(FMargin(14.f, 8.f))
-                    .BorderImage_Lambda([this]() -> const FSlateBrush*
-                    {
-                        const AApexPlayerController* PC = Controller.Get();
-                        return (PC && PC->IsAudioMuted()) ? &MutedPillButtonStyle->Normal : &PillButtonStyle->Normal;
-                    })
-                    [
-                        SNew(STextBlock)
-                        .Text_Lambda([this]()
-                        {
-                            const AApexPlayerController* PC = Controller.Get();
-                            return (PC && PC->IsAudioMuted())
-                                ? FText::FromString(TEXT("\u5DF2\u9759\u97F3")) // 已静音
-                                : FText::FromString(TEXT("\u9759\u97F3"));      // 静音
-                        })
-                        .Font(FontBold(11))
-                        .ColorAndOpacity(ColTextMain)
-                    ]
-                ]
-            ]
-            + SHorizontalBox::Slot()
-            .AutoWidth()
-            .Padding(0.f, 0.f, 8.f, 0.f)
-            [
-                SNew(SButton)
-                .ButtonStyle(PillButtonStyle.Get())
-                .OnClicked_Lambda([this]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::Settings);
-                    return FReply::Handled();
-                })
-                [
-                    SNew(STextBlock)
-                    .Text(FText::FromString(TEXT("\u8BBE\u7F6E"))) // 设置
-                    .Font(FontBold(11))
-                    .ColorAndOpacity(ColTextMain)
-                ]
-            ]
-            + SHorizontalBox::Slot()
-            .AutoWidth()
-            .Padding(0.f, 0.f, 8.f, 0.f)
-            [
-                SAssignNew(GarageHelpButton, SButton)
-                .ButtonStyle(PillButtonStyle.Get())
-                .OnClicked_Lambda([this]()
-                {
-                    bHoverGuideOpen = false;
-                    HoverGuideAlpha = 0.f;
-                    if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::Help);
-                    return FReply::Handled();
-                })
-                [
-                    SNew(STextBlock)
-                    .Text(FText::FromString(TEXT("\u5E2E\u52A9"))) // 帮助
-                    .Font(FontBold(11))
-                    .ColorAndOpacity(ColTextMain)
-                ]
-            ]
-            + SHorizontalBox::Slot()
-            .AutoWidth()
-            [
-                SNew(SButton)
-                .ButtonStyle(PillButtonStyle.Get())
-                .OnClicked_Lambda([this]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->QuitGame();
-                    return FReply::Handled();
-                })
-                [
-                    SNew(STextBlock)
-                    .Text(FText::FromString(TEXT("\u9000\u51FA"))) // 退出
-                    .Font(FontBold(11))
-                    .ColorAndOpacity(ColTextSub)
-                ]
+                MakeTextButton(PillButtonStyle.Get(), TEXT("退出"),
+                    ControllerClick(Controller, [](AApexPlayerController& PC) { PC.QuitGame(); }), 11, ColTextSub)
             ]
         ]
-
-        // Bottom Floating Liquid Glass Dock (Sliding Vehicle Selector | Centered Swatches | Start Drive)
-        + SOverlay::Slot()
-        .HAlign(HAlign_Center)
-        .VAlign(VAlign_Bottom)
-        .Padding(FMargin(24.f, 0.f, 24.f, 34.f))
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 84.f, 40.f, 0.f)
         [
-            SNew(SBorder)
-            .BorderImage(DockBrush.Get())
-            .Padding(FMargin(14.f, 10.f))
+            SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(8.f)
             [
                 SNew(SHorizontalBox)
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Center)
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 14.f, 0.f)
+                [ MakeLabel(TEXT("出发地"), FontBold(11), ColAccent) ]
+                + SHorizontalBox::Slot().AutoWidth()
+                [ SNew(SBox).WidthOverride(332.f) [ BuildRegionSelector(false) ] ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f, 0.f, 24.f, 34.f)
+        [
+            SNew(SBorder).BorderImage(DockBrush.Get()).Padding(FMargin(14.f, 10.f))
+            [
+                SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                [ BuildCarSelector() ]
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(14.f, 5.f)
+                [ DockDivider() ]
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                [ BuildPaintSwatches() ]
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(14.f, 5.f)
+                [ DockDivider() ]
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                 [
-                    LiquidCarSelector
-                ]
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Fill)
-                .Padding(14.f, 5.f)
-                [
-                    SNew(SBox)
-                    .WidthOverride(1.f)
-                    [
-                        SNew(SBorder).BorderImage(DividerBrush.Get())
-                    ]
-                ]
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Center)
-                [
-                    SwatchButtonsRow
-                ]
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Fill)
-                .Padding(14.f, 5.f)
-                [
-                    SNew(SBox)
-                    .WidthOverride(1.f)
-                    [
-                        SNew(SBorder).BorderImage(DividerBrush.Get())
-                    ]
-                ]
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                .VAlign(VAlign_Center)
-                [
-                    SNew(SButton)
-                    .ButtonStyle(PrimaryCtaStyle.Get())
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (AApexPlayerController* PC = Controller.Get())
-                        {
-                            PC->StartDriving();
-                        }
-                        return FReply::Handled();
-                    })
-                    [
-                        SNew(STextBlock)
-                        .Text(FText::FromString(TEXT("\u5F00\u59CB\u9A7E\u9A76  >"))) // 开始驾驶 >
-                        .Font(FontBold(13))
-                        .ColorAndOpacity(ColDarkInk)
-                    ]
+                    MakeTextButton(PrimaryCtaStyle.Get(), TEXT("开始驾驶  >"),
+                        ControllerClick(Controller, [](AApexPlayerController& PC) { PC.RequestDrive(); }), 13, ColDarkInk)
                 ]
             ]
         ];
+}
+
+namespace
+{
+struct FKeyHint
+{
+    const TCHAR* Actions;
+    const TCHAR* ShortDescription;
+    const TCHAR* Description;
+};
+
+const FKeyHint DrivingHints[] = {
+    { TEXT("Throttle / Brake"), TEXT("油门 / 刹车倒车"), TEXT("向前加速 / 刹停后继续按住倒车") },
+    { TEXT("SteerLeft / SteerRight"), TEXT("转向"), TEXT("转向，松开后只轻轻回正") },
+    { TEXT("SteerLeft + SteerRight"), TEXT("摆直前轮"), TEXT("摆直前轮并保持航向") },
+    { TEXT("Handbrake"), TEXT("后轮手刹"), TEXT("转向时轻点短漂，持续按住可连续摆尾") },
+    { TEXT("Boost"), TEXT("高速油门"), TEXT("按住高速行驶") },
+};
+
+const FKeyHint MenuHints[] = {
+    { TEXT("Camera"), TEXT("切换视角"), TEXT("切换驾驶视角") },
+    { TEXT("NextCar"), TEXT("切换车型"), TEXT("切换车型") },
+    { TEXT("AutoDrive / ResetCar"), TEXT("智驾 / 复位"), TEXT("智能驾驶 / 回到路面") },
+    { TEXT("ToggleMute"), nullptr, TEXT("静音切换") },
+    { TEXT("PauseMenu"), TEXT("暂停菜单"), TEXT("暂停 / 菜单") },
+};
+
+FText BindingHint(const FString& Actions)
+{
+    const FString Separator=Actions.Contains(TEXT(" + "))?TEXT(" + "):TEXT(" / ");
+    TArray<FString> Names;
+    Actions.ParseIntoArray(Names,*Separator);
+    for(auto& Name : Names) Name=GetDefault<UApexPreferences>()->KeyLabel(FName(*Name));
+    return FText::FromString(FString::Join(Names,*Separator));
+}
+
+void AddKeyRows(SVerticalBox& Rows, TConstArrayView<FKeyHint> Hints, const FSlateBrush* Brush, bool bCompact)
+{
+    const float Y = bCompact ? 2.5f : 4.f;
+    for (const FKeyHint& Hint : Hints)
+    {
+        if (bCompact && !Hint.ShortDescription) continue;
+        Rows.AddSlot().AutoHeight()
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, Y, bCompact ? 8.f : 14.f, Y)
+            [
+                SNew(SBox).MinDesiredWidth(bCompact ? 52.f : 156.f)
+                [
+                    SNew(SBorder).BorderImage(Brush).HAlign(HAlign_Center)
+                    .Padding(bCompact ? FMargin(6.f, 2.f) : FMargin(10.f, 5.f))
+                    [
+                        SNew(STextBlock).Font(FontBold(bCompact ? 9 : 10)).ColorAndOpacity(ColAccent)
+                        .Text_Lambda([Actions = FString(Hint.Actions)] { return BindingHint(Actions); })
+                    ]
+                ]
+            ]
+            + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(0.f, Y)
+            [ MakeLabel(bCompact ? Hint.ShortDescription : Hint.Description, FontRegular(bCompact ? 9 : 11), ColTextMain) ]
+        ];
+    }
+}
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildHoverKeyGuide()
 {
+    const auto Left = SNew(SVerticalBox);
+    const auto Right = SNew(SVerticalBox);
+    AddKeyRows(*Left, DrivingHints, KeyCapBrush.Get(), true);
+    AddKeyRows(*Right, MenuHints, KeyCapBrush.Get(), true);
+
     return SNew(SOverlay)
-        + SOverlay::Slot()
-        .HAlign(HAlign_Right)
-        .VAlign(VAlign_Top)
-        .Padding(FMargin(0.f, 76.f, 40.f, 0.f))
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 76.f, 40.f, 0.f)
         [
-            SAssignNew(HoverGuideBox, SBox)
-            .WidthOverride(336.f)
-            .Visibility_Lambda([this]()
+            SAssignNew(HoverGuideBox, SBox).WidthOverride(336.f)
+            .Visibility_Lambda([this]
             {
-                return (HoverGuideAlpha > 0.01f) ? EVisibility::Visible : EVisibility::Collapsed;
+                const auto* PC = Controller.Get();
+                return PC && PC->GetPlayState() == EApexPlayState::Garage && PC->GetActiveModal() == EApexMenuModal::None
+                    && !PC->IsTunePromptOpen() && HoverGuideAlpha > 0.01f ? EVisibility::Visible : EVisibility::Collapsed;
             })
             [
-                SNew(SBorder)
-                .BorderImage(GlassCardBrush.Get())
-                .Padding(FMargin(16.f, 12.f))
+                SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(16.f, 12.f))
                 [
                     SNew(SHorizontalBox)
-                    + SHorizontalBox::Slot()
-                    .FillWidth(1.f)
-                    .Padding(0.f, 0.f, 10.f, 0.f)
-                    [
-                        SNew(SVerticalBox)
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("Throttle / Brake"), TEXT("油门 / 刹车倒车")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("SteerLeft / SteerRight"), TEXT("\u8F6C\u5411")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("SteerLeft + SteerRight"), TEXT("\u6446\u76F4\u524D\u8F6E")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("Handbrake"), TEXT("后轮手刹")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("Boost"), TEXT("高速油门")) ]
-                    ]
-                    + SHorizontalBox::Slot()
-                    .FillWidth(1.f)
-                    [
-                        SNew(SVerticalBox)
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("Camera"), TEXT("\u5207\u6362\u89C6\u89D2")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("NextCar"), TEXT("\u5207\u6362\u8F66\u578B")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("SeasonBack / SeasonNext"), TEXT("\u5207\u6362\u5B63\u8282")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("AutoDrive / ResetCar"), TEXT("\u667A\u9A7E / \u590D\u4F4D")) ]
-                        + SVerticalBox::Slot().AutoHeight() [ MakeCompactKeyPair(TEXT("PauseMenu"), TEXT("\u6682\u505C\u83DC\u5355")) ]
-                    ]
+                    + SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f) [ Left ]
+                    + SHorizontalBox::Slot().FillWidth(1.f) [ Right ]
                 ]
             ]
         ];
 }
 
+TSharedRef<SWidget> SApexMenuOverlay::BuildPauseTelemetry()
+{
+    const auto CarText = [this](auto GetText, int32 Size, FLinearColor Color)
+    {
+        return SNew(STextBlock).Font(FontBold(Size)).ColorAndOpacity(Color)
+            .Text_Lambda([this, GetText]
+            {
+                const AApexPlayerController* PC = Controller.Get();
+                return PC ? GetText(PC->GetActiveCarInfo()) : FText::GetEmpty();
+            });
+    };
+    const auto Speed = [this]
+    {
+        const AApexPlayerController* PC = Controller.Get();
+        const AApexCar* Car = PC ? PC->GetActiveCar() : nullptr;
+        return Car ? FText::FromString(FString::Printf(TEXT("%d KM/H"), FMath::RoundToInt32(Car->SpeedKmh())))
+                   : FText::FromString(TEXT("0 KM/H"));
+    };
+    const auto Gear = [this]
+    {
+        const AApexPlayerController* PC = Controller.Get();
+        const AApexCar* Car = PC ? PC->GetActiveCar() : nullptr;
+        if (!Car) return FText::GetEmpty();
+        return FText::FromString(FString::Printf(TEXT("%s  /  %s"), *Car->GearLabel(),
+            ApexRegions::Name(PC->GetCurrentRegionIndex())));
+    };
+    return SNew(SBorder).BorderImage(PauseTelemetryBrush.Get()).Padding(FMargin(14.f, 11.f))
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()
+                [ CarText([](const FApexCarInfo& Info) { return Info.Brand; }, 8, ColTextMuted) ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+                [ CarText([](const FApexCarInfo& Info) { return Info.Model; }, 12, ColTextMain) ]
+            ]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+                [ SNew(STextBlock).Font(FontBold(13)).ColorAndOpacity(ColAccent).Text_Lambda(Speed) ]
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 2.f, 0.f, 0.f)
+                [ SNew(STextBlock).Font(FontRegular(9)).ColorAndOpacity(ColTextSub).Text_Lambda(Gear) ]
+            ]
+        ];
+}
+
+void SApexMenuOverlay::AddPauseActions(SVerticalBox& Rail)
+{
+    const auto AddAction = [&](TSharedPtr<SWidget>& Button, const FButtonStyle* Style,
+        float Height, float BottomGap, FMargin Padding, EVerticalAlignment Align,
+        FOnClicked Click, TSharedRef<SWidget> Content)
+    {
+        Rail.AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, BottomGap)
+        [
+            SNew(SBox).HeightOverride(Height)
+            [
+                SAssignNew(Button, SButton).ButtonStyle(Style).ContentPadding(Padding)
+                .HAlign(HAlign_Fill).VAlign(Align).OnClicked(Click)
+                [ Content ]
+            ]
+        ];
+    };
+    AddAction(PauseContinueButton, PausePrimaryRowStyle.Get(), 50.f, 12.f, FMargin(0.f), VAlign_Fill,
+        ControllerClick(Controller, [](AApexPlayerController& PC) { PC.ResumeDriving(); }),
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(4.f, 6.f, 14.f, 6.f)
+        [ MakeBar(AccentBarBrush.Get(), 4.f, FOptionalSize()) ]
+        + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+        [ MakeLabel(TEXT("继续驾驶"), FontBold(14), ColDarkInk) ]
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 14.f, 0.f)
+        [
+            SNew(SBorder).BorderImage(KeyCapDarkBrush.Get()).Padding(FMargin(7.f, 3.f))
+            [
+                SNew(STextBlock).Font(FontBold(8)).ColorAndOpacity(ColDarkInk)
+                .Text_Lambda([] { return FText::FromString(GetDefault<UApexPreferences>()->KeyLabel("PauseMenu")); })
+            ]
+        ]);
+    AddAction(PauseGarageButton, PauseSecondaryRowStyle.Get(), 48.f, 24.f, FMargin(18.f, 0.f, 16.f, 0.f), VAlign_Center,
+        ControllerClick(Controller, [](AApexPlayerController& PC) { PC.ReturnToGarage(); }),
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+        [ MakeLabel(TEXT("返回车库"), FontBold(13), ColTextMain) ]
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+        [ MakeLabel(TEXT(">"), FontBold(13), ColTextSub) ]);
+}
+
 TSharedRef<SWidget> SApexMenuOverlay::BuildPauseLayer()
 {
-    // Modern asymmetric Left Architectural Rail composition:
-    // Keeps the frozen vehicle & highway clearly visible across the right viewport
-    // while presenting high-contrast editorial typography and purposeful amber accents.
-    return SAssignNew(PauseLayerRoot, SBorder)
-        .BorderImage(PauseVignetteBrush.Get())
-        .Padding(0.f)
-        .HAlign(HAlign_Left)
-        .VAlign(VAlign_Fill)
-        .Visibility_Lambda([this]()
+    const auto Rail = SNew(SVerticalBox);
+    Rail->AddSlot().AutoHeight()
+        [ MakeAccentHeading(AccentBarBrush.Get(), 22.f, MakeLabel(TEXT("无尽驾驶"), FontBold(10), ColAccent)) ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 20.f)
+        [ MakeLabel(TEXT("已暂停"), FontBold(28), ColTextMain) ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+        [ BuildPauseTelemetry() ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+        [ MakeLabel(TEXT("切换路段并继续驾驶"), FontBold(10), ColAccent) ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+        [ BuildRegionSelector(true) ];
+    AddPauseActions(*Rail);
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+        [ MakeBar(DividerBrush.Get(), FOptionalSize(), 1.f) ];
+
+    const auto UtilityButton = [this](TSharedPtr<SWidget>& Button, const TCHAR* Label, EApexMenuModal Modal)
+    {
+        return SAssignNew(Button, SButton).ButtonStyle(PauseUtilityRowStyle.Get())
+            .HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(ModalClick(Controller, Modal))
+            [ MakeLabel(Label, FontBold(11), ColTextMain) ];
+    };
+    PauseMuteButton = MakeMuteButton(true);
+    Rail->AddSlot().AutoHeight()
+    [
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 6.f, 0.f)
+        [ UtilityButton(PauseSettingsButton, TEXT("设置"), EApexMenuModal::Settings) ]
+        + SHorizontalBox::Slot().FillWidth(1.f).Padding(3.f, 0.f)
+        [ UtilityButton(PauseHelpButton, TEXT("帮助"), EApexMenuModal::Help) ]
+        + SHorizontalBox::Slot().FillWidth(1.f).Padding(6.f, 0.f, 0.f, 0.f)
+        [ PauseMuteButton.ToSharedRef() ]
+    ];
+    Rail->AddSlot().FillHeight(1.f) [ SNew(SSpacer) ];
+    Rail->AddSlot().AutoHeight()
+    [
+        SNew(STextBlock).Font(FontRegular(9)).ColorAndOpacity(ColTextMuted)
+        .Text_Lambda([]
+        {
+            return FText::FromString(GetDefault<UApexPreferences>()->KeyLabel("PauseMenu") + TEXT("  继续驾驶"));
+        })
+    ];
+
+    const auto Menu = SAssignNew(PauseRailPanel, SBox).WidthOverride(374.f)
+        .MinDesiredHeight_Lambda([this] { return FOptionalSize(GetTickSpaceGeometry().GetLocalSize().Y); })
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1.f)
+            [ SNew(SBorder).BorderImage(PauseRailBrush.Get()).Padding(FMargin(36.f, 44.f, 34.f, 32.f)) [ Rail ] ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [ MakeBar(PauseRailEdgeBrush.Get(), 1.f, FOptionalSize()) ]
+        ];
+    const auto Tuning = SNew(SBox).WidthOverride(332.f)
+        [
+            SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(20.f, 16.f))
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+                [ MakeLabel(TEXT("驾驶调校"), FontBold(16), ColTextMain) ]
+                + SVerticalBox::Slot().AutoHeight() [ BuildTuneSliders() ]
+            ]
+        ];
+    return SAssignNew(PauseLayerRoot, SBorder).BorderImage(PauseVignetteBrush.Get()).Padding(0.f)
+        .Visibility_Lambda([this]
         {
             const AApexPlayerController* PC = Controller.Get();
-            return (PC && PC->GetPlayState() == EApexPlayState::Paused && PC->GetActiveModal() == EApexMenuModal::None)
-                ? EVisibility::Visible
-                : EVisibility::Collapsed;
+            return (PC && PC->GetPlayState() == EApexPlayState::Paused && PC->GetActiveModal() == EApexMenuModal::None
+                && !PC->IsTunePromptOpen())
+                ? EVisibility::Visible : EVisibility::Collapsed;
         })
         [
-            SAssignNew(PauseRailPanel, SBox)
-            .WidthOverride(374.f)
+            SNew(SScrollBox)
+            + SScrollBox::Slot()
             [
-                SNew(SHorizontalBox)
-                // Main left dark obsidian architectural glass rail
-                + SHorizontalBox::Slot()
-                .FillWidth(1.f)
-                [
-                    SNew(SBorder)
-                    .BorderImage(PauseRailBrush.Get())
-                    .Padding(FMargin(36.f, 44.f, 34.f, 32.f))
-                    [
-                        SNew(SVerticalBox)
-
-                        // Header: purposeful amber micro-bar + 无尽驾驶 eyebrow + 已暂停 display title
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        [
-                            SNew(SHorizontalBox)
-                            + SHorizontalBox::Slot()
-                            .AutoWidth()
-                            .VAlign(VAlign_Center)
-                            .Padding(0.f, 0.f, 10.f, 0.f)
-                            [
-                                SNew(SBox)
-                                .WidthOverride(22.f)
-                                .HeightOverride(3.f)
-                                [
-                                    SNew(SBorder).BorderImage(AccentBarBrush.Get())
-                                ]
-                            ]
-                            + SHorizontalBox::Slot()
-                            .AutoWidth()
-                            .VAlign(VAlign_Center)
-                            [
-                                SNew(STextBlock)
-                                .Text(FText::FromString(TEXT("无尽驾驶")))
-                                .Font(FontBold(10))
-                                .ColorAndOpacity(ColAccent)
-                            ]
-                        ]
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        .Padding(0.f, 8.f, 0.f, 20.f)
-                        [
-                            SNew(STextBlock)
-                            .Text(FText::FromString(TEXT("\u5DF2\u6682\u505C"))) // 已暂停
-                            .Font(FontBold(28))
-                            .ColorAndOpacity(ColTextMain)
-                        ]
-
-                        // Compact frozen vehicle telemetry strip (active model + live frozen speed & gear)
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        .Padding(0.f, 0.f, 0.f, 28.f)
-                        [
-                            SNew(SBorder)
-                            .BorderImage(PauseTelemetryBrush.Get())
-                            .Padding(FMargin(14.f, 11.f))
-                            [
-                                SNew(SHorizontalBox)
-                                + SHorizontalBox::Slot()
-                                .FillWidth(1.f)
-                                .VAlign(VAlign_Center)
-                                [
-                                    SNew(SVerticalBox)
-                                    + SVerticalBox::Slot()
-                                    .AutoHeight()
-                                    [
-                                        SNew(STextBlock)
-                                        .Text_Lambda([this]()
-                                        {
-                                            const AApexPlayerController* PC = Controller.Get();
-                                            return PC ? PC->GetActiveCarInfo().Brand : FText::GetEmpty();
-                                        })
-                                        .Font(FontBold(8))
-                                        .ColorAndOpacity(ColTextMuted)
-                                    ]
-                                    + SVerticalBox::Slot()
-                                    .AutoHeight()
-                                    .Padding(0.f, 2.f, 0.f, 0.f)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text_Lambda([this]()
-                                        {
-                                            const AApexPlayerController* PC = Controller.Get();
-                                            return PC ? PC->GetActiveCarInfo().Model : FText::GetEmpty();
-                                        })
-                                        .Font(FontBold(12))
-                                        .ColorAndOpacity(ColTextMain)
-                                    ]
-                                ]
-                                + SHorizontalBox::Slot()
-                                .AutoWidth()
-                                .VAlign(VAlign_Center)
-                                [
-                                    SNew(SVerticalBox)
-                                    + SVerticalBox::Slot()
-                                    .AutoHeight()
-                                    .HAlign(HAlign_Right)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text_Lambda([this]()
-                                        {
-                                            if (const AApexPlayerController* PC = Controller.Get())
-                                            {
-                                                if (const AApexCar* Car = PC->GetActiveCar())
-                                                {
-                                                    return FText::FromString(FString::Printf(
-                                                        TEXT("%d KM/H"), FMath::RoundToInt32(Car->SpeedKmh())));
-                                                }
-                                            }
-                                            return FText::FromString(TEXT("0 KM/H"));
-                                        })
-                                        .Font(FontBold(13))
-                                        .ColorAndOpacity(ColAccent)
-                                    ]
-                                    + SVerticalBox::Slot()
-                                    .AutoHeight()
-                                    .HAlign(HAlign_Right)
-                                    .Padding(0.f, 2.f, 0.f, 0.f)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text_Lambda([this]()
-                                        {
-                                            if (const AApexPlayerController* PC = Controller.Get())
-                                            {
-                                                if (const AApexCar* Car = PC->GetActiveCar())
-                                                {
-                                                    return FText::FromString(FString::Printf(
-                                                        TEXT("%s  /  %s"), *Car->GearLabel(),
-                                                        ApexSeasons::Names[ApexSeasons::Clamp(Car->CurrentSeason())]));
-                                                }
-                                            }
-                                            return FText::GetEmpty();
-                                        })
-                                        .Font(FontRegular(9))
-                                        .ColorAndOpacity(ColTextSub)
-                                    ]
-                                ]
-                            ]
-                        ]
-
-                        // Primary Action: 继续驾驶 (high-contrast editorial row with leading amber bar)
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        .Padding(0.f, 0.f, 0.f, 12.f)
-                        [
-                            SNew(SBox)
-                            .HeightOverride(50.f)
-                            [
-                                SAssignNew(PauseContinueButton, SButton)
-                                .ButtonStyle(PausePrimaryRowStyle.Get())
-                                .ContentPadding(FMargin(0.f))
-                                .HAlign(HAlign_Fill)
-                                .VAlign(VAlign_Fill)
-                                .OnClicked_Lambda([this]()
-                                {
-                                    if (AApexPlayerController* PC = Controller.Get())
-                                    {
-                                        PC->ResumeDriving();
-                                    }
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(SHorizontalBox)
-                                    + SHorizontalBox::Slot()
-                                    .AutoWidth()
-                                    .VAlign(VAlign_Fill)
-                                    .Padding(4.f, 6.f, 14.f, 6.f)
-                                    [
-                                        SNew(SBox)
-                                        .WidthOverride(4.f)
-                                        [
-                                            SNew(SBorder).BorderImage(AccentBarBrush.Get())
-                                        ]
-                                    ]
-                                    + SHorizontalBox::Slot()
-                                    .FillWidth(1.f)
-                                    .VAlign(VAlign_Center)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text(FText::FromString(TEXT("\u7EE7\u7EED\u9A7E\u9A76"))) // 继续驾驶
-                                        .Font(FontBold(14))
-                                        .ColorAndOpacity(ColDarkInk)
-                                    ]
-                                    + SHorizontalBox::Slot()
-                                    .AutoWidth()
-                                    .VAlign(VAlign_Center)
-                                    .Padding(0.f, 0.f, 14.f, 0.f)
-                                    [
-                                        SNew(SBorder)
-                                        .BorderImage(KeyCapDarkBrush.Get())
-                                        .Padding(FMargin(7.f, 3.f))
-                                        [
-                                            SNew(STextBlock)
-                                            .Text_Lambda([]{return FText::FromString(GetDefault<UApexPreferences>()->KeyLabel("PauseMenu"));})
-                                            .Font(FontBold(8))
-                                            .ColorAndOpacity(ColDarkInk)
-                                        ]
-                                    ]
-                                ]
-                            ]
-                        ]
-
-                        // Secondary Action: 返回车库 (architectural left-aligned row, retains active vehicle)
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        .Padding(0.f, 0.f, 0.f, 24.f)
-                        [
-                            SNew(SBox)
-                            .HeightOverride(48.f)
-                            [
-                                SAssignNew(PauseGarageButton, SButton)
-                                .ButtonStyle(PauseSecondaryRowStyle.Get())
-                                .ContentPadding(FMargin(18.f, 0.f, 16.f, 0.f))
-                                .HAlign(HAlign_Fill)
-                                .VAlign(VAlign_Center)
-                                .OnClicked_Lambda([this]()
-                                {
-                                    if (AApexPlayerController* PC = Controller.Get())
-                                    {
-                                        PC->ReturnToGarage();
-                                    }
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(SHorizontalBox)
-                                    + SHorizontalBox::Slot()
-                                    .FillWidth(1.f)
-                                    .VAlign(VAlign_Center)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text(FText::FromString(TEXT("\u8FD4\u56DE\u8F66\u5E93"))) // 返回车库
-                                        .Font(FontBold(13))
-                                        .ColorAndOpacity(ColTextMain)
-                                    ]
-                                    + SHorizontalBox::Slot()
-                                    .AutoWidth()
-                                    .VAlign(VAlign_Center)
-                                    [
-                                        SNew(STextBlock)
-                                        .Text(FText::FromString(TEXT(">")))
-                                        .Font(FontBold(13))
-                                        .ColorAndOpacity(ColTextSub)
-                                    ]
-                                ]
-                            ]
-                        ]
-
-                        // Hairline divider
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        .Padding(0.f, 0.f, 0.f, 18.f)
-                        [
-                            SNew(SBox)
-                            .HeightOverride(1.f)
-                            [
-                                SNew(SBorder).BorderImage(DividerBrush.Get())
-                            ]
-                        ]
-
-                        // Utility strip: 设置 | 帮助 | 静音
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        [
-                            SNew(SHorizontalBox)
-                            + SHorizontalBox::Slot()
-                            .FillWidth(1.f)
-                            .Padding(0.f, 0.f, 6.f, 0.f)
-                            [
-                                SAssignNew(PauseSettingsButton, SButton)
-                                .ButtonStyle(PauseUtilityRowStyle.Get())
-                                .HAlign(HAlign_Center)
-                                .VAlign(VAlign_Center)
-                                .OnClicked_Lambda([this]()
-                                {
-                                    if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::Settings);
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(STextBlock)
-                                    .Text(FText::FromString(TEXT("\u8BBE\u7F6E"))) // 设置
-                                    .Font(FontBold(11))
-                                    .ColorAndOpacity(ColTextMain)
-                                ]
-                            ]
-                            + SHorizontalBox::Slot()
-                            .FillWidth(1.f)
-                            .Padding(3.f, 0.f)
-                            [
-                                SAssignNew(PauseHelpButton, SButton)
-                                .ButtonStyle(PauseUtilityRowStyle.Get())
-                                .HAlign(HAlign_Center)
-                                .VAlign(VAlign_Center)
-                                .OnClicked_Lambda([this]()
-                                {
-                                    if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::Help);
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(STextBlock)
-                                    .Text(FText::FromString(TEXT("\u5E2E\u52A9"))) // 帮助
-                                    .Font(FontBold(11))
-                                    .ColorAndOpacity(ColTextMain)
-                                ]
-                            ]
-                            + SHorizontalBox::Slot()
-                            .FillWidth(1.f)
-                            .Padding(6.f, 0.f, 0.f, 0.f)
-                            [
-                                SAssignNew(PauseMuteButton, SButton)
-                                .ButtonStyle(SwatchButtonStyle.Get())
-                                .ContentPadding(FMargin(0.f))
-                                .HAlign(HAlign_Fill)
-                                .VAlign(VAlign_Fill)
-                                .OnClicked_Lambda([this]()
-                                {
-                                    if (AApexPlayerController* PC = Controller.Get()) PC->ToggleMute();
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(SBorder)
-                                    .Padding(FMargin(10.f, 10.f))
-                                    .HAlign(HAlign_Center)
-                                    .VAlign(VAlign_Center)
-                                    .BorderImage_Lambda([this]() -> const FSlateBrush*
-                                    {
-                                        const AApexPlayerController* PC = Controller.Get();
-                                        return (PC && PC->IsAudioMuted())
-                                            ? &PauseMutedRowStyle->Normal
-                                            : &PauseUtilityRowStyle->Normal;
-                                    })
-                                    [
-                                        SNew(STextBlock)
-                                        .Text_Lambda([this]()
-                                        {
-                                            const AApexPlayerController* PC = Controller.Get();
-                                            return (PC && PC->IsAudioMuted())
-                                                ? FText::FromString(TEXT("\u5DF2\u9759\u97F3")) // 已静音
-                                                : FText::FromString(TEXT("\u9759\u97F3"));      // 静音
-                                        })
-                                        .Font(FontBold(11))
-                                        .ColorAndOpacity(ColTextMain)
-                                    ]
-                                ]
-                            ]
-                        ]
-
-                        // Flexible spacer pushing minimal footer cleanly to bottom of left rail
-                        + SVerticalBox::Slot()
-                        .FillHeight(1.f)
-                        [
-                            SNew(SSpacer)
-                        ]
-
-                        // Minimal footer hint
-                        + SVerticalBox::Slot()
-                        .AutoHeight()
-                        [
-                            SNew(STextBlock)
-                            .Text_Lambda([]{return FText::FromString(GetDefault<UApexPreferences>()->KeyLabel("PauseMenu")+TEXT("  继续驾驶"));})
-                            .Font(FontRegular(9))
-                            .ColorAndOpacity(ColTextMuted)
-                        ]
-                    ]
-                ]
-                // Razor-sharp 1px luminous right hairline edge of sidebar rail
-                + SHorizontalBox::Slot()
-                .AutoWidth()
-                [
-                    SNew(SBox)
-                    .WidthOverride(1.f)
-                    [
-                        SNew(SBorder).BorderImage(PauseRailEdgeBrush.Get())
-                    ]
-                ]
+                SNew(SWrapBox).UseAllottedSize(true)
+                + SWrapBox::Slot().FillLineWhenSizeLessThan(374.f) [ Menu ]
+                + SWrapBox::Slot().FillLineWhenSizeLessThan(350.f).VAlign(VAlign_Top).Padding(12.f) [ Tuning ]
             ]
+        ];
+}
+
+TSharedRef<SWidget> SApexMenuOverlay::MakeModal(EApexMenuModal Modal, float Width, const TCHAR* Title,
+    const TCHAR* CloseLabel, TSharedRef<SVerticalBox> Rows)
+{
+    Rows->InsertSlot(0).AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+    [
+        SNew(SHorizontalBox)
+        + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+        [ MakeLabel(Title, FontBold(18), ColTextMain) ]
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+        [ MakeTextButton(PillButtonStyle.Get(), CloseLabel, ModalClick(Controller, EApexMenuModal::None)) ]
+    ];
+    Rows->InsertSlot(1).AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
+        [ MakeBar(DividerBrush.Get(), FOptionalSize(), 1.f) ];
+
+    return SNew(SBorder).BorderImage(ScrimBrush.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+        .OnMouseButtonDown_Lambda([](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); })
+        .Visibility_Lambda([this, Modal]
+        {
+            const AApexPlayerController* PC = Controller.Get();
+            return (PC && PC->GetActiveModal() == Modal && !PC->IsTunePromptOpen()) ? EVisibility::Visible : EVisibility::Collapsed;
+        })
+        [
+            SNew(SBox).WidthOverride(Width)
+            [ SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(30.f, 26.f)) [ Rows ] ]
         ];
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildHelpModal()
 {
-    return SNew(SBorder)
-        .BorderImage(ScrimBrush.Get())
-        .HAlign(HAlign_Center)
-        .VAlign(VAlign_Center)
-        .Visibility_Lambda([this]()
-        {
-            const AApexPlayerController* PC = Controller.Get();
-            return (PC && PC->GetActiveModal() == EApexMenuModal::Help)
-                ? EVisibility::Visible
-                : EVisibility::Collapsed;
-        })
-        [
-            SNew(SBox)
-            .WidthOverride(520.f)
-            [
-                SNew(SBorder)
-                .BorderImage(GlassCardBrush.Get())
-                .Padding(FMargin(30.f, 26.f))
-                [
-                    SNew(SVerticalBox)
-                    + SVerticalBox::Slot()
-                    .AutoHeight()
-                    .Padding(0.f, 0.f, 0.f, 16.f)
-                    [
-                        SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot()
-                        .FillWidth(1.f)
-                        .VAlign(VAlign_Center)
-                        [
-                            SNew(STextBlock)
-                            .Text(FText::FromString(TEXT("\u64CD\u4F5C\u8BF4\u660E"))) // 操作说明
-                            .Font(FontBold(18))
-                            .ColorAndOpacity(ColTextMain)
-                        ]
-                        + SHorizontalBox::Slot()
-                        .AutoWidth()
-                        .VAlign(VAlign_Center)
-                        [
-                            SNew(SButton)
-                            .ButtonStyle(PillButtonStyle.Get())
-                            .OnClicked_Lambda([this]()
-                            {
-                                if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::None);
-                                return FReply::Handled();
-                            })
-                            [
-                                SNew(STextBlock)
-                                .Text(FText::FromString(TEXT("\u5173\u95ED"))) // 关闭
-                                .Font(FontBold(11))
-                                .ColorAndOpacity(ColTextMain)
-                            ]
-                        ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
-                    [
-                        SNew(SBox).HeightOverride(1.f)[ SNew(SBorder).BorderImage(DividerBrush.Get()) ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("Throttle / Brake"), TEXT("向前加速 / 刹停后继续按住倒车")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("SteerLeft / SteerRight"), TEXT("转向，松开后只轻轻回正")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("SteerLeft + SteerRight"), TEXT("\u6446\u76F4\u524D\u8F6E\u5E76\u4FDD\u6301\u822A\u5411")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("Handbrake"), TEXT("转向时轻点短漂，持续按住可连续摆尾")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("Boost"), TEXT("按住高速行驶")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("Camera"), TEXT("\u5207\u6362\u9A7E\u9A76\u89C6\u89D2")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("NextCar"), TEXT("\u5207\u6362\u8F66\u578B")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("SeasonBack / SeasonNext"), TEXT("\u5207\u6362\u5B63\u8282")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("AutoDrive / ResetCar"), TEXT("\u667A\u80FD\u9A7E\u9A76 / \u56DE\u5230\u8DEF\u9762")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("ToggleMute"), TEXT("\u9759\u97F3\u5207\u6362")) ]
-                    + SVerticalBox::Slot().AutoHeight() [ MakeKeyRow(TEXT("PauseMenu"), TEXT("\u6682\u505C / \u83DC\u5355")) ]
-                ]
-            ]
-        ];
+    const auto Rows = SNew(SVerticalBox);
+    AddKeyRows(*Rows, DrivingHints, KeyCapBrush.Get(), false);
+    AddKeyRows(*Rows, MenuHints, KeyCapBrush.Get(), false);
+    Rows->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+        [ MakeLabel(TEXT("在车库或暂停菜单选择路段。连续驾驶时，景色随里程变化。"), FontRegular(10), ColTextSub) ];
+    return MakeModal(EApexMenuModal::Help, 520.f, TEXT("操作说明"), TEXT("关闭"), Rows);
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
 {
-    TSharedRef<SHorizontalBox> CamRow = SNew(SHorizontalBox);
-    static const TCHAR* CamNames[] = {
-        TEXT("\u8FFD\u5C3E"),       // 追尾
-        TEXT("\u5EA7\u8231"),       // 座舱
-        TEXT("\u5F15\u64CE\u76D6"), // 引擎盖
-        TEXT("\u822A\u62CD"),       // 航拍
+    const auto ChoiceRow = [this](const auto& Names, int32 FirstValue, float Gap, auto Read, auto Write)
+    {
+        const auto Row = SNew(SHorizontalBox);
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
+        {
+            const int32 Value = FirstValue + Index;
+            Row->AddSlot().AutoWidth().Padding(Index == 0 ? 0.f : Gap, 0.f, 0.f, 0.f)
+            [
+                MakeTogglePill(Names[Index], [this, Read, Value]
+                {
+                    const AApexPlayerController* PC = Controller.Get();
+                    return PC && static_cast<int32>(Read(*PC)) == Value;
+                }, [this, Write, Value]
+                {
+                    if (AApexPlayerController* PC = Controller.Get()) Write(*PC, Value);
+                })
+            ];
+        }
+        return Row;
     };
-    for (int32 i = 0; i < 4; ++i)
-    {
-        CamRow->AddSlot()
-        .AutoWidth()
-        .Padding(i == 0 ? FMargin(0.f) : FMargin(5.f, 0.f, 0.f, 0.f))
-        [
-            MakeTogglePill(
-                CamNames[i],
-                [this, i]()
-                {
-                    const AApexPlayerController* PC = Controller.Get();
-                    return PC && PC->GetCurrentCameraIndex() == i;
-                },
-                [this, i]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->SetCameraView(i);
-                })
-        ];
-    }
+    const TCHAR* CameraNames[] = { TEXT("追尾"), TEXT("座舱"), TEXT("引擎盖"), TEXT("航拍") };
+    const TCHAR* QualityNames[] = { TEXT("均衡"), TEXT("高画质"), TEXT("极致") };
+    const TCHAR* AssistNames[] = { TEXT("关闭"), TEXT("开启") };
+    const TCHAR* AudioNames[] = { TEXT("开启"), TEXT("静音") };
 
-    TSharedRef<SHorizontalBox> SeasonRow = SNew(SHorizontalBox);
-    for (int32 i = 0; i < ApexSeasons::Count; ++i)
-    {
-        SeasonRow->AddSlot()
-        .AutoWidth()
-        .Padding(i == 0 ? FMargin(0.f) : FMargin(6.f, 0.f, 0.f, 0.f))
-        [
-            MakeTogglePill(
-                ApexSeasons::Names[i],
-                [this, i]()
-                {
-                    const AApexPlayerController* PC = Controller.Get();
-                    return PC && PC->GetCurrentSeasonIndex() == i;
-                },
-                [this, i]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->SetSeason(i);
-                })
-        ];
-    }
-
-    TSharedRef<SHorizontalBox> AssistRow = SNew(SHorizontalBox)
-        + SHorizontalBox::Slot().AutoWidth()
-        [
-            MakeTogglePill(
-                TEXT("\u5173\u95ED"), // 关闭
-                [this]() { const AApexPlayerController* PC = Controller.Get(); return PC && !PC->IsSmartDriveEnabled(); },
-                [this]() { if (AApexPlayerController* PC = Controller.Get()) PC->SetSmartDrive(false); })
-        ]
-        + SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
-        [
-            MakeTogglePill(
-                TEXT("\u5F00\u542F"), // 开启
-                [this]() { const AApexPlayerController* PC = Controller.Get(); return PC && PC->IsSmartDriveEnabled(); },
-                [this]() { if (AApexPlayerController* PC = Controller.Get()) PC->SetSmartDrive(true); })
-        ];
-
-    TSharedRef<SHorizontalBox> QualityRow = SNew(SHorizontalBox);
-    static const TCHAR* QualNames[] = {
-        TEXT("\u5747\u8861"),       // 均衡
-        TEXT("\u9AD8\u753B\u8D28"), // 高画质
-        TEXT("\u6781\u81F4"),       // 极致
-    };
-    for (int32 i = 0; i < 3; ++i)
-    {
-        const int32 Level = i + 1;
-        QualityRow->AddSlot()
-        .AutoWidth()
-        .Padding(i == 0 ? FMargin(0.f) : FMargin(6.f, 0.f, 0.f, 0.f))
-        [
-            MakeTogglePill(
-                QualNames[i],
-                [this, Level]()
-                {
-                    const AApexPlayerController* PC = Controller.Get();
-                    return PC && PC->GetQualityLevel() == Level;
-                },
-                [this, Level]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get()) PC->SetQualityLevel(Level);
-                })
-        ];
-    }
-
-    TSharedRef<SHorizontalBox> AudioRow = SNew(SHorizontalBox)
-        + SHorizontalBox::Slot().AutoWidth()
-        [
-            MakeTogglePill(
-                TEXT("\u5F00\u542F"), // 开启
-                [this]() { const AApexPlayerController* PC = Controller.Get(); return PC && !PC->IsAudioMuted(); },
-                [this]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get())
-                    {
-                        if (PC->IsAudioMuted()) PC->ToggleMute();
-                    }
-                })
-        ]
-        + SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f, 0.f, 0.f)
-        [
-            MakeTogglePill(
-                TEXT("\u9759\u97F3"), // 静音
-                [this]() { const AApexPlayerController* PC = Controller.Get(); return PC && PC->IsAudioMuted(); },
-                [this]()
-                {
-                    if (AApexPlayerController* PC = Controller.Get())
-                    {
-                        if (!PC->IsAudioMuted()) PC->ToggleMute();
-                    }
-                })
-        ];
+    const auto CamRow = ChoiceRow(CameraNames, 0, 5.f,
+        [](const AApexPlayerController& PC) { return PC.GetCurrentCameraIndex(); },
+        [](AApexPlayerController& PC, int32 Value) { PC.SetCameraView(Value); });
+    const auto QualityRow = ChoiceRow(QualityNames, 1, 6.f,
+        [](const AApexPlayerController& PC) { return PC.GetQualityLevel(); },
+        [](AApexPlayerController& PC, int32 Value) { PC.SetQualityLevel(Value); });
+    QualityRow->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(6,0,0,0)
+        [SNew(STextBlock).Font(FontRegular(10)).Text(FText::FromString(TEXT("自定义")))
+            .Visibility_Lambda([this]{return Controller.IsValid() && Controller->GetQualityLevel()<0
+                ? EVisibility::Visible : EVisibility::Collapsed;})];
+    const auto AssistRow = ChoiceRow(AssistNames, 0, 6.f,
+        [](const AApexPlayerController& PC) { return PC.IsSmartDriveEnabled(); },
+        [](AApexPlayerController& PC, int32 Value) { PC.SetSmartDrive(Value != 0); });
+    const auto AudioRow = ChoiceRow(AudioNames, 0, 6.f,
+        [](const AApexPlayerController& PC) { return PC.IsAudioMuted(); },
+        [](AApexPlayerController& PC, int32 Value)
+        {
+            if (PC.IsAudioMuted() != (Value != 0)) PC.ToggleMute();
+        });
 
     auto Tabs=SNew(SHorizontalBox);
     auto Pages=SNew(SVerticalBox);
@@ -1587,86 +1338,41 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
     };
     auto Shadows=Switch([]{return GetDefault<UApexPreferences>()->bSunShadows;},
         [this](bool On){if(auto* PC=Controller.Get()) PC->SetSunShadows(On);});
-    auto Rays=Switch([this]{return Controller.IsValid() && Controller->CanRayTrace() && GetDefault<UApexPreferences>()->bRayReflections;},
-        [this](bool On){if(auto* PC=Controller.Get()) PC->SetRayReflections(On);});
+    const TCHAR* RayNames[] = { TEXT("关闭"), TEXT("仅反射"), TEXT("完整") };
+    const auto Rays=ChoiceRow(RayNames,0,6.f,
+        [](const AApexPlayerController& PC){return PC.GetRayTracingMode();},
+        [](AApexPlayerController& PC,int32 Mode){PC.SetRayTracingMode(Mode);});
     AddPage(0,SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("画质预设"),QualityRow)]
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("动态阴影"),Shadows)]
-        +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("光追反射"),SNew(SBox)
+        +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("硬件光追"),SNew(SBox)
             .IsEnabled_Lambda([this]{return Controller.IsValid() && Controller->CanRayTrace();})[Rays])]
         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(FontRegular(10)).ColorAndOpacity(ColTextSub)
-            .Visibility_Lambda([this]{return Controller.IsValid() && !Controller->CanRayTrace()?EVisibility::Visible:EVisibility::Collapsed;})
-            .Text(FText::FromString(TEXT("当前图形设备或模式不支持硬件光追，已使用天空反射。")))]);
+            .AutoWrapText(true)
+            .Text_Lambda([this]{
+                if (!Controller.IsValid() || !Controller->CanRayTrace())
+                    return FText::FromString(TEXT("当前设备或图形模式不支持硬件光追，已使用屏幕空间反射。"));
+                switch (Controller->GetRayTracingMode())
+                {
+                case 2: return FText::FromString(Controller->CanTraceSunShadows()
+                    ? TEXT("光追反射和间接光照。开启动态阴影后，阳光会投下柔和的光追阴影。")
+                    : TEXT("光追反射和间接光照。当前图形模式不支持光追阴影，动态阴影使用阴影贴图。"));
+                case 1: return FText::FromString(TEXT("车漆能映出屏幕外的景物，适合高速驾驶。"));
+                default: return FText::FromString(TEXT("使用屏幕空间反射和天空环境光，优先保持帧率。"));
+                }
+            })]);
     AddPage(1,SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[BuildAudioSliders()]
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("声音输出"),AudioRow)]);
     AddPage(2,BuildBindingRows());
     AddPage(3,SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("视角"),CamRow)]
-        +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("季节"),SeasonRow)]
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("智驾"),AssistRow)]);
-    return SNew(SBorder)
-        .BorderImage(ScrimBrush.Get())
-        .HAlign(HAlign_Center)
-        .VAlign(VAlign_Center)
-        .Visibility_Lambda([this]()
-        {
-            const AApexPlayerController* PC = Controller.Get();
-            return (PC && PC->GetActiveModal() == EApexMenuModal::Settings)
-                ? EVisibility::Visible
-                : EVisibility::Collapsed;
-        })
-        [
-            SNew(SBox)
-            .WidthOverride(550.f)
-            [
-                SNew(SBorder)
-                .BorderImage(GlassCardBrush.Get())
-                .Padding(FMargin(30.f, 26.f))
-                [
-                    SNew(SVerticalBox)
-                    + SVerticalBox::Slot()
-                    .AutoHeight()
-                    .Padding(0.f, 0.f, 0.f, 16.f)
-                    [
-                        SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot()
-                        .FillWidth(1.f)
-                        .VAlign(VAlign_Center)
-                        [
-                            SNew(STextBlock)
-                            .Text(FText::FromString(TEXT("\u8BBE\u7F6E"))) // 设置
-                            .Font(FontBold(18))
-                            .ColorAndOpacity(ColTextMain)
-                        ]
-                        + SHorizontalBox::Slot()
-                        .AutoWidth()
-                        .VAlign(VAlign_Center)
-                        [
-                            SNew(SButton)
-                            .ButtonStyle(PillButtonStyle.Get())
-                            .OnClicked_Lambda([this]()
-                            {
-                                if (AApexPlayerController* PC = Controller.Get()) PC->SetActiveModal(EApexMenuModal::None);
-                                return FReply::Handled();
-                            })
-                            [
-                                SNew(STextBlock)
-                                .Text(FText::FromString(TEXT("\u5B8C\u6210"))) // 完成
-                                .Font(FontBold(11))
-                                .ColorAndOpacity(ColTextMain)
-                            ]
-                        ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)
-                    [
-                        SNew(SBox).HeightOverride(1.f)[ SNew(SBorder).BorderImage(DividerBrush.Get()) ]
-                    ]
-                    + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)[Tabs]
-                    + SVerticalBox::Slot().AutoHeight()[Pages]
-                ]
-            ]
-        ];
+
+    const auto Rows = SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f) [ Tabs ]
+        + SVerticalBox::Slot().AutoHeight() [ Pages ];
+    return MakeModal(EApexMenuModal::Settings, 550.f, TEXT("设置"), TEXT("完成"), Rows);
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildAudioSliders()
@@ -1723,110 +1429,13 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildBindingRows()
             })]];
 }
 
-static FText BindingHint(const FString& Actions)
-{
-    const FString Separator=Actions.Contains(TEXT(" + "))?TEXT(" + "):TEXT(" / ");
-    TArray<FString> Names;
-    Actions.ParseIntoArray(Names,*Separator);
-    for(auto& Name : Names) Name=GetDefault<UApexPreferences>()->KeyLabel(FName(*Name));
-    return FText::FromString(FString::Join(Names,*Separator));
-}
-
-TSharedRef<SWidget> SApexMenuOverlay::MakeKeyRow(const FString& KeyText, const FString& ActionText)
-{
-    return SNew(SHorizontalBox)
-        + SHorizontalBox::Slot()
-        .AutoWidth()
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 4.f, 14.f, 4.f)
-        [
-            SNew(SBox)
-            .MinDesiredWidth(156.f)
-            [
-                SNew(SBorder)
-                .BorderImage(KeyCapBrush.Get())
-                .Padding(FMargin(10.f, 5.f))
-                .HAlign(HAlign_Center)
-                [
-                    SNew(STextBlock)
-                    .Text_Lambda([KeyText]{return BindingHint(KeyText);})
-                    .Font(FontBold(10))
-                    .ColorAndOpacity(ColAccent)
-                ]
-            ]
-        ]
-        + SHorizontalBox::Slot()
-        .FillWidth(1.f)
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 4.f)
-        [
-            SNew(STextBlock)
-            .Text(FText::FromString(ActionText))
-            .Font(FontRegular(11))
-            .ColorAndOpacity(ColTextMain)
-        ];
-}
-
-TSharedRef<SWidget> SApexMenuOverlay::MakeCompactKeyPair(const FString& KeyText, const FString& ActionText)
-{
-    return SNew(SHorizontalBox)
-        + SHorizontalBox::Slot()
-        .AutoWidth()
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 2.5f, 8.f, 2.5f)
-        [
-            SNew(SBox)
-            .MinDesiredWidth(52.f)
-            [
-                SNew(SBorder)
-                .BorderImage(KeyCapBrush.Get())
-                .Padding(FMargin(6.f, 2.f))
-                .HAlign(HAlign_Center)
-                [
-                    SNew(STextBlock)
-                    .Text_Lambda([KeyText]{return BindingHint(KeyText);})
-                    .Font(FontBold(9))
-                    .ColorAndOpacity(ColAccent)
-                ]
-            ]
-        ]
-        + SHorizontalBox::Slot()
-        .FillWidth(1.f)
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 2.5f)
-        [
-            SNew(STextBlock)
-            .Text(FText::FromString(ActionText))
-            .Font(FontRegular(9))
-            .ColorAndOpacity(ColTextMain)
-        ];
-}
-
 TSharedRef<SWidget> SApexMenuOverlay::MakeSettingRow(const FString& Label, TSharedRef<SWidget> Controls)
 {
     return SNew(SHorizontalBox)
-        + SHorizontalBox::Slot()
-        .AutoWidth()
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 7.f, 16.f, 7.f)
-        [
-            SNew(SBox)
-            .WidthOverride(92.f)
-            [
-                SNew(STextBlock)
-                .Text(FText::FromString(Label))
-                .Font(FontBold(11))
-                .ColorAndOpacity(ColTextSub)
-            ]
-        ]
-        + SHorizontalBox::Slot()
-        .FillWidth(1.f)
-        .HAlign(HAlign_Right)
-        .VAlign(VAlign_Center)
-        .Padding(0.f, 7.f)
-        [
-            Controls
-        ];
+        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 7.f, 16.f, 7.f)
+        [ SNew(SBox).WidthOverride(92.f) [ MakeLabel(Label, FontBold(11), ColTextSub) ] ]
+        + SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0.f, 7.f)
+        [ Controls ];
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::MakeTogglePill(const FString& Label, TFunction<bool()> IsActive, TFunction<void()> OnClick)

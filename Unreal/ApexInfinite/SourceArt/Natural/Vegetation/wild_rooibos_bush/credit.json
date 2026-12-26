@@ -1,0 +1,18 @@
+{
+  "id": "wild_rooibos_bush",
+  "name": "Wild Rooibos Bush",
+  "authors": {
+    "James Ray Cock": "modeling",
+    "Jenelle van Heerden": "photography"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wild_rooibos_bush",
+  "resolution": "2k",
+  "gltf": "wild_rooibos_bush_2k.gltf",
+  "include_urls": {
+    "textures/wild_rooibos_bush_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_diff_2k.jpg",
+    "textures/wild_rooibos_bush_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_arm_2k.jpg",
+    "textures/wild_rooibos_bush_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_2k.jpg",
+    "wild_rooibos_bush.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wild_rooibos_bush/wild_rooibos_bush.bin"
+  }
+}

@@ -1,0 +1,17 @@
+﻿{
+  "id": "red_sandstone_wall",
+  "name": "Red Sandstone Wall",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/red_sandstone_wall",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "red_sandstone_wall_diffuse_2k.jpg",
+    "nor_dx": "red_sandstone_wall_nor_dx_2k.jpg",
+    "arm": "red_sandstone_wall_arm_2k.jpg",
+    "Rough": "red_sandstone_wall_rough_2k.jpg",
+    "AO": "red_sandstone_wall_ao_2k.jpg"
+  }
+}

@@ -2,7 +2,9 @@
 from pathlib import Path
 import unreal
 
-source = Path(unreal.Paths.project_dir()).resolve().parents[1] / "public" / "scenery"
+from apex_import import import_file
+
+source = Path(unreal.Paths.project_dir()).resolve() / "SourceArt" / "Scenery"
 folder = "/Game/World/Horizon"
 lib = unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -10,11 +12,8 @@ pano = {"Alps": "alps_field", "Clouds": "kloppenheim_06", "Desert": "drakensberg
 for name in pano.values():
     if unreal.EditorAssetLibrary.does_asset_exist(folder + "/" + name):
         continue
-    task = unreal.AssetImportTask()
-    task.filename = str(source / (name + ".jpg"))
-    task.destination_path = folder
-    task.automated = task.replace_existing = task.save = True
-    tools.import_asset_tasks([task])
+    import_file(source / (name + ".jpg"), folder)
+
 path = folder + "/M_RoadHorizon"
 mat = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else tools.create_asset("M_RoadHorizon",folder,unreal.Material,unreal.MaterialFactoryNew())
 lib.delete_all_material_expressions(mat)

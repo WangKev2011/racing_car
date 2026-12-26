@@ -1,0 +1,1045 @@
+{
+  "source": "Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com), CC0 1.0 Universal",
+  "textures": {
+    "asphalt_02": {
+      "id": "asphalt_02",
+      "name": "Asphalt 02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/asphalt_02",
+      "resolution": "4k",
+      "maps": {
+        "Diffuse": "asphalt_02_diffuse_4k.jpg",
+        "nor_dx": "asphalt_02_nor_dx_4k.jpg",
+        "arm": "asphalt_02_arm_4k.jpg",
+        "Rough": "asphalt_02_rough_4k.jpg",
+        "AO": "asphalt_02_ao_4k.jpg"
+      }
+    },
+    "asphalt_04": {
+      "id": "asphalt_04",
+      "name": "Asphalt 04",
+      "authors": {
+        "Jenelle van Heerden": "Processing",
+        "Sergej Majboroda": "Photography"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/asphalt_04",
+      "resolution": "4k",
+      "maps": {
+        "Diffuse": "asphalt_04_diffuse_4k.jpg",
+        "nor_dx": "asphalt_04_nor_dx_4k.jpg",
+        "arm": "asphalt_04_arm_4k.jpg",
+        "Rough": "asphalt_04_rough_4k.jpg",
+        "AO": "asphalt_04_ao_4k.jpg"
+      }
+    },
+    "bark_brown_02": {
+      "id": "bark_brown_02",
+      "name": "Bark Brown 02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/bark_brown_02",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "bark_brown_02_diffuse_2k.jpg",
+        "nor_dx": "bark_brown_02_nor_dx_2k.jpg",
+        "arm": "bark_brown_02_arm_2k.jpg",
+        "Rough": "bark_brown_02_rough_2k.jpg",
+        "AO": "bark_brown_02_ao_2k.jpg"
+      }
+    },
+    "brown_mud_leaves_01": {
+      "id": "brown_mud_leaves_01",
+      "name": "Brown Mud Leaves 01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "brown_mud_leaves_01_diffuse_2k.jpg",
+        "nor_dx": "brown_mud_leaves_01_nor_dx_2k.jpg",
+        "arm": "brown_mud_leaves_01_arm_2k.jpg",
+        "Rough": "brown_mud_leaves_01_rough_2k.jpg",
+        "AO": "brown_mud_leaves_01_ao_2k.jpg"
+      }
+    },
+    "corrugated_iron": {
+      "id": "corrugated_iron",
+      "name": "Corrugated Iron",
+      "authors": {
+        "Jenelle van Heerden": "Processing",
+        "Dimitrios Savva": "Photography"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/corrugated_iron",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "corrugated_iron_diffuse_2k.jpg",
+        "nor_dx": "corrugated_iron_nor_dx_2k.jpg",
+        "arm": "corrugated_iron_arm_2k.jpg",
+        "Rough": "corrugated_iron_rough_2k.jpg",
+        "AO": "corrugated_iron_ao_2k.jpg"
+      }
+    },
+    "forest_floor": {
+      "id": "forest_floor",
+      "name": "Forest Floor",
+      "authors": {
+        "eye-candy.xyz": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/forest_floor",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "forest_floor_diffuse_2k.jpg",
+        "nor_dx": "forest_floor_nor_dx_2k.jpg",
+        "arm": "forest_floor_arm_2k.jpg",
+        "Rough": "forest_floor_rough_2k.jpg",
+        "AO": "forest_floor_ao_2k.jpg"
+      }
+    },
+    "Grass004": {
+      "license": "CC0",
+      "maps": [
+        "grass004_diffuse_2k.jpg",
+        "grass004_nor_dx_2k.jpg"
+      ],
+      "url": "https://ambientcg.com/view?id=Grass004",
+      "id": "Grass004",
+      "resolution": "2K"
+    },
+    "gravel_ground_01": {
+      "id": "gravel_ground_01",
+      "name": "Gravel Ground 01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/gravel_ground_01",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "gravel_ground_01_diffuse_2k.jpg",
+        "nor_dx": "gravel_ground_01_nor_dx_2k.jpg",
+        "arm": "gravel_ground_01_arm_2k.jpg",
+        "Rough": "gravel_ground_01_rough_2k.jpg",
+        "AO": "gravel_ground_01_ao_2k.jpg"
+      }
+    },
+    "japanese_cedar_bark": {
+      "id": "japanese_cedar_bark",
+      "name": "Japanese Cedar Bark",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/japanese_cedar_bark",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "japanese_cedar_bark_diffuse_2k.jpg",
+        "nor_dx": "japanese_cedar_bark_nor_dx_2k.jpg",
+        "arm": "japanese_cedar_bark_arm_2k.jpg",
+        "Rough": "japanese_cedar_bark_rough_2k.jpg",
+        "AO": "japanese_cedar_bark_ao_2k.jpg"
+      }
+    },
+    "leafy_grass": {
+      "id": "leafy_grass",
+      "name": "Leafy Grass",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/leafy_grass",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "leafy_grass_diffuse_2k.jpg",
+        "nor_dx": "leafy_grass_nor_dx_2k.jpg",
+        "arm": "leafy_grass_arm_2k.jpg",
+        "Rough": "leafy_grass_rough_2k.jpg",
+        "AO": "leafy_grass_ao_2k.jpg"
+      }
+    },
+    "palm_bark": {
+      "id": "palm_bark",
+      "name": "Palm Bark",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "resolution": "2k",
+      "maps": {},
+      "url": "https://polyhaven.com/a/palm_bark",
+      "license": "CC0"
+    },
+    "palm_tree_bark": {
+      "id": "palm_tree_bark",
+      "name": "Palm Tree Bark",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "resolution": "2k",
+      "maps": {},
+      "url": "https://polyhaven.com/a/palm_tree_bark",
+      "license": "CC0"
+    },
+    "red_sand": {
+      "id": "red_sand",
+      "name": "Red Sand",
+      "authors": {
+        "Rohit Seervi": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/red_sand",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "red_sand_diffuse_2k.jpg",
+        "nor_dx": "red_sand_nor_dx_2k.jpg",
+        "arm": "red_sand_arm_2k.jpg",
+        "Rough": "red_sand_rough_2k.jpg",
+        "AO": "red_sand_ao_2k.jpg"
+      }
+    },
+    "red_sandstone_wall": {
+      "id": "red_sandstone_wall",
+      "name": "Red Sandstone Wall",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/red_sandstone_wall",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "red_sandstone_wall_diffuse_2k.jpg",
+        "nor_dx": "red_sandstone_wall_nor_dx_2k.jpg",
+        "arm": "red_sandstone_wall_arm_2k.jpg",
+        "Rough": "red_sandstone_wall_rough_2k.jpg",
+        "AO": "red_sandstone_wall_ao_2k.jpg"
+      }
+    },
+    "rock_face": {
+      "id": "rock_face",
+      "name": "Rock Face",
+      "authors": {
+        "Greg Zaal": "Photography",
+        "Dario Barresi": "Processing"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rock_face",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "rock_face_diffuse_2k.jpg",
+        "nor_dx": "rock_face_nor_dx_2k.jpg",
+        "arm": "rock_face_arm_2k.jpg",
+        "Rough": "rock_face_rough_2k.jpg",
+        "AO": "rock_face_ao_2k.jpg"
+      }
+    },
+    "rock_face_03": {
+      "id": "rock_face_03",
+      "name": "Rock Face 03",
+      "authors": {
+        "Dario Barresi": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rock_face_03",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "rock_face_03_diffuse_2k.jpg",
+        "nor_dx": "rock_face_03_nor_dx_2k.jpg",
+        "arm": "rock_face_03_arm_2k.jpg",
+        "Rough": "rock_face_03_rough_2k.jpg",
+        "AO": "rock_face_03_ao_2k.jpg"
+      }
+    },
+    "roof_slates_02": {
+      "id": "roof_slates_02",
+      "name": "Roof Slates 02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/roof_slates_02",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "roof_slates_02_diffuse_2k.jpg",
+        "nor_dx": "roof_slates_02_nor_dx_2k.jpg",
+        "arm": "roof_slates_02_arm_2k.jpg",
+        "Rough": "roof_slates_02_rough_2k.jpg",
+        "AO": "roof_slates_02_ao_2k.jpg"
+      }
+    },
+    "roof_tiles_14": {
+      "id": "roof_tiles_14",
+      "name": "Roof Tiles 14",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/roof_tiles_14",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "roof_tiles_14_diffuse_2k.jpg",
+        "nor_dx": "roof_tiles_14_nor_dx_2k.jpg",
+        "arm": "roof_tiles_14_arm_2k.jpg",
+        "Rough": "roof_tiles_14_rough_2k.jpg",
+        "AO": "roof_tiles_14_ao_2k.jpg"
+      }
+    },
+    "rusty_corrugated_iron": {
+      "id": "rusty_corrugated_iron",
+      "name": "Rusty Corrugated Iron",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rusty_corrugated_iron",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "rusty_corrugated_iron_diffuse_2k.jpg",
+        "nor_dx": "rusty_corrugated_iron_nor_dx_2k.jpg",
+        "arm": "rusty_corrugated_iron_arm_2k.jpg",
+        "Rough": "rusty_corrugated_iron_rough_2k.jpg",
+        "AO": "rusty_corrugated_iron_ao_2k.jpg"
+      }
+    },
+    "sakura_bark": {
+      "id": "sakura_bark",
+      "name": "Sakura Bark",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/sakura_bark",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "sakura_bark_diffuse_2k.jpg",
+        "nor_dx": "sakura_bark_nor_dx_2k.jpg",
+        "arm": "sakura_bark_arm_2k.jpg",
+        "Rough": "sakura_bark_rough_2k.jpg",
+        "AO": "sakura_bark_ao_2k.jpg"
+      }
+    },
+    "sand_02": {
+      "id": "sand_02",
+      "name": "Sand 02",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/sand_02",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "sand_02_diffuse_2k.jpg",
+        "nor_dx": "sand_02_nor_dx_2k.jpg",
+        "arm": "sand_02_arm_2k.jpg",
+        "Rough": "sand_02_rough_2k.jpg",
+        "AO": "sand_02_ao_2k.jpg"
+      }
+    },
+    "snow_02": {
+      "id": "snow_02",
+      "name": "Snow 02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/snow_02",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "snow_02_diffuse_2k.jpg",
+        "nor_dx": "snow_02_nor_dx_2k.jpg",
+        "arm": "snow_02_arm_2k.jpg",
+        "Rough": "snow_02_rough_2k.jpg",
+        "AO": "snow_02_ao_2k.jpg"
+      }
+    },
+    "stone_wall_04": {
+      "id": "stone_wall_04",
+      "name": "Stone Wall 04",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/stone_wall_04",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "stone_wall_04_diffuse_2k.jpg",
+        "nor_dx": "stone_wall_04_nor_dx_2k.jpg",
+        "arm": "stone_wall_04_arm_2k.jpg",
+        "Rough": "stone_wall_04_rough_2k.jpg",
+        "AO": "stone_wall_04_ao_2k.jpg"
+      }
+    },
+    "white_plaster_rough_01": {
+      "id": "white_plaster_rough_01",
+      "name": "White Plaster Rough 01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/white_plaster_rough_01",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "white_plaster_rough_01_diffuse_2k.jpg",
+        "nor_dx": "white_plaster_rough_01_nor_dx_2k.jpg",
+        "arm": "white_plaster_rough_01_arm_2k.jpg",
+        "Rough": "white_plaster_rough_01_rough_2k.jpg",
+        "AO": "white_plaster_rough_01_ao_2k.jpg"
+      }
+    },
+    "wood_planks": {
+      "id": "wood_planks",
+      "name": "Wood Planks",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/wood_planks",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "wood_planks_diffuse_2k.jpg",
+        "nor_dx": "wood_planks_nor_dx_2k.jpg",
+        "arm": "wood_planks_arm_2k.jpg",
+        "Rough": "wood_planks_rough_2k.jpg",
+        "AO": "wood_planks_ao_2k.jpg"
+      }
+    },
+    "worn_asphalt": {
+      "id": "worn_asphalt",
+      "name": "Worn Asphalt",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/worn_asphalt",
+      "resolution": "2k",
+      "maps": {
+        "Diffuse": "worn_asphalt_diffuse_2k.jpg",
+        "nor_dx": "worn_asphalt_nor_dx_2k.jpg",
+        "arm": "worn_asphalt_arm_2k.jpg",
+        "Rough": "worn_asphalt_rough_2k.jpg",
+        "AO": "worn_asphalt_ao_2k.jpg"
+      }
+    }
+  },
+  "hdris": {
+    "autumn_field_puresky": {
+      "id": "autumn_field_puresky",
+      "name": "Autumn Field (Pure Sky)",
+      "authors": {
+        "Jarod Guest": "Sky Edits",
+        "Sergej Majboroda": "Original"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/autumn_field_puresky",
+      "resolution": "4k",
+      "file": "autumn_field_puresky_4k.hdr"
+    },
+    "belfast_sunset_puresky": {
+      "id": "belfast_sunset_puresky",
+      "name": "Belfast Sunset (Pure Sky)",
+      "authors": {
+        "Greg Zaal": "Processing",
+        "Dimitrios Savva": "Photography",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/belfast_sunset_puresky",
+      "resolution": "4k",
+      "file": "belfast_sunset_puresky_4k.hdr"
+    },
+    "evening_road_01_puresky": {
+      "id": "evening_road_01_puresky",
+      "name": "Evening Road 01 (Pure Sky)",
+      "authors": {
+        "Jarod Guest": "Sky Edits",
+        "Sergej Majboroda": "Original"
+      },
+      "file": "evening_road_01_puresky_4k.hdr",
+      "resolution": "4k",
+      "url": "https://polyhaven.com/a/evening_road_01_puresky",
+      "license": "CC0"
+    },
+    "kloofendal_38d_partly_cloudy_puresky": {
+      "id": "kloofendal_38d_partly_cloudy_puresky",
+      "name": "Kloofendal 38d Partly Cloudy (Pure Sky)",
+      "authors": {
+        "Greg Zaal": "Original",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+      "resolution": "4k",
+      "file": "kloofendal_38d_partly_cloudy_puresky_4k.hdr"
+    },
+    "kloofendal_48d_partly_cloudy_puresky": {
+      "id": "kloofendal_48d_partly_cloudy_puresky",
+      "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+      "authors": {
+        "Greg Zaal": "Original",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "resolution": "4k",
+      "file": "kloofendal_48d_partly_cloudy_puresky_4k.hdr"
+    },
+    "kloofendal_overcast_puresky": {
+      "id": "kloofendal_overcast_puresky",
+      "name": "Kloofendal Overcast (Pure Sky)",
+      "authors": {
+        "Greg Zaal": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+      "resolution": "4k",
+      "file": "kloofendal_overcast_puresky_4k.hdr"
+    },
+    "kloppenheim_06_puresky": {
+      "id": "kloppenheim_06_puresky",
+      "name": "Kloppenheim 06 (Pure Sky)",
+      "authors": {
+        "Greg Zaal": "Original",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+      "resolution": "4k",
+      "file": "kloppenheim_06_puresky_4k.hdr"
+    }
+  },
+  "models": {
+    "boulder_01": {
+      "id": "boulder_01",
+      "name": "Boulder 01",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/boulder_01",
+      "resolution": "2k",
+      "gltf": "boulder_01_2k.gltf",
+      "include_urls": {
+        "textures/boulder_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_nor_gl_2k.jpg",
+        "textures/boulder_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_diff_2k.jpg",
+        "boulder_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin",
+        "textures/boulder_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/boulder_01/boulder_01_arm_2k.jpg"
+      }
+    },
+    "cheiridopsis_succulent": {
+      "id": "cheiridopsis_succulent",
+      "name": "Cheiridopsis Succulent",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "Photography"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/cheiridopsis_succulent",
+      "resolution": "2k",
+      "gltf": "cheiridopsis_succulent_2k.gltf",
+      "include_urls": {
+        "textures/cheiridopsis_succulent_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_nor_gl_2k.jpg",
+        "textures/cheiridopsis_succulent_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_diff_2k.jpg",
+        "textures/cheiridopsis_succulent_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/cheiridopsis_succulent/cheiridopsis_succulent_arm_2k.jpg",
+        "cheiridopsis_succulent.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/cheiridopsis_succulent/cheiridopsis_succulent.bin"
+      }
+    },
+    "dead_tree_trunk": {
+      "id": "dead_tree_trunk",
+      "name": "Dead Tree Trunk",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/dead_tree_trunk",
+      "resolution": "2k",
+      "gltf": "dead_tree_trunk_2k.gltf",
+      "include_urls": {
+        "textures/dead_tree_trunk_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dead_tree_trunk/dead_tree_trunk_diff_2k.jpg",
+        "textures/dead_tree_trunk_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dead_tree_trunk/dead_tree_trunk_arm_2k.jpg",
+        "textures/dead_tree_trunk_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dead_tree_trunk/dead_tree_trunk_nor_gl_2k.jpg",
+        "dead_tree_trunk.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk/dead_tree_trunk.bin"
+      }
+    },
+    "dry_branches_medium_01": {
+      "id": "dry_branches_medium_01",
+      "name": "Dry Branches Medium 01",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/dry_branches_medium_01",
+      "resolution": "2k",
+      "gltf": "dry_branches_medium_01_2k.gltf",
+      "include_urls": {
+        "textures/dry_branches_medium_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_nor_gl_2k.jpg",
+        "textures/dry_branches_medium_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_arm_2k.jpg",
+        "textures/dry_branches_medium_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dry_branches_medium_01/dry_branches_medium_01_diff_2k.jpg",
+        "dry_branches_medium_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dry_branches_medium_01/dry_branches_medium_01.bin"
+      }
+    },
+    "fern_02": {
+      "id": "fern_02",
+      "name": "Fern 02",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/fern_02",
+      "resolution": "2k",
+      "gltf": "fern_02_2k.gltf",
+      "include_urls": {
+        "textures/fern_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_diff_2k.jpg",
+        "textures/fern_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_arm_2k.jpg",
+        "fern_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+        "textures/fern_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_nor_gl_2k.jpg"
+      }
+    },
+    "flower_gazania": {
+      "id": "flower_gazania",
+      "name": "Flower Gazania",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "Photography"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/flower_gazania",
+      "resolution": "2k",
+      "gltf": "flower_gazania_2k.gltf",
+      "include_urls": {
+        "textures/flower_gazania_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_diff_2k.jpg",
+        "flower_gazania.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin",
+        "textures/flower_gazania_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_arm_2k.jpg",
+        "textures/flower_gazania_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_nor_gl_2k.jpg"
+      }
+    },
+    "flower_ursinia": {
+      "id": "flower_ursinia",
+      "name": "Flower Ursinia",
+      "authors": {
+        "Jenelle van Heerden": "photography",
+        "Rico Cilliers": "modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/flower_ursinia",
+      "resolution": "2k",
+      "gltf": "flower_ursinia_2k.gltf",
+      "include_urls": {
+        "textures/flower_ursinia_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_nor_gl_2k.jpg",
+        "flower_ursinia.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_ursinia/flower_ursinia.bin",
+        "textures/flower_ursinia_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_diff_2k.jpg",
+        "textures/flower_ursinia_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_arm_2k.jpg"
+      }
+    },
+    "grass_bermuda_01": {
+      "id": "grass_bermuda_01",
+      "name": "Grass Bermuda 01",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/grass_bermuda_01",
+      "resolution": "2k",
+      "gltf": "grass_bermuda_01_2k.gltf",
+      "include_urls": {
+        "textures/grass_bermuda_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_nor_gl_2k.jpg",
+        "textures/grass_bermuda_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_diff_2k.jpg",
+        "textures/grass_bermuda_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_bermuda_01/grass_bermuda_01_arm_2k.jpg",
+        "grass_bermuda_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_bermuda_01/grass_bermuda_01.bin"
+      }
+    },
+    "grass_medium_01": {
+      "id": "grass_medium_01",
+      "name": "Grass Medium 01",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/grass_medium_01",
+      "resolution": "2k",
+      "gltf": "grass_medium_01_2k.gltf",
+      "include_urls": {
+        "textures/grass_medium_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_nor_gl_2k.jpg",
+        "textures/grass_medium_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_diff_2k.jpg",
+        "textures/grass_medium_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_01/grass_medium_01_arm_2k.jpg",
+        "grass_medium_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_medium_01/grass_medium_01.bin"
+      }
+    },
+    "grass_medium_02": {
+      "id": "grass_medium_02",
+      "name": "Grass Medium 02",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/grass_medium_02",
+      "resolution": "2k",
+      "gltf": "grass_medium_02_2k.gltf",
+      "include_urls": {
+        "textures/grass_medium_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_nor_gl_2k.jpg",
+        "textures/grass_medium_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_diff_2k.jpg",
+        "textures/grass_medium_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_arm_2k.jpg",
+        "grass_medium_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/grass_medium_02/grass_medium_02.bin"
+      }
+    },
+    "nettle_plant": {
+      "id": "nettle_plant",
+      "name": "Nettle Plant",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/nettle_plant",
+      "resolution": "2k",
+      "gltf": "nettle_plant_2k.gltf",
+      "include_urls": {
+        "textures/nettle_plant_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_nor_gl_2k.jpg",
+        "nettle_plant.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/nettle_plant/nettle_plant.bin",
+        "textures/nettle_plant_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_diff_2k.jpg",
+        "textures/nettle_plant_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_arm_2k.jpg"
+      }
+    },
+    "periwinkle_plant": {
+      "id": "periwinkle_plant",
+      "name": "Periwinkle Plant",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/periwinkle_plant",
+      "resolution": "2k",
+      "gltf": "periwinkle_plant_2k.gltf",
+      "include_urls": {
+        "textures/periwinkle_plant_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_nor_gl_2k.jpg",
+        "textures/periwinkle_plant_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_diff_2k.jpg",
+        "textures/periwinkle_plant_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_arm_2k.jpg",
+        "periwinkle_plant.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/periwinkle_plant/periwinkle_plant.bin"
+      }
+    },
+    "rock_07": {
+      "id": "rock_07",
+      "name": "Rock 07",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rock_07",
+      "resolution": "2k",
+      "gltf": "rock_07_2k.gltf",
+      "include_urls": {
+        "rock_07.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_07/rock_07.bin",
+        "textures/rock_07_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_07/rock_07_arm_2k.jpg",
+        "textures/rock_07_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_07/rock_07_diff_2k.jpg",
+        "textures/rock_07_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_07/rock_07_nor_gl_2k.jpg"
+      }
+    },
+    "rock_09": {
+      "id": "rock_09",
+      "name": "Rock 09",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rock_09",
+      "resolution": "2k",
+      "gltf": "rock_09_2k.gltf",
+      "include_urls": {
+        "textures/rock_09_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_nor_gl_2k.jpg",
+        "textures/rock_09_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_diff_2k.jpg",
+        "rock_09.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_09/rock_09.bin",
+        "textures/rock_09_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_09/rock_09_arm_2k.jpg"
+      }
+    },
+    "rock_moss_set_01": {
+      "id": "rock_moss_set_01",
+      "name": "Rock Moss Set 01",
+      "authors": {
+        "Kless Gyzen": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rock_moss_set_01",
+      "resolution": "2k",
+      "gltf": "rock_moss_set_01_2k.gltf",
+      "include_urls": {
+        "rock_moss_set_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+        "textures/rock_moss_set_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_diff_2k.jpg",
+        "textures/rock_moss_set_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_nor_gl_2k.jpg",
+        "textures/rock_moss_set_01_rough_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_moss_set_01/rock_moss_set_01_rough_2k.jpg"
+      }
+    },
+    "shrub_02": {
+      "id": "shrub_02",
+      "name": "Shrub 02",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/shrub_02",
+      "resolution": "2k",
+      "gltf": "shrub_02_2k.gltf",
+      "include_urls": {
+        "shrub_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_02/shrub_02.bin",
+        "textures/shrub_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_02/shrub_02_arm_2k.jpg",
+        "textures/shrub_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_02/shrub_02_nor_gl_2k.jpg",
+        "textures/shrub_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_02/shrub_02_diff_2k.jpg"
+      }
+    },
+    "shrub_03": {
+      "id": "shrub_03",
+      "name": "Shrub 03",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/shrub_03",
+      "resolution": "2k",
+      "gltf": "shrub_03_2k.gltf",
+      "include_urls": {
+        "shrub_03.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin",
+        "textures/shrub_03_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_nor_gl_2k.jpg",
+        "textures/shrub_03_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_diff_2k.jpg",
+        "textures/shrub_03_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_arm_2k.jpg"
+      }
+    },
+    "shrub_04": {
+      "id": "shrub_04",
+      "name": "Shrub 04",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/shrub_04",
+      "resolution": "2k",
+      "gltf": "shrub_04_2k.gltf",
+      "include_urls": {
+        "textures/shrub_04_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_04/shrub_04_arm_2k.jpg",
+        "shrub_04.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_04/shrub_04.bin",
+        "textures/shrub_04_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_04/shrub_04_nor_gl_2k.jpg",
+        "textures/shrub_04_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_04/shrub_04_diff_2k.jpg"
+      }
+    },
+    "shrub_sorrel_01": {
+      "id": "shrub_sorrel_01",
+      "name": "Shrub Sorrel 01",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/shrub_sorrel_01",
+      "resolution": "2k",
+      "gltf": "shrub_sorrel_01_2k.gltf",
+      "include_urls": {
+        "textures/shrub_sorrel_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_diff_2k.jpg",
+        "shrub_sorrel_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin",
+        "textures/shrub_sorrel_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_arm_2k.jpg",
+        "textures/shrub_sorrel_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_sorrel_01/shrub_sorrel_01_nor_gl_2k.jpg"
+      }
+    },
+    "tree_stump_01": {
+      "id": "tree_stump_01",
+      "name": "Tree Stump 01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/tree_stump_01",
+      "resolution": "2k",
+      "gltf": "tree_stump_01_2k.gltf",
+      "include_urls": {
+        "tree_stump_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_stump_01/tree_stump_01.bin",
+        "textures/tree_stump_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_nor_gl_2k.jpg",
+        "textures/tree_stump_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_diff_2k.jpg",
+        "textures/tree_stump_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_stump_01/tree_stump_01_arm_2k.jpg"
+      }
+    },
+    "weed_plant_02": {
+      "id": "weed_plant_02",
+      "name": "Weed Plant 02",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/weed_plant_02",
+      "resolution": "2k",
+      "gltf": "weed_plant_02_2k.gltf",
+      "include_urls": {
+        "textures/weed_plant_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_nor_gl_2k.jpg",
+        "textures/weed_plant_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_arm_2k.jpg",
+        "textures/weed_plant_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_diff_2k.jpg",
+        "weed_plant_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/weed_plant_02/weed_plant_02.bin"
+      }
+    },
+    "wild_rooibos_bush": {
+      "id": "wild_rooibos_bush",
+      "name": "Wild Rooibos Bush",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "resolution": "2k",
+      "gltf": "wild_rooibos_bush_2k.gltf",
+      "include_urls": {
+        "textures/wild_rooibos_bush_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_diff_2k.jpg",
+        "textures/wild_rooibos_bush_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_arm_2k.jpg",
+        "textures/wild_rooibos_bush_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_2k.jpg",
+        "wild_rooibos_bush.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wild_rooibos_bush/wild_rooibos_bush.bin"
+      }
+    }
+  },
+  "tree_atlases": {
+    "fir_tree_01": {
+      "id": "fir_tree_01",
+      "name": "Fir Tree 01",
+      "authors": {
+        "Rob Tuytel": "photography",
+        "Rico Cilliers": "modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/fir_tree_01",
+      "resolution": "2k",
+      "maps": {
+        "twig_diff": "fir_tree_01_twig_diff_2k.jpg",
+        "twig_alpha": "fir_tree_01_twig_alpha_2k.jpg",
+        "twig_nor_dx": "fir_tree_01_twig_nor_dx_2k.jpg",
+        "twig_arm": "fir_tree_01_twig_arm_2k.jpg",
+        "bark_diff": "fir_tree_01_bark_diff_2k.jpg",
+        "bark_nor_dx": "fir_tree_01_bark_nor_dx_2k.jpg"
+      }
+    },
+    "island_tree_01": {
+      "id": "island_tree_01",
+      "name": "Island Tree 01",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/island_tree_01",
+      "resolution": "2k",
+      "maps": {
+        "leaves_diff": "island_tree_01_leaves_diff_2k.jpg",
+        "leaves_alpha": "island_tree_01_leaves_alpha_2k.jpg",
+        "leaves_nor_dx": "island_tree_01_leaves_nor_dx_2k.jpg",
+        "leaves_arm": "island_tree_01_leaves_arm_2k.jpg",
+        "branches_diff": "island_tree_01_branches_diff_2k.jpg",
+        "branches_nor_dx": "island_tree_01_branches_nor_dx_2k.jpg",
+        "branches_arm": "island_tree_01_branches_arm_2k.jpg"
+      }
+    },
+    "island_tree_02": {
+      "id": "island_tree_02",
+      "name": "Island Tree 02",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/island_tree_02",
+      "resolution": "2k",
+      "maps": {
+        "leaves_diff": "island_tree_02_leaves_diff_2k.jpg",
+        "leaves_alpha": "island_tree_02_leaves_alpha_2k.jpg",
+        "leaves_nor_dx": "island_tree_02_leaves_nor_dx_2k.jpg",
+        "leaves_arm": "island_tree_02_leaves_arm_2k.jpg"
+      }
+    },
+    "island_tree_03": {
+      "id": "island_tree_03",
+      "name": "Island Tree 03",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/island_tree_03",
+      "resolution": "2k",
+      "maps": {
+        "leaves_diff": "island_tree_03_leaves_diff_2k.jpg",
+        "leaves_alpha": "island_tree_03_leaves_alpha_2k.jpg",
+        "leaves_nor_dx": "island_tree_03_leaves_nor_dx_2k.jpg",
+        "leaves_arm": "island_tree_03_leaves_arm_2k.jpg"
+      }
+    },
+    "jacaranda_tree": {
+      "id": "jacaranda_tree",
+      "name": "Jacaranda Tree",
+      "authors": {
+        "Rob Tuytel": "guidance",
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/jacaranda_tree",
+      "resolution": "2k",
+      "maps": {
+        "leaves_diff": "jacaranda_tree_leaves_diff_2k.jpg",
+        "leaves_alpha": "jacaranda_tree_leaves_alpha_2k.jpg",
+        "leaves_nor_dx": "jacaranda_tree_leaves_nor_dx_2k.jpg",
+        "leaves_arm": "jacaranda_tree_leaves_arm_2k.jpg"
+      }
+    },
+    "pine_tree_01": {
+      "id": "pine_tree_01",
+      "name": "Pine Tree 01",
+      "authors": {
+        "Rob Tuytel": "photography",
+        "Rico Cilliers": "modeling"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "resolution": "2k",
+      "maps": {
+        "twig_diff": "pine_tree_01_twig_diff_2k.jpg",
+        "twig_alpha": "pine_tree_01_twig_alpha_2k.jpg",
+        "twig_nor_dx": "pine_tree_01_twig_nor_dx_2k.jpg",
+        "twig_arm": "pine_tree_01_twig_arm_2k.jpg",
+        "bark_diff": "pine_tree_01_bark_diff_2k.jpg",
+        "bark_nor_dx": "pine_tree_01_bark_nor_dx_2k.jpg"
+      }
+    },
+    "tree_small_02": {
+      "id": "tree_small_02",
+      "name": "Tree Small 02",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/tree_small_02",
+      "resolution": "2k",
+      "maps": {
+        "leaves_diff": "tree_small_02_leaves_diff_2k.jpg",
+        "leaves_alpha": "tree_small_02_leaves_alpha_2k.jpg",
+        "leaves_nor_dx": "tree_small_02_leaves_nor_dx_2k.jpg",
+        "leaves_arm": "tree_small_02_leaves_arm_2k.jpg",
+        "branch_diff": "tree_small_02_branch_diff_2k.jpg"
+      }
+    }
+  },
+  "ambientcg": [
+    {
+      "id": "ScatteredLeaves008_1K-JPG",
+      "url": "https://ambientcg.com/view?id=ScatteredLeaves008"
+    },
+    {
+      "id": "Ground077_1K-JPG",
+      "url": "https://ambientcg.com/view?id=Ground077"
+    },
+    {
+      "id": "Grass004_2K-JPG",
+      "url": "https://ambientcg.com/view?id=Grass004"
+    }
+  ]
+}

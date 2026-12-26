@@ -1,0 +1,14 @@
+﻿{
+    "id":  "palm_tree_bark",
+    "name":  "Palm Tree Bark",
+    "authors":  {
+                    "Dimitrios Savva":  "Photography",
+                    "Rico Cilliers":  "Processing"
+                },
+    "resolution":  "2k",
+    "maps":  {
+
+             },
+    "url":  "https://polyhaven.com/a/palm_tree_bark",
+    "license":  "CC0"
+}

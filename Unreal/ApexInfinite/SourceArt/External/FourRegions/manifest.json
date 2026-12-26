@@ -1,0 +1,993 @@
+[
+  {
+    "id": "anthurium_botany_01",
+    "filename": "anthurium_botany_01_4k.blend.zip",
+    "bytes": 41534680,
+    "sha256": "BD96A96C267403E5634CC08850817516A47BB0D2F590C98264D1999C110B4720",
+    "entries": 6,
+    "files": [
+      {
+        "file": "anthurium_botany_01_4k.blend",
+        "bytes": 200933,
+        "sha256": "b793937a861d8fb949693f4b4843901630bee38bbb6a2b016091acfcab34ca4f"
+      },
+      {
+        "file": "textures/anthurium_botany_01_alpha_4k.png",
+        "bytes": 184485,
+        "sha256": "ca3707d1dece8a0624e6441c89f5d4b018b66c8000a46d72313c6405ac6adf77",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/anthurium_botany_01_diff_4k.jpg",
+        "bytes": 5528569,
+        "sha256": "fc9221e755b461f2c69832b91dca9d618ebb9f9d7de6c58c26e690e703312560",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/anthurium_botany_01_disp_4k.png",
+        "bytes": 10527133,
+        "sha256": "be5ccc4a0f3935cecf79bc411e3447a6d3a9aacce9b65bcbcf537204edcc9873",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/anthurium_botany_01_nor_gl_4k.exr",
+        "bytes": 16245218,
+        "sha256": "ae9a01f889b74b481800130efee2301bba7b310282a89602c5bc1762200aa927",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/anthurium_botany_01_rough_4k.exr",
+        "bytes": 8847304,
+        "sha256": "c169475c1393e90c9c21082a07c8b7d34efaed9f0193ce62170973a7e156a18d",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      }
+    ],
+    "url": "https://polyhaven.com/a/anthurium_botany_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 41533642,
+    "meshes": 6,
+    "materials": 1,
+    "polygons": 2130,
+    "linkedTextures": 5
+  },
+  {
+    "id": "calathea_orbifolia_01",
+    "filename": "calathea_orbifolia_01_4k.blend.zip",
+    "bytes": 51035448,
+    "sha256": "F8901D14D97A9A33B664CC0F544824376F4A8AA4BA861F8D768CEF24AF42C4F9",
+    "entries": 6,
+    "files": [
+      {
+        "file": "calathea_orbifolia_01_4k.blend",
+        "bytes": 477855,
+        "sha256": "1203135e6aa910947d8fd6162688ff1dbb49bacdbd307952e0a9b5a479350054"
+      },
+      {
+        "file": "textures/calathea_orbifolia_01_alpha_4k.png",
+        "bytes": 291693,
+        "sha256": "9af491b812c7fdc4fcfee6747f2795b5449a9ff93c1d29204ffac13157eae5e3",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/calathea_orbifolia_01_rough_4k.exr",
+        "bytes": 8487027,
+        "sha256": "4803f1b4830664fc28b284d3b9d7b2c533bb5a782a678a02803ab36b23d7d338",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      },
+      {
+        "file": "textures/calathea_orbifolia_01_nor_gl_4k.exr",
+        "bytes": 20634447,
+        "sha256": "9a9aed216f16ce6ff47452da7775cf0d44931a065d4eadaa783035d33e1f1ab2",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/calathea_orbifolia_01_diff_4k.jpg",
+        "bytes": 5588696,
+        "sha256": "c0ca6d7fc25f58564d958ba9816a43a7526f31a1d95a47313b76ce35968697b5",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/calathea_orbifolia_01_disp_4k.png",
+        "bytes": 15554668,
+        "sha256": "1745aab1941c40ed10e4962c8b3b43ed546ee3673818a4a21f21ae5fc07ba990",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16",
+        "supplementary": true
+      }
+    ],
+    "url": "https://polyhaven.com/a/calathea_orbifolia_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 51034386,
+    "meshes": 5,
+    "materials": 1,
+    "polygons": 8344,
+    "linkedTextures": 4
+  },
+  {
+    "id": "root_cluster_01",
+    "filename": "root_cluster_01_4k.blend.zip",
+    "bytes": 70514460,
+    "sha256": "A2035B398CCD47E98086103590527C33564E11C067ED066B2D8FF0725055AF26",
+    "entries": 4,
+    "files": [
+      {
+        "file": "root_cluster_01_4k.blend",
+        "bytes": 9785213,
+        "sha256": "939b2d258dfc776d473b62c21ca81b67960d44a2186f063871539013bba26d72"
+      },
+      {
+        "file": "textures/root_cluster_01_nor_gl_4k.exr",
+        "bytes": 40031117,
+        "sha256": "31e11a2c518a5706e4010277dfd8c65e657087ee22e93400633f33c85c5b192a",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/root_cluster_01_rough_4k.exr",
+        "bytes": 8856951,
+        "sha256": "cf689556b9b7a5f51d3048c69e91a1823b89fb3cdbdf03d9ab342f82f3f9ebbf",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      },
+      {
+        "file": "textures/root_cluster_01_diff_4k.jpg",
+        "bytes": 11840519,
+        "sha256": "62d6ae6e7b65efd9027c81052941b4f182e3de3c19d25c06912abafc84687af0",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      }
+    ],
+    "url": "https://polyhaven.com/a/root_cluster_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 70513800,
+    "meshes": 1,
+    "materials": 1,
+    "polygons": 225261,
+    "linkedTextures": 3
+  },
+  {
+    "id": "namaqualand_cliff_01",
+    "filename": "namaqualand_cliff_01_4k.blend.zip",
+    "bytes": 54667316,
+    "sha256": "35B4AF445710CD70EF2B242A764DD587A68CF0662B5DB0477BB95D8C01C3C3AF",
+    "entries": 4,
+    "files": [
+      {
+        "file": "namaqualand_cliff_01_4k.blend",
+        "bytes": 6351667,
+        "sha256": "2d225c5000e887cefca2baeb8abd1214a7c9f1d59b71b2a9705c1663b68bec71"
+      },
+      {
+        "file": "textures/namaqualand_cliff_01_nor_gl_4k.exr",
+        "bytes": 32323380,
+        "sha256": "34afb46d2672c8a5958546844c9e29f3397e7d650f4d0edb10d88a447b47f2ac",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/namaqualand_cliff_01_rough_4k.exr",
+        "bytes": 5910765,
+        "sha256": "65900afb2714b50f280730d7657b88c5756d05e33d1cc7a07dc9e764c7495f22",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      },
+      {
+        "file": "textures/namaqualand_cliff_01_diff_4k.jpg",
+        "bytes": 10080804,
+        "sha256": "7b87fa632e8527630434cfe73a24a126b7ea0bcba892ca4bac2fafab2c43fe81",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      }
+    ],
+    "url": "https://polyhaven.com/a/namaqualand_cliff_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 54666616,
+    "meshes": 4,
+    "materials": 1,
+    "polygons": 176938,
+    "linkedTextures": 3
+  },
+  {
+    "id": "namaqualand_rocks_01",
+    "filename": "namaqualand_rocks_01_4k.blend.zip",
+    "bytes": 64303374,
+    "sha256": "CF3E14F37BEA5612D3B39DEA37A927B77C756B1FDA10AA4127428D50CD29F726",
+    "entries": 5,
+    "files": [
+      {
+        "file": "namaqualand_rocks_01_4k.blend",
+        "bytes": 5233239,
+        "sha256": "b7eb67081591c82fba181e5dedfce206b1c2774d6e6f77c40bc73fd8d83877b3"
+      },
+      {
+        "file": "textures/namaqualand_rocks_01_diff_4k.jpg",
+        "bytes": 9447163,
+        "sha256": "24b0a498d75a973ff85e42429dabbaa7d21c1b6f6c549ac7b6f6f448c2ccc66c",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/namaqualand_rocks_01_nor_gl_4k.exr",
+        "bytes": 30467423,
+        "sha256": "e0bb8d751846eac2e05e563ba69fb135629d26b9b1ed6ff31c7dce05db94ccd0",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/namaqualand_rocks_01_rough_4k.exr",
+        "bytes": 6269637,
+        "sha256": "2656017799ed174f04e743665d823270c2382cf01c1b5edd20b2eba7b9fef009",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      },
+      {
+        "file": "textures/namaqualand_rocks_01_mask_4k.png",
+        "bytes": 12885038,
+        "sha256": "f282c1aec77ace1b84944b03a075001f9445631c24c2c917a7a8e88322aeafaa",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      }
+    ],
+    "url": "https://polyhaven.com/a/namaqualand_rocks_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 64302500,
+    "meshes": 16,
+    "materials": 1,
+    "polygons": 160716,
+    "linkedTextures": 4
+  },
+  {
+    "id": "fir_tree_01",
+    "filename": "fir_tree_01_4k.blend.zip",
+    "bytes": 956569122,
+    "sha256": "4D265F3501BE1CB898EA795203A4E709EA152BE4F8622DD35C353C50120F2E75",
+    "entries": 19,
+    "files": [
+      {
+        "file": "fir_tree_01_4k.blend",
+        "bytes": 218987255,
+        "sha256": "a06f7eec142426feaa8e11da6aa65112ba2f8d67dd377cf82291002000432410"
+      },
+      {
+        "file": "textures/fir_tree_01_bark_diff_4k.png",
+        "bytes": 20291778,
+        "sha256": "1c4cd54d5c1d2c9274d2a7e6f3c2afe53bc4f8ea53f55b2be1c5c59f01cd9647",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "12956c200c19166b80780c2ffbf2207188b27534f9fe5fb5e2b12a7729ef82b0"
+      },
+      {
+        "file": "textures/fir_tree_01_bark_disp_4k.png",
+        "bytes": 20359423,
+        "sha256": "50170fd28d99522aa8586101f122dc798728edd4735a007564c869edfcfb5fd8",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/fir_tree_01_bark_nor_gl_4k.png",
+        "bytes": 26553972,
+        "sha256": "472d1017f4df97b7573f92ae9be4f83f3307cb5e9b94066746081a62513f1fd4",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "e0a3d66b1cc553a16f0756adaea21608d538cbf2273312308ba02c2935256c7f"
+      },
+      {
+        "file": "textures/fir_tree_01_bark_rough_4k.png",
+        "bytes": 6218006,
+        "sha256": "86bc2b5ab0b1f9cf56f0ff6228f85250e1319acf02da317aecc74308f3e9ad31",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "92c77298fd46e7f30f22b6af24a8cbf26e6b6bf683087143b54d3f8110e40cd2"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_a_diff_4k.png",
+        "bytes": 21540642,
+        "sha256": "2385aabec10f81501b14d3d1039464f4f739edd58f2731e486386896c7ce38f1",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "0cd11c77621ab6b6a918298b1c90e5d8dc85760421dd1e160ba6d7f6b14370a5"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_a_nor_gl_4k.png",
+        "bytes": 23042561,
+        "sha256": "aa5da1b7b10784e601fa03e6021626bd9d287254f76a17ce60161aad3d81f25d",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "4daba302fb2103d382cbdc1d8054876be29975d2c757fd75a2781c315825ef1c"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_a_rough_4k.png",
+        "bytes": 7976329,
+        "sha256": "0a06442758b81f10962b84f34b7fd57bef6d098f7c5c2714948f7ee6fbc37914",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "e896eca3f70e2d618f0831b798e9d2f56b28a90e1053e216d888e7c442d28f2f"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_b_diff_4k.png",
+        "bytes": 18428250,
+        "sha256": "d1e35d381a89f20f694304a59cfe9f7d9766cdd0d35c667e07fbe2d0d4eeeb79",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "30eb2360e13e1715272a35a019c1a84ce6bff961467177d820290630b657b6ff"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_b_nor_gl_4k.png",
+        "bytes": 21469664,
+        "sha256": "378357a78caea31637fe067ed257a9ca29c7e4f1695cb1d1da9ca2d42a4e1f01",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "3b64e1828689c96bf4349a90d27f85c70e15549a94f99e6b699e88a141d322af"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_b_rough_4k.png",
+        "bytes": 7239423,
+        "sha256": "61b653292cb33f00b6fc054bd29fc151a08477d5350955255886bc8b0e4448e4",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "ed53533055ba56e794ce23378279df5b96bf2239d93f76baa11c0b8cf4f92c05"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_c_diff_4k.png",
+        "bytes": 21147887,
+        "sha256": "3936881a2e72e24e26e870b67ca1dada61617a81486ffa0fa73aa9e6b2ae36cb",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "d49f80de289b13c0bcd2d9b5524910b32715f1104743d63652a3097eddb8f888"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_c_nor_gl_4k.png",
+        "bytes": 23999906,
+        "sha256": "402e9bd755b87e5266fe406f6448e4c49857bc0798cfc18e9f440bb9d6094ce4",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "a1de3c052b4d9880cabe84aacf20ff82bb3d9e0995e689186bcd78153ea00766"
+      },
+      {
+        "file": "textures/fir_tree_01_trunk_c_rough_4k.png",
+        "bytes": 8349809,
+        "sha256": "4c04a01cc5a61bcb2a254f0a86f83af639eb191f3193d882e0cd85f6d3bba6cf",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "e50dcc6d9510726f798e0bac6d82396471deee56cf7385daa2d568f5ae4eda44"
+      },
+      {
+        "file": "textures/fir_tree_01_twig_alpha_4k.png",
+        "bytes": 2582047,
+        "sha256": "96d55cccf81d1a6004ee95135d09e056165cbde9d1ee862438b63830d86bb0d9",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/fir_tree_01_twig_diff_4k.png",
+        "bytes": 7360409,
+        "sha256": "bd410b58906ded9cd32596880ae0ee2ff5cdc47a90c663286f51bfccc53fb6df",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "d3b354933599da636145b83ddf9ec09643c779fe9d5dc9fd24d539c67b3be5c8"
+      },
+      {
+        "file": "textures/fir_tree_01_twig_mask_4k.png",
+        "bytes": 16922847,
+        "sha256": "77234aa33b8f76e2cb54feeeda31917c3ebba0cd14991b8946b8331908422e80",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 4,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/fir_tree_01_twig_nor_gl_4k.png",
+        "bytes": 5666222,
+        "sha256": "eeec2474d20c7ec6ac9c0615d6d1663ed34c19b5efcf016e5eddd14118d3f2c8",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "189d09a43fff93a040120122c3fa44b4706fed9127670815758460fc77023345"
+      },
+      {
+        "file": "textures/fir_tree_01_twig_rough_4k.png",
+        "bytes": 2614448,
+        "sha256": "92b2ec3e27191a7246c9958d417e7de091c37303e45d6cabb8f54dee0e9733fb",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8",
+        "sourcePrecision": "uint16",
+        "sourceSHA256": "0fbcab4e15182e74e7d310bb3a075bcc32eef5a97c8e2920a52d4e99af6d9c30"
+      }
+    ],
+    "url": "https://polyhaven.com/a/fir_tree_01",
+    "license": "CC0-1.0",
+    "preparedBytes": 480750878,
+    "uvAttribute": "UVMap (CORNER FLOAT_VECTOR on the 9 main tree LOD meshes)",
+    "meshes": 47,
+    "materials": 6,
+    "polygons": 3931645,
+    "linkedTextures": 18
+  },
+  {
+    "id": "muddy_tracks",
+    "filename": "muddy_tracks_4k.blend.zip",
+    "bytes": 84754085,
+    "sha256": "50277742EF61F30564EE2FAF112924D92A2172CD87E74C3D8DE294566333078B",
+    "entries": 5,
+    "files": [
+      {
+        "file": "muddy_tracks_4k.blend",
+        "bytes": 216574,
+        "sha256": "62614c0e330cd6044426adb4284448c977f88014ceb8077b5d0487c7a85d7662"
+      },
+      {
+        "file": "textures/muddy_tracks_disp_4k.png",
+        "bytes": 25191451,
+        "sha256": "f24de2065fd3573fd0051e42b3c4720d8502543725c301c2c5005776ddc3a720",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/muddy_tracks_nor_gl_4k.exr",
+        "bytes": 36413022,
+        "sha256": "ab93df1e29c8406205bf3fd4aab1a2c2a549a7e6d6160279aa0d3f310bb72cc1",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 4,
+        "precision": "half"
+      },
+      {
+        "file": "textures/muddy_tracks_diff_4k.jpg",
+        "bytes": 11745217,
+        "sha256": "efa4501e13fe1ea88ff14260a8dbf2e41aa38a5c0f0c9e4dcedad28263f22655",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/muddy_tracks_rough_4k.exr",
+        "bytes": 11187027,
+        "sha256": "b30c2c02d6e3986d6a8b7bf1c341782439eb147cbc9a22c18a8a71cd01fc39d4",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      }
+    ],
+    "url": "https://polyhaven.com/a/muddy_tracks",
+    "license": "CC0-1.0",
+    "preparedBytes": 84753291,
+    "meshes": 2,
+    "materials": 1,
+    "polygons": 2049,
+    "linkedTextures": 4
+  },
+  {
+    "id": "snow_05",
+    "filename": "snow_05_4k.blend.zip",
+    "bytes": 77610968,
+    "sha256": "AD3254FAF725D36B060834257D3CC1F3D496671AFAAF322FA663C94CC5BC4672",
+    "entries": 5,
+    "preview": {
+      "file": "snow_05_preview.blend",
+      "sha256": "a650b10bc18848d6a45410e26cdfd803f8d7f4f55c3a33923f6000a578f92645",
+      "bytes": 200341,
+      "sky": "//../../../Natural/HDRI/kloofendal_overcast_puresky_4k.hdr"
+    },
+    "files": [
+      {
+        "file": "snow_05_4k.blend",
+        "bytes": 277678,
+        "sha256": "83bf3276c8cc3e58adaef7f192d20149f7b8487ddd92501c81063f35778b3713"
+      },
+      {
+        "file": "textures/snow_05_disp_4k.png",
+        "bytes": 28743489,
+        "sha256": "b151c814c22a8ced41bc92591cb6b5cee3772b750a17ef903b3c78d1711fab65",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 2,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/snow_05_nor_gl_4k.exr",
+        "bytes": 39894555,
+        "sha256": "806c43540d600f03e11793f3c5234712bb1731bab3caecc70689c60b632df490",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      },
+      {
+        "file": "textures/snow_05_diff_4k.jpg",
+        "bytes": 8057942,
+        "sha256": "0e250b54e08c7234ce277b26c6c38531b7c5ceb7ceaafc970c9c66b04ffec15f",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/snow_05_rough_4k.jpg",
+        "bytes": 636560,
+        "sha256": "c93dda679965c09b74db084326c829a47a7112f8d8ea3c1d9a924bd1c8446907",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint8"
+      }
+    ],
+    "url": "https://polyhaven.com/a/snow_05",
+    "license": "CC0-1.0",
+    "preparedBytes": 77610224,
+    "meshes": 2,
+    "materials": 1,
+    "polygons": 2049,
+    "linkedTextures": 4
+  },
+  {
+    "id": "japanese_stone_wall",
+    "filename": "japanese_stone_wall_4k.blend.zip",
+    "bytes": 82548411,
+    "sha256": "63E3A42725053B52415F47283926E9301D48F38BA32175527A0C635D00317963",
+    "entries": 5,
+    "files": [
+      {
+        "file": "japanese_stone_wall_4k.blend",
+        "bytes": 228792,
+        "sha256": "a533eba5ad39fbb0f98679f31933d92cc3eb87d2190f42184edb6d26bee2f406"
+      },
+      {
+        "file": "textures/japanese_stone_wall_rough_4k.exr",
+        "bytes": 10408086,
+        "sha256": "8a1aa8e10e63b499220789671f65e7787f6ae19394bbf58f50382261c79a425e",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 4,
+        "precision": "half"
+      },
+      {
+        "file": "textures/japanese_stone_wall_disp_4k.png",
+        "bytes": 21913988,
+        "sha256": "c7eedfb56dc7daeeb368431ecca01d38abbec16c4a15e2178548c92b91e2addd",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "uint16"
+      },
+      {
+        "file": "textures/japanese_stone_wall_diff_4k.jpg",
+        "bytes": 19632248,
+        "sha256": "ab524f59f08c3e14b5aa3f563733e66d18eff450647e348fabcf4876c2254a83",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/japanese_stone_wall_nor_gl_4k.exr",
+        "bytes": 30364433,
+        "sha256": "f1ac36e38ccd9532dd49933bd79d67ddabc6934af5c71a966cc5434500ec0807",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 4,
+        "precision": "half"
+      }
+    ],
+    "url": "https://polyhaven.com/a/japanese_stone_wall",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://polyhaven.com/license",
+    "missingPreviewWorldTextures": [
+      "graffiti_shelter_1k.hdr"
+    ],
+    "preparedBytes": 82547547,
+    "meshes": 2,
+    "materials": 1,
+    "polygons": 2049,
+    "linkedTextures": 4
+  },
+  {
+    "id": "mountainside",
+    "filename": "mountainside_4k.blend.zip",
+    "bytes": 64027519,
+    "sha256": "5FB00B6764B7789DF88A43649E3CFD3FE95C5AEC0CA9389C80C1EE2B0A5EF3DB",
+    "entries": 4,
+    "files": [
+      {
+        "file": "mountainside_4k.blend",
+        "bytes": 11210710,
+        "sha256": "346b52567ae79fcc30d99c0485a4870b34e2fdb4fa2122bf5d260b40f12cea8f"
+      },
+      {
+        "file": "textures/mountainside_diff_4k.jpg",
+        "bytes": 13492897,
+        "sha256": "a8dce0eb7e1a0979bd627644ce74d4cf504935cfbae1d4cd8c7fc734145eb089",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/mountainside_rough_4k.exr",
+        "bytes": 6686229,
+        "sha256": "fd39d339a2af8ccb15806f932b6b34b3a9842303c3a32cca454fd9671e53a150",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 1,
+        "precision": "half"
+      },
+      {
+        "file": "textures/mountainside_nor_gl_4k.exr",
+        "bytes": 32637047,
+        "sha256": "1332ed9cc3170e665570748d9232512a84fda68eb969b1fab737472c061db8ac",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "half"
+      }
+    ],
+    "url": "https://polyhaven.com/a/mountainside",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://polyhaven.com/license",
+    "preparedBytes": 64026883,
+    "meshes": 4,
+    "materials": 1,
+    "polygons": 287755,
+    "linkedTextures": 3
+  },
+  {
+    "id": "haruna",
+    "filename": "dem.stl",
+    "bytes": 25334386,
+    "sha256": "0D1539A63E835454268344B7C2AC5DD9D7860DBF15217BE032E1FAF1C28409B8",
+    "entries": 1,
+    "files": [
+      {
+        "file": "dem.stl",
+        "bytes": 25334386,
+        "sha256": "0d1539a63e835454268344b7c2ac5dd9d7860dbf15217be032e1faf1c28409b8"
+      }
+    ],
+    "url": "https://maps.gsi.go.jp/",
+    "license": "GSI Terms of Use (PDL 1.0 with exceptions)",
+    "licenseUrl": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+    "author": "国土地理院",
+    "usageReview": "Credit GSI and identify modifications. Confirm survey and third-party conditions before redistribution. The STL has no geographic bounds, scale or vertical exaggeration metadata.",
+    "upAxis": "+Y",
+    "surfaceGrid": [
+      256,
+      256
+    ],
+    "surfaceTriangles": 130050,
+    "preparedBytes": 25334386,
+    "meshes": 1,
+    "materials": 0,
+    "polygons": 133110,
+    "linkedTextures": 0
+  },
+  {
+    "id": "mount_fuji_volcano_wide_area_model_-_japan",
+    "filename": "mount_fuji_volcano_wide_area_model_-_japan.zip",
+    "bytes": 32661908,
+    "sha256": "2BD85FFA66F5192BF4FE1FB6086A9AAC2FF6A5C72985EE756990CB2CA9BFB32D",
+    "entries": 4,
+    "files": [
+      {
+        "file": "license.txt",
+        "bytes": 830,
+        "sha256": "64d1b85d098e94920a7860539e32f6d2c29fc07a52413ff0d0b39cbd628b82cd"
+      },
+      {
+        "file": "scene.bin",
+        "bytes": 233504,
+        "sha256": "1763931ebd55c2f04849f3095d5d1ad9dbbcd91925ba838535f8c8201a81000f"
+      },
+      {
+        "file": "scene.gltf",
+        "bytes": 3746,
+        "sha256": "328dcdab804bb8228fa64e80ff1bfb224834ef7318092d919ddaa409d4acc383"
+      },
+      {
+        "file": "textures/rastMat.001_baseColor.png",
+        "bytes": 32689576,
+        "sha256": "52758b592e9a20ef6803d18e37a37ef1e77c3a29d729f4c65e2f0fe5d18cb4d2",
+        "size": [
+          4096,
+          4096
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      }
+    ],
+    "url": "https://sketchfab.com/3d-models/mount-fuji-volcano-wide-area-model-japan-2bc48894d5c0496eb83d7b0eaf529499",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "title": "Mount Fuji Volcano Wide Area Model - Japan",
+    "author": "Nate Loper  🗺️ ⛏🏺 (https://sketchfab.com/arizonaguide)",
+    "licenseFile": "license.txt",
+    "preparedBytes": 32927656,
+    "meshes": 1,
+    "materials": 1,
+    "polygons": 8192,
+    "linkedTextures": 1
+  },
+  {
+    "id": "snow_mountain_pack_01",
+    "filename": "snow_mountain_pack_01.zip",
+    "bytes": 32260180,
+    "sha256": "1E1D29AC48163ED6B6390FAACD8DDB716B2824D8E63AF9A7A2F6D7112259E5AD",
+    "entries": 7,
+    "files": [
+      {
+        "file": "license.txt",
+        "bytes": 744,
+        "sha256": "9d980d0ac43ceadb6f5169a190d0b6a8c3fae64a20f5de9f034719393aa554dd"
+      },
+      {
+        "file": "scene.bin",
+        "bytes": 1031848,
+        "sha256": "61db47349b0477a9a7d17b8c719ae07a3773ac6eee069e9b7b0d180de5f59a24"
+      },
+      {
+        "file": "scene.gltf",
+        "bytes": 8053,
+        "sha256": "a6885ac5f07f7185ae4260f858e5c1a10994caebc67e34fbbb1e9944fce17de0"
+      },
+      {
+        "file": "textures/MesherMat_0_baseColor.png",
+        "bytes": 7369674,
+        "sha256": "b374f3f9f2bf57d1ab8f84b9a820903a23505f8306c328431ab32aff66de0b2d",
+        "size": [
+          2048,
+          2048
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/MesherMat_0_normal.png",
+        "bytes": 8370243,
+        "sha256": "462057fd86ec01a73fa57509fc2af23a58026c58cb2b2e65dfbd6ef83b2e1017",
+        "size": [
+          2048,
+          2048
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/MesherMat_baseColor.png",
+        "bytes": 7427046,
+        "sha256": "31ba5fc31266bff55313937a74e217b6bfaf57b8076f95847e9151a24de2267b",
+        "size": [
+          2048,
+          2048
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      },
+      {
+        "file": "textures/MesherMat_normal.png",
+        "bytes": 8602730,
+        "sha256": "322a7294222b6bc0ff2dda4a0db8443220a4aeff6707836f15f1a34d76db240b",
+        "size": [
+          2048,
+          2048
+        ],
+        "channels": 3,
+        "precision": "uint8"
+      }
+    ],
+    "url": "https://sketchfab.com/3d-models/snow-mountain-pack-01-8860df71b32e47eaa20d239b91aad940",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "title": "Snow Mountain Pack 01",
+    "author": "perryfactor6177258 (https://sketchfab.com/perryfactor6177258)",
+    "licenseFile": "license.txt",
+    "preparedBytes": 32810338,
+    "meshes": 2,
+    "materials": 2,
+    "polygons": 24336,
+    "linkedTextures": 4
+  }
+]

@@ -1,0 +1,17 @@
+﻿{
+  "id": "jacaranda_tree",
+  "name": "Jacaranda Tree",
+  "authors": {
+    "Rob Tuytel": "guidance",
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/jacaranda_tree",
+  "resolution": "2k",
+  "maps": {
+    "leaves_diff": "jacaranda_tree_leaves_diff_2k.jpg",
+    "leaves_alpha": "jacaranda_tree_leaves_alpha_2k.jpg",
+    "leaves_nor_dx": "jacaranda_tree_leaves_nor_dx_2k.jpg",
+    "leaves_arm": "jacaranda_tree_leaves_arm_2k.jpg"
+  }
+}

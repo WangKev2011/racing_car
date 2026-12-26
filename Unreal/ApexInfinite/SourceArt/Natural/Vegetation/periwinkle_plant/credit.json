@@ -1,0 +1,17 @@
+{
+  "id": "periwinkle_plant",
+  "name": "Periwinkle Plant",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/periwinkle_plant",
+  "resolution": "2k",
+  "gltf": "periwinkle_plant_2k.gltf",
+  "include_urls": {
+    "textures/periwinkle_plant_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_nor_gl_2k.jpg",
+    "textures/periwinkle_plant_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_diff_2k.jpg",
+    "textures/periwinkle_plant_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_arm_2k.jpg",
+    "periwinkle_plant.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/periwinkle_plant/periwinkle_plant.bin"
+  }
+}

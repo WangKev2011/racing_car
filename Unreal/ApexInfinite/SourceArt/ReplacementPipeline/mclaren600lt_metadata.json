@@ -1,0 +1,186 @@
+{
+  "id": "mclaren600lt",
+  "display_name": "McLaren 600LT",
+  "source": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/mclaren-600lt/source/2019_mclaren_600lt.glb",
+  "output": "Unreal/ApexInfinite/SourceArt/Models/vehicles/mclaren600lt.glb",
+  "attribution": {
+    "author": "Ddiaz Design (https://sketchfab.com/ddiaz-design)",
+    "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+    "source": "https://sketchfab.com/3d-models/2019-mclaren-600lt-3eac09c5ff3646fb94709bc1b31b1943",
+    "title": "2019 McLaren 600LT"
+  },
+  "changes": "Metric transform, wheel camber correction and rig, material batching and PBR adjustments.",
+  "axes": "glTF meters, +Y up, -Z forward, +X right",
+  "bounds_gltf": {
+    "min": [
+      -1.0497865676879883,
+      -7.084731412643208e-09,
+      -2.302000045776367
+    ],
+    "max": [
+      1.0497865676879883,
+      1.1892606019973755,
+      2.302000045776367
+    ]
+  },
+  "dimensions_m": {
+    "width_x": 2.0995731353759766,
+    "height_y": 1.189260609082107,
+    "length_z": 4.604000091552734,
+    "wheelbase_m": 2.6810990191373287,
+    "front_track_m": 1.6641048496367872,
+    "rear_track_m": 1.614152296789297
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.8320524258433566,
+        0.32039543277847354,
+        -1.2018688152081707
+      ],
+      "radius_m": 0.32039543277847354,
+      "width_m": 0.2417317032814026,
+      "ground_contact_y_gltf": 0.0
+    },
+    "FR": {
+      "center_gltf": [
+        0.8320524237934306,
+        0.3203954523995636,
+        -1.201868815031812
+      ],
+      "radius_m": 0.3203954523995636,
+      "width_m": 0.24173186719417572,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RL": {
+      "center_gltf": [
+        -0.8070761479384533,
+        0.35358492590304097,
+        1.4792302039291578
+      ],
+      "radius_m": 0.35358492590304097,
+      "width_m": 0.30343353748321533,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RR": {
+      "center_gltf": [
+        0.8070761488508436,
+        0.35358494997005957,
+        1.4792302039425185
+      ],
+      "radius_m": 0.35358494997005957,
+      "width_m": 0.30343371629714966,
+      "ground_contact_y_gltf": 0.0
+    }
+  },
+  "steering_wheel_center_gltf": [
+    -0.3204,
+    0.687,
+    -0.421
+  ],
+  "camera_anchors_gltf": {
+    "chase": [
+      0,
+      2.3,
+      6.25
+    ],
+    "hood": [
+      0,
+      0.9,
+      -1.05
+    ],
+    "cockpit": [
+      -0.3204,
+      1.0,
+      0.085
+    ],
+    "cinematic_offset": [
+      5.4,
+      3.2,
+      5.4
+    ],
+    "look_height": 0.66
+  },
+  "has_interior": true,
+  "cockpit_notes": "Original left-hand-drive interior and wheel. No proxy cabin needed.",
+  "exhaust_tips_gltf": [
+    [
+      -0.143,
+      0.932,
+      1.804,
+      0.064
+    ],
+    [
+      0.143,
+      0.932,
+      1.804,
+      0.064
+    ]
+  ],
+  "exhaust_direction_gltf": [
+    0,
+    0.89,
+    0.46
+  ],
+  "headlights_gltf": [
+    [
+      -0.702,
+      0.558,
+      -1.915
+    ],
+    [
+      0.702,
+      0.558,
+      -1.915
+    ]
+  ],
+  "taillights_gltf": [
+    [
+      -0.53,
+      0.775,
+      2.121
+    ],
+    [
+      0.53,
+      0.775,
+      2.121
+    ]
+  ],
+  "materials": [
+    "BlackTrim",
+    "CarbonWeave",
+    "Badge",
+    "Grille",
+    "Chassis",
+    "BodyPaint",
+    "Glass",
+    "LampReflector",
+    "Glass_Emissive_Rear",
+    "PianoBlack",
+    "Exhaust",
+    "Interior",
+    "WindowSurround",
+    "Headlight_GlassInner",
+    "Mirror",
+    "Chrome",
+    "TrimGloss",
+    "TrimMatte",
+    "Engine",
+    "SteeringLeather",
+    "Rim",
+    "RimBadge",
+    "Tire",
+    "CaliperHardware",
+    "BrakeCaliper",
+    "BrakeRotor",
+    "Headlight_Glass",
+    "HeadlightEmissive",
+    "TaillightEmissive"
+  ],
+  "stats": {
+    "triangles": 71554,
+    "embedded_images": 21,
+    "bytes": 4699028,
+    "primitives": 49
+  }
+}

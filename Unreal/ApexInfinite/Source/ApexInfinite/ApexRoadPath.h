@@ -9,6 +9,18 @@ struct FApexRailSegment
     int32 Side = 1; // +1 right, -1 left
 };
 
+/** Sampled centerline and analytic right vector shared by points on one cross-section. */
+struct FApexRoadFrame
+{
+    FVector Center;
+    FVector Right;
+
+    FVector Point(double LateralCm, double HeightCm = 0.0) const
+    {
+        return FVector(Center.X + Right.X * LateralCm, Center.Y + Right.Y * LateralCm, Center.Z + HeightCm);
+    }
+};
+
 /** Result of a nearest-road query in world XY (used for terrain carving and props). */
 struct FApexRoadNearest
 {
@@ -39,6 +51,7 @@ namespace ApexPath
 
     /** World point on the road surface at station S and lateral offset LatCm (+right). */
     FVector PointAt(double S, double LatCm = 0.0);
+    FApexRoadFrame FrameAt(double S);
     FVector CenterAt(double S);
     FVector RightAt(double S);
 
@@ -64,6 +77,8 @@ namespace ApexPath
     /** Stations where warning chevrons are painted (approaches to tight turns). */
     const TArray<double>& ChevronStations();
     FVector RailPointWorld(double WorldS, int32 Side, double HeightCm = RailHeightCm);
+    /** Visit overlapping spans in base-segment order, with their world cycle offset. */
+    void VisitRailSegments(double StartS, double EndS, TFunctionRef<void(const FApexRailSegment&, double)> Visit);
     /** Append all rendered rail segment endpoints whose spans overlap [WorldStartS, WorldEndS]. */
     void AppendRailSegments(double WorldStartS, double WorldEndS, TArray<TPair<FVector, FVector>>& Out);
 }

@@ -1,0 +1,18 @@
+{
+  "id": "weed_plant_02",
+  "name": "Weed Plant 02",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/weed_plant_02",
+  "resolution": "2k",
+  "gltf": "weed_plant_02_2k.gltf",
+  "include_urls": {
+    "textures/weed_plant_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_nor_gl_2k.jpg",
+    "textures/weed_plant_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_arm_2k.jpg",
+    "textures/weed_plant_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/weed_plant_02/weed_plant_02_diff_2k.jpg",
+    "weed_plant_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/weed_plant_02/weed_plant_02.bin"
+  }
+}

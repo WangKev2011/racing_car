@@ -1,0 +1,17 @@
+﻿{
+  "id": "sand_02",
+  "name": "Sand 02",
+  "authors": {
+    "Charlotte Baglioni": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/sand_02",
+  "resolution": "2k",
+  "maps": {
+    "Diffuse": "sand_02_diffuse_2k.jpg",
+    "nor_dx": "sand_02_nor_dx_2k.jpg",
+    "arm": "sand_02_arm_2k.jpg",
+    "Rough": "sand_02_rough_2k.jpg",
+    "AO": "sand_02_ao_2k.jpg"
+  }
+}

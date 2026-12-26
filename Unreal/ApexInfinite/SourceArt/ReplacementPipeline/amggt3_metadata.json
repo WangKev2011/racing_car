@@ -1,0 +1,246 @@
+{
+  "id": "amggt3",
+  "display_name": "Mercedes-AMG GT3 Evo",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/mercedes-amg-gt3-wwwvecarzcom/source/amg_evo_3.glb",
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/amggt3.glb",
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0.0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.0565,
+    "length_z": 4.8006,
+    "height_y_total_with_antenna": 1.68,
+    "height_y_roof": 1.2816,
+    "wheelbase_m": 2.63,
+    "front_track_m": 1.6587,
+    "rear_track_m": 1.6522
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.0283,
+      0.0,
+      -2.4005
+    ],
+    "max": [
+      1.0283,
+      1.68,
+      2.4001
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": "SteeringWheel",
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Tire",
+      "Rim",
+      "BrakeRotor",
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "glass": [
+      "EXT_Windows",
+      "MI_INT_Glass",
+      "EXT_Headlight_Glass",
+      "EXT_Glass_Emissive_Rear"
+    ],
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightEmissive"
+    ],
+    "all_materials": [
+      "AUX_LIGHT",
+      "BELT_Schroth",
+      "BodyPaint",
+      "EXT_Banner",
+      "EXT_Calipers",
+      "EXT_Carbon",
+      "EXT_Chrome",
+      "EXT_Details",
+      "EXT_Disc",
+      "EXT_Exhaust",
+      "EXT_Exhaust_Fabric",
+      "EXT_Exhaust_Internal",
+      "EXT_Glass_Emissive_Rear",
+      "EXT_Grid",
+      "EXT_Grille_Chrome",
+      "EXT_Headlight_Glass",
+      "EXT_Hooks",
+      "EXT_Lighthouse",
+      "EXT_Logo",
+      "EXT_Mechanics",
+      "EXT_Mechanics_detail",
+      "EXT_Wheelhouse",
+      "EXT_Windows",
+      "EXT_Wing_Metal",
+      "HeadlightEmissive",
+      "INT_Cage",
+      "INT_Carbon",
+      "INT_DECALS",
+      "INT_Dash_Alcantara",
+      "INT_ELECTRONICS",
+      "INT_LED",
+      "INT_LED_0",
+      "INT_NET",
+      "INT_Occlusion_Inst",
+      "INT_Seat",
+      "INT_Steer",
+      "INT_Steer_Alcantara",
+      "INT_Steer_Buttons",
+      "INT_Steer_Carbon",
+      "INT_Steer_Logo",
+      "INT_Steer_Shaft",
+      "Lumirank",
+      "MIRROR",
+      "MI_INT_Glass",
+      "MOTEC",
+      "Material_350",
+      "NUMBERPLATE_2018_EMISSIVE_PRO",
+      "PISTON",
+      "Radiators",
+      "TaillightEmissive",
+      "amg_gt3_rims",
+      "amg_gt3_tyres"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.82936,
+        0.34,
+        -1.40217
+      ],
+      "center_blender": [
+        -0.82936,
+        1.40217,
+        0.34
+      ],
+      "radius_m": 0.34,
+      "width_m": 0.38631,
+      "ground_contact_y_gltf": 0.0
+    },
+    "FR": {
+      "center_gltf": [
+        0.82936,
+        0.34,
+        -1.40217
+      ],
+      "center_blender": [
+        0.82936,
+        1.40217,
+        0.34
+      ],
+      "radius_m": 0.34,
+      "width_m": 0.38631,
+      "ground_contact_y_gltf": 0.0
+    },
+    "RL": {
+      "center_gltf": [
+        -0.82609,
+        0.35536,
+        1.22783
+      ],
+      "center_blender": [
+        -0.82609,
+        -1.22783,
+        0.35536
+      ],
+      "radius_m": 0.35535,
+      "width_m": 0.39751,
+      "ground_contact_y_gltf": 1e-05
+    },
+    "RR": {
+      "center_gltf": [
+        0.82609,
+        0.35536,
+        1.22783
+      ],
+      "center_blender": [
+        0.82609,
+        -1.22783,
+        0.35536
+      ],
+      "radius_m": 0.35535,
+      "width_m": 0.39751,
+      "ground_contact_y_gltf": 1e-05
+    }
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0.0,
+      2.38,
+      6.35
+    ],
+    "hood": [
+      0.0,
+      0.96,
+      -0.95
+    ],
+    "cockpit": [
+      -0.4025,
+      1.03,
+      0.24
+    ],
+    "cinematic_offset": [
+      5.4,
+      3.2,
+      5.4
+    ],
+    "look_height": 0.78
+  },
+  "steering_wheel_center_gltf": [
+    -0.40253,
+    0.72937,
+    0.03744
+  ],
+  "exhaust_tips_gltf": [
+    [
+      -0.99,
+      0.2,
+      0.16,
+      0.045
+    ],
+    [
+      0.99,
+      0.2,
+      0.16,
+      0.045
+    ]
+  ],
+  "geometry_stats": {
+    "source_tris": 302430,
+    "exported_tris": 128104,
+    "exported_verts": 115646,
+    "glb_size_bytes": 7002744,
+    "glb_size_mb": 6.678,
+    "embedded_images": 25
+  },
+  "textures_resolved": {
+    "BodyPaint": "textures/EXT_Skin_Colour.png (2048px JPEG embedded, V-unflipped to match upright PNG)",
+    "EXT_Banner": "textures/EXT_Banner_Colour.png (1024x256 PNG alpha embedded, V-unflipped)",
+    "EXT_Carbon/INT_Carbon": "textures/carbon_n_vecarz.png (256px PNG normal embedded)",
+    "INT_Dash_Alcantara/INT_Seat": "textures/intgrigiooctans1_diff.png (512px JPEG) + intgrigiooctans1_diff_nm.png (256px PNG normal embedded)",
+    "amg_gt3_tyres": "embedded Image_30 (1024px JPEG) + textures/Merc_AMG_exterior_tyre_NM.png (512px PNG normal, V-flipped to match embedded diffuse)"
+  },
+  "limitations": [
+    "Source GLB was exported at 0.01x scale (centimeter-to-meter mismatch) and -Y forward; scaled 100x and rotated 180 deg Z to match metric glTF -Z forward.",
+    "Dropped Assetto Corsa motion-blur rim discs (RIM_*_BLUR_MESH_*), coplanar dash warning-light overlays, duplicate door numberplate layers, duplicate inner glass layer, alternate windshield banner, and driver-buckled harness to prevent z-fighting and visual artifacts.",
+    "BodyPaint carries the supplied full-car racing livery (EXT_Skin_Colour.png); tinting BodyPaint baseColorFactor in runtime will tint white livery areas while preserving black/carbon graphics.",
+    "Exhaust exits on the Mercedes-AMG GT3 Evo are side-exit pipes beneath the doors (left/right side sills) rather than rear bumper tips.",
+    "Roof whip antenna extends total bounding-box height to ~1.68 m while the cabin roof height is ~1.27 m; camera framing and collision should reference roof height."
+  ]
+}

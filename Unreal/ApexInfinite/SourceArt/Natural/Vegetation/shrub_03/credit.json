@@ -1,0 +1,17 @@
+{
+  "id": "shrub_03",
+  "name": "Shrub 03",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/shrub_03",
+  "resolution": "2k",
+  "gltf": "shrub_03_2k.gltf",
+  "include_urls": {
+    "shrub_03.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin",
+    "textures/shrub_03_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_nor_gl_2k.jpg",
+    "textures/shrub_03_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_diff_2k.jpg",
+    "textures/shrub_03_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_arm_2k.jpg"
+  }
+}

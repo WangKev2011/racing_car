@@ -1,0 +1,17 @@
+﻿{
+  "id": "tree_small_02",
+  "name": "Tree Small 02",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/tree_small_02",
+  "resolution": "2k",
+  "maps": {
+    "leaves_diff": "tree_small_02_leaves_diff_2k.jpg",
+    "leaves_alpha": "tree_small_02_leaves_alpha_2k.jpg",
+    "leaves_nor_dx": "tree_small_02_leaves_nor_dx_2k.jpg",
+    "leaves_arm": "tree_small_02_leaves_arm_2k.jpg",
+    "branch_diff": "tree_small_02_branch_diff_2k.jpg"
+  }
+}

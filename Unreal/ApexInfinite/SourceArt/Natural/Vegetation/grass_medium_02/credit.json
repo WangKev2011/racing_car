@@ -1,0 +1,17 @@
+{
+  "id": "grass_medium_02",
+  "name": "Grass Medium 02",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/grass_medium_02",
+  "resolution": "2k",
+  "gltf": "grass_medium_02_2k.gltf",
+  "include_urls": {
+    "textures/grass_medium_02_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_nor_gl_2k.jpg",
+    "textures/grass_medium_02_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_diff_2k.jpg",
+    "textures/grass_medium_02_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/grass_medium_02/grass_medium_02_arm_2k.jpg",
+    "grass_medium_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/grass_medium_02/grass_medium_02.bin"
+  }
+}

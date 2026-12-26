@@ -1,0 +1,215 @@
+{
+  "id": "carrera4s",
+  "display_name": "Porsche 911 Carrera 4S (991.1)",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/free-porsche-911-carrera-4s/source/9e528d02fb594880b6f241f668d63bc0.blend",
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/carrera4s.glb",
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0.0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.0257,
+    "length_z": 4.491,
+    "height_y": 1.2875,
+    "wheelbase_m": 2.5033,
+    "front_track_m": 1.5262,
+    "rear_track_m": 1.5402,
+    "applied_uniform_scale_from_blend": 0.5932
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.0129,
+      0.0,
+      -2.2455
+    ],
+    "max": [
+      1.0129,
+      1.2875,
+      2.2455
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": null,
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Tire",
+      "Rim",
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "glass": [
+      "Glass_Windows",
+      "Glass_LampLens"
+    ],
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightEmissive"
+    ],
+    "all_materials": [
+      "AlloyRim",
+      "Badge_RearScript",
+      "BodyPaint",
+      "BrakeCaliper",
+      "BrakeRotor_Hub",
+      "Glass_LampLens",
+      "Glass_Windows",
+      "HeadlightEmissive",
+      "LicensePlate",
+      "Logo_PorscheCrest",
+      "SideMarker",
+      "TaillightEmissive",
+      "TireRubber",
+      "TrimPlastic",
+      "TrimSilver",
+      "UnderbodyBlack"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.76311,
+        0.33664,
+        -1.22698
+      ],
+      "center_blender": [
+        -0.76311,
+        1.22698,
+        0.33664
+      ],
+      "radius_m": 0.33664,
+      "width_m": 0.27503,
+      "ground_contact_y_gltf": -0.33664
+    },
+    "FR": {
+      "center_gltf": [
+        0.76311,
+        0.33664,
+        -1.22698
+      ],
+      "center_blender": [
+        0.76311,
+        1.22698,
+        0.33664
+      ],
+      "radius_m": 0.33664,
+      "width_m": 0.27503,
+      "ground_contact_y_gltf": -0.33664
+    },
+    "RL": {
+      "center_gltf": [
+        -0.7701,
+        0.33664,
+        1.27635
+      ],
+      "center_blender": [
+        -0.7701,
+        -1.27635,
+        0.33664
+      ],
+      "radius_m": 0.33664,
+      "width_m": 0.2895,
+      "ground_contact_y_gltf": -0.33664
+    },
+    "RR": {
+      "center_gltf": [
+        0.7701,
+        0.33664,
+        1.27635
+      ],
+      "center_blender": [
+        0.7701,
+        -1.27635,
+        0.33664
+      ],
+      "radius_m": 0.33664,
+      "width_m": 0.2895,
+      "ground_contact_y_gltf": -0.33664
+    }
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0.0,
+      2.3,
+      6.05
+    ],
+    "hood": [
+      0.0,
+      0.92,
+      -0.95
+    ],
+    "cockpit": [
+      -0.38,
+      1.02,
+      0.08
+    ],
+    "cinematic_offset": [
+      5.0,
+      3.1,
+      5.0
+    ],
+    "look_height": 0.76
+  },
+  "exhaust_tips_gltf": [
+    [
+      -0.56,
+      0.24,
+      2.18,
+      0.042
+    ],
+    [
+      -0.44,
+      0.24,
+      2.18,
+      0.042
+    ],
+    [
+      0.44,
+      0.24,
+      2.18,
+      0.042
+    ],
+    [
+      0.56,
+      0.24,
+      2.18,
+      0.042
+    ]
+  ],
+  "geometry_stats": {
+    "source_tris_evaluated": 475162,
+    "exported_tris": 144576,
+    "exported_verts": 90284,
+    "glb_size_bytes": 7135056,
+    "glb_size_mb": 6.805,
+    "embedded_images": 9
+  },
+  "textures_resolved": {
+    "LicensePlate": "textures/2000px-German_license_plate.svg_1CC2.png (embossed suffixed duplicate, 1024px JPEG) + textures/NormalMap.png (1024px PNG normal)",
+    "TaillightEmissive": "textures/cc0c064f1d5a40b488c273e823c6950e.png (resolved from stale //shiny_tex.png, 1024px JPEG) + textures/ems.png (512px JPEG emissive)",
+    "Badge_RearScript": "textures/cc0c064f1d5a40b488c273e823c6950e.png (1024px PNG alpha)",
+    "SideMarker": "textures/cc0c064f1d5a40b488c273e823c6950e.png (1024px JPEG)",
+    "Logo_PorscheCrest": "textures/porsche_logo_PNG1.png (resolved from stale //porsche_logo_PNG1.png, 512px PNG alpha)",
+    "TireRubber": "textures/677a43f68e274010962bb5d4d5b5e1ca.png (resolved from stale //tire_nor.PNG, 512px PNG normal) + textures/cc3819ca8dde4b94a3a4510926ff7187.png (resolved from stale //tire_spec.PNG, inverted to 512px roughness)"
+  },
+  "limitations": [
+    "Source Blender 2.79 file stored non-metric scale (~7.57 units long) and -Y forward; scaled uniformly by ~0.5932 to 4.491 m metric length and rotated 180 deg Z to match glTF -Z forward.",
+    "Excluded non-vehicle objects: ground shadow plane (Plane, shadow.png/shadow_5700.png), scene lamps (Hemi/Hemi.001), studio backdrop/spare objects on layers 2 and 12 (Cube, Cylinder.002, Sphere), and the 177k-tri legacy Blender-Internal inflated clearcoat duplicate shell (boot.011).",
+    "Source front wheels (Cylinder.001) were statically posed at a 20 deg steering angle; both front wheels were un-rotated +20 deg Z and recentered symmetrically on the front axle so wheel spin and runtime steering behave cleanly.",
+    "Source model has a simplified silhouette interior (dashboard Cube.001, basic seat shells Cube.002, dark cabin tub) without a separate steering wheel or gauge cluster; cockpit camera views will see minimal interior detail.",
+    "Brake rotors are combined with the inner wheel hub/barrel mesh (BrakeRotor_Hub) inside Wheel_*_Rim, while red BrakeCaliper meshes are separated under each Wheel_* hub."
+  ]
+}

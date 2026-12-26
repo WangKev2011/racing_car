@@ -1,0 +1,337 @@
+{
+  "id": "laferrari",
+  "display_name": "Ferrari LaFerrari",
+  "source_asset": "Unreal/ApexInfinite/SourceArt/External/ReplacementVehicles/ferrari-laferrari-wwwvecarzcom/source/ferrari_laferrari.glb",
+  "output_glb": "Unreal/ApexInfinite/SourceArt/Models/vehicles/laferrari.glb",
+  "attribution": {
+    "author": "SC (https://sketchfab.com/srineshchethiya)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/ferrari-laferrari-f75b682bb0de4a14b3b6c1f52862ca48",
+    "title": "Ferrari laferrari",
+    "changes": "Metric scale, rigging, material calibration and wheel LOD."
+  },
+  "coordinate_system": {
+    "gltf_forward": "-Z",
+    "gltf_up": "+Y",
+    "gltf_right": "+X",
+    "units": "meters",
+    "ground_y": 0,
+    "centered_xz": true
+  },
+  "dimensions_m": {
+    "width_x": 2.1030943393707275,
+    "length_z": 4.702000141143799,
+    "height_y_roof": 1.1116510727867657,
+    "height_y_total_with_antenna": 1.1116510727867657,
+    "wheelbase_m": 2.6378623006755104,
+    "front_track_m": 1.659921460271707,
+    "rear_track_m": 1.6458958887270014
+  },
+  "bounds_gltf": {
+    "min": [
+      -1.0515471696853638,
+      -9.821372493057368e-09,
+      -2.3510000705718994
+    ],
+    "max": [
+      1.0515471696853638,
+      1.111651062965393,
+      2.3510000705718994
+    ]
+  },
+  "nodes": {
+    "body": "Body",
+    "steering_wheel": "SteeringWheel",
+    "wheels": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR"
+    ],
+    "wheel_children": [
+      "Tire",
+      "Rim",
+      "BrakeRotor",
+      "BrakeCaliper"
+    ]
+  },
+  "materials": {
+    "body_paint": "BodyPaint",
+    "headlights": [
+      "HeadlightEmissive"
+    ],
+    "taillights": [
+      "TaillightBand",
+      "TaillightCenter",
+      "TaillightLens",
+      "TaillightStop",
+      "TaillightEmissive"
+    ],
+    "glass": [
+      "WindshieldGlass",
+      "GlassLampLens"
+    ],
+    "all_materials": [
+      "BlackTrim",
+      "CarbonFiber",
+      "BodyPaint",
+      "Steel",
+      "TaillightBand",
+      "Logos",
+      "FenderBadgeA",
+      "FenderBadgeB",
+      "TailTrim",
+      "Wiper",
+      "StopLampChrome",
+      "BrakeTrim",
+      "FrontUndertray",
+      "Undertray",
+      "RearLogo",
+      "GlassLampLens",
+      "TaillightCenter",
+      "Diffuser",
+      "TailFins",
+      "TaillightLens",
+      "Chrome",
+      "ExhaustLeft",
+      "ExhaustRight",
+      "RearScreen",
+      "EngineCover",
+      "WindshieldGlass",
+      "StopLampHousing",
+      "TaillightStop",
+      "TailRunning",
+      "TaillightEmissive",
+      "EngineVent",
+      "EngineTrim",
+      "LowerTrim",
+      "DashBlack",
+      "WindowTrim",
+      "LampTrimLeft",
+      "HeadlightEmissive",
+      "LampTrimRight",
+      "OpticChrome",
+      "HoodVent",
+      "InteriorBadges",
+      "CabinLeather",
+      "CabinSuede",
+      "RearviewMirror",
+      "RoofTrim",
+      "SideMirrors",
+      "SeatLogo",
+      "SeatHardware",
+      "BeltLeft",
+      "SeatBacking",
+      "BeltRight",
+      "ShiftLamps",
+      "WheelButtons",
+      "BrakeCaliper",
+      "TireRubber",
+      "BrakeRotor",
+      "HubBolts",
+      "RimInner",
+      "RimAlloy",
+      "RimOuter",
+      "RimBadge"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "center_gltf": [
+        -0.8299607301358535,
+        0.3276528338995558,
+        -1.1508977098963835
+      ],
+      "center_blender": [
+        -0.8299607301358535,
+        1.1508977098963835,
+        0.3276528338995558
+      ],
+      "radius_m": 0.3276528338995558,
+      "width_m": 0.30019502425115496,
+      "ground_contact_y_gltf": 0
+    },
+    "FR": {
+      "center_gltf": [
+        0.8299607301358535,
+        0.3276528326367638,
+        -1.1508977098963835
+      ],
+      "center_blender": [
+        0.8299607301358535,
+        1.1508977098963835,
+        0.3276528326367638
+      ],
+      "radius_m": 0.3276528326367638,
+      "width_m": 0.300194990317351,
+      "ground_contact_y_gltf": 0
+    },
+    "RL": {
+      "center_gltf": [
+        -0.8229479443635007,
+        0.34550376990104914,
+        1.4869645907791271
+      ],
+      "center_blender": [
+        -0.8229479443635007,
+        -1.4869645907791271,
+        0.34550376990104914
+      ],
+      "radius_m": 0.34550376990104914,
+      "width_m": 0.31655002394153053,
+      "ground_contact_y_gltf": 0
+    },
+    "RR": {
+      "center_gltf": [
+        0.8229479443635007,
+        0.3455037674441762,
+        1.4869645907791271
+      ],
+      "center_blender": [
+        0.8229479443635007,
+        -1.4869645907791271,
+        0.3455037674441762
+      ],
+      "radius_m": 0.3455037674441762,
+      "width_m": 0.3165499881589705,
+      "ground_contact_y_gltf": 0
+    }
+  },
+  "camera_anchors_gltf": {
+    "chase": [
+      0,
+      2.25,
+      6.28
+    ],
+    "hood": [
+      0,
+      0.86,
+      -1.04
+    ],
+    "cockpit": [
+      -0.3234,
+      0.935,
+      0.167
+    ],
+    "cinematic_offset": [
+      5.4,
+      3.2,
+      5.4
+    ],
+    "look_height": 0.7
+  },
+  "steering_wheel_center_gltf": [
+    -0.3234,
+    0.695,
+    -0.355
+  ],
+  "interior_present": true,
+  "dashboard": {
+    "center_gltf": [
+      -0.3234,
+      0.73,
+      -0.569
+    ],
+    "width_m": 0.232,
+    "height_m": 0.088,
+    "tilt": 0.16
+  },
+  "cockpit_clearance_option": {
+    "steering_wheel_scale": 0.83,
+    "steering_wheel_y_offset_m": -0.078,
+    "steering_axis_slope": 0.3,
+    "display_center_gltf": [
+      -0.3234,
+      0.753,
+      -0.569
+    ],
+    "display_width_m": 0.246,
+    "display_height_m": 0.087,
+    "display_tilt": 0.16
+  },
+  "lights_gltf": {
+    "headlamps": [
+      [
+        -0.792,
+        0.586,
+        -1.68
+      ],
+      [
+        0.792,
+        0.586,
+        -1.68
+      ]
+    ],
+    "taillights": [
+      [
+        -0.755,
+        0.6915,
+        2.126
+      ],
+      [
+        0.755,
+        0.6915,
+        2.126
+      ]
+    ],
+    "center_stop": [
+      0,
+      0.254,
+      2.351
+    ]
+  },
+  "exhaust_tips_gltf": [
+    [
+      -0.6395,
+      0.3075,
+      2.222,
+      0.048
+    ],
+    [
+      -0.7485,
+      0.3075,
+      2.199,
+      0.048
+    ],
+    [
+      0.6395,
+      0.3075,
+      2.222,
+      0.048
+    ],
+    [
+      0.7485,
+      0.3075,
+      2.199,
+      0.048
+    ]
+  ],
+  "geometry_stats": {
+    "exported_tris": 358862,
+    "exported_verts": 314070,
+    "by_node": {
+      "Body": 239721,
+      "SteeringWheel": 6917,
+      "Tire_FL": 13770,
+      "Rim_FL": 6364,
+      "BrakeRotor_FL": 4288,
+      "BrakeCaliper_FL": 3299,
+      "Tire_FR": 13808,
+      "Rim_FR": 6365,
+      "BrakeRotor_FR": 4240,
+      "BrakeCaliper_FR": 3299,
+      "Tire_RL": 14382,
+      "Rim_RL": 6364,
+      "BrakeRotor_RL": 4318,
+      "BrakeCaliper_RL": 3300,
+      "Tire_RR": 14438,
+      "Rim_RR": 6364,
+      "BrakeRotor_RR": 4326,
+      "BrakeCaliper_RR": 3299
+    },
+    "glb_size_bytes": 13123552,
+    "embedded_images": 4,
+    "source_tris": 587310
+  },
+  "sha256": "6b9e83d7ffac5ea52ccf734e49d590b2fce2d9a9c68efd0b1c4dedf786dd1fa1"
+}

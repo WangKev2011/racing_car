@@ -1,14 +1,20 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "ApexTuning.h"
 #include "ApexCar.generated.h"
 
 class UCameraComponent;
+class UCanvasRenderTarget2D;
+class UCanvas;
+class UFont;
+class UProceduralMeshComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 class AApexRoad;
 class UApexMotorSound;
 class UApexTireTrail;
+class UApexLiveryComponent;
 class UMaterialInstanceDynamic;
 
 UCLASS(Config=Game)
@@ -16,6 +22,12 @@ class APEXINFINITE_API AApexCar : public APawn
 {
     GENERATED_BODY()
     friend class FApexDriveTest;
+    friend class FApexSkidpadTest;
+    friend class FApexHandlingTuneTest;
+    friend class FApexNewCarsDriveTest;
+    friend class FApexNewCarsGarageTest;
+    friend class FApexNewCarsVisualTest;
+    friend class FApexNewCarsPersistenceTest;
 public:
     AApexCar();
     virtual void BeginPlay() override;
@@ -23,22 +35,32 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     double SpeedKmh() const { return Speed*.036; }
     float RPM() const;
+    float RedlineRPM() const;
     int32 Gear() const;
     FString GearLabel() const;
     FString ModelName() const;
     bool IsFallback() const { return bFallback; }
     bool IsAssisted() const { return bAssist; }
+    float WheelRadius() const { return RearWheelRadius; }
+    bool HasWheel(int32 Index) const { return Index >= 0 && Index < 4 && Rig.Wheels[Index] != nullptr; }
+    double FrontAxleX() const { return FrontContact.X; }
+    double RearAxleX() const { return RearContact.X; }
+    double FrontHalfTrack() const { return FrontContact.Y; }
+    double RearHalfTrack() const { return RearContact.Y; }
     int32 CurrentSeason() const;
     int32 CurrentCarIndex() const { return CarIndex; }
     int32 CurrentCameraIndex() const { return CameraIndex; }
     void SelectCar(int32 Index);
+    void ApplyTuning(const FApexTuneProfile& Profile);
+    void SetHandlingTuning(const FApexTuneProfile& Profile);
     void SetPaintColor(const FLinearColor& Color);
+    void SetPaintFinish(float Finish);
     void SetCameraView(int32 Index);
-    void SetSeason(int32 Index);
     void SetAssisted(bool bEnable);
     void SetDrivingEnabled(bool bEnabled);
     void ResetToRoad();
     void ResetAtStation(double Station);
+    double TrackHalfWidthCm() const;
     double RoadStation() const { return StationCm; }
     double TotalKm() const { return TotalDistanceCm*0.00001; }
     bool IsHighSpeedActive() const { return bHighSpeed; }
@@ -50,23 +72,52 @@ private:
     ESlide Slide=ESlide::Grip;
     double SlideSide=0,SlideTime=0,AwardNotice=0;
     double DirectionGap=0,SlideHeld=0,ChaseYaw=0,ChaseYawVelocity=0;
-    double SlideEntryKmh=0,BendAssistRate=0;
+    double SlideEntryKmh=0,BendAssistRate=0,SweepLoad=0;
     bool bHandbrakeSpent=false;
     int32 SessionDriftScore=0,LastAward=0;
     float Stick=0,BaseFov=86;
     void UpdateSlide(double H,double Direction);
     void ClearSlide();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> ContactShadow;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> CabinDash;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> CabinWheel;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> InstrumentPanel;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearPlate;
+    UPROPERTY() TObjectPtr<UCanvasRenderTarget2D> InstrumentTexture;
+    UPROPERTY(Transient) TObjectPtr<UFont> InstrumentFont;
+    UPROPERTY() TObjectPtr<UCanvasRenderTarget2D> PlateTexture;
+    float InstrumentElapsed=0.f;
+    void SetupCockpit(const FVector& Eye);
+    void AnimateCockpit(float Dt);
+    UFUNCTION() void DrawCluster(UCanvas* Surface,int32 W,int32 H);
+    UFUNCTION() void DrawPlate(UCanvas* Surface,int32 W,int32 H);
     UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AApexRoad> Road;
     UPROPERTY() TObjectPtr<UApexMotorSound> Motor;
     UPROPERTY() TObjectPtr<UApexTireTrail> TireTrail;
+    UPROPERTY() TObjectPtr<UApexLiveryComponent> Livery;
     UPROPERTY() TMap<FName,TObjectPtr<UStaticMeshComponent>> MovingParts;
+    // Non-owning views into MovingParts, rebuilt whenever the rig changes.
+    struct FAnimatedRig
+    {
+        UStaticMeshComponent* Wheels[4]{};
+        UStaticMeshComponent* FrontCalipers[2]{};
+        UStaticMeshComponent* Flames[4]{};
+        UStaticMeshComponent* Column=nullptr;
+        UStaticMeshComponent* Needle=nullptr;
+        UStaticMeshComponent* Wing=nullptr;
+    } Rig;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> PaintMaterials;
-    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> BrakeMaterials;
-    TOptional<FLinearColor> PaintChoice[3];
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> SecondaryPaintMaterials;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> TailMaterials;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> StopMaterials;
+    TOptional<FLinearColor> PaintChoice[ApexTune::CarCount];
     double Spin=0, RearSpin=0, RearLock=0, YawVelocity=0, WingLift=0;
+    float FrontWheelRadius=35.f, RearWheelRadius=35.f;
+    FVector FactoryColumnPosition=FVector::ZeroVector;
+    float EffectiveBrake=0.f, LastLampBrake=-1.f;
     float Flash=0, EffectiveGas=0, EffectsTime=0;
     bool bHighSpeed=false, bDrivingEnabled=true, bOnShoulder=false;
     int32 LastGear=1;
@@ -83,6 +134,7 @@ private:
     TArray<TPair<FVector,FVector>> NearbyRails;
     void ResolveRailContacts(const FVector& Previous,FVector& Position,double PreviousYaw,double BodyYaw);
     double Steering=0, ReleasedSteeringTarget=0;
+    double TorqueScale=1., BrakeDeceleration=1650., SteeringResponse=1., RetainedSteering=.86;
     double DriftAngle=0, BodySlipTarget=0;
     int32 CarIndex=0;
     int32 CameraIndex=0;
@@ -90,15 +142,15 @@ private:
     bool bAssist=false, bFallback=false;
 
     void ApplyCar();
+    float RpmForGear(int32 CurrentGear) const;
     void UpdateCamera();
     void Step(double Delta);
     void StepReverse(double H,bool bWantsForward);
     void MoveOnGround(double H,double PreviousYaw,double BodyYaw);
     void CycleView();
     void CycleCar();
-    void PreviousSeason();
-    void FollowingSeason();
     void Animate(float Dt);
+    void UpdateBrakeLights();
     void ToggleAssist();
     void SetThrottle(float V) { Throttle=V; }
     void SetBrake(float V) { Brake=V; }
