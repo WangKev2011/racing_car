@@ -20,4 +20,12 @@
 - 在游戏模式执行 `ApexInfinite.Drive`、`ApexInfinite.Handling.Skidpad50m`、`ApexInfinite.SportPilot`、`ApexInfinite.SportFleet`、`ApexInfinite.TurnPreview`、`ApexInfinite.UI`、`ApexInfinite.Capture`。桌面独立版七项全部成功。附加参数包括 `-ApexGarageProbe -ApexWorkshopProbe -ApexPilotProbe -ApexSightProbe` 和独立的 `-ApexCaptureDir`。
 - 每辆车高速行驶 9,150 米，测试跨圈。Divo 的 9 公里均速 163.7 km/h，峰值 265.2 km/h。高速模式制动接管后 0.30 秒由 41.3 降至 23.0 km/h，继续按住刹车停稳，无意外倒车。制动强度沿用街机调校。
 - 同机独立版 1600×900、高画质、完整光追，山路改前 1,206 帧，中位数 7.9 ms，P95 9.0 ms。改后 1,186 帧，中位数 8.0 ms，P95 9.1 ms。仅比较山路的两次单次采样。仍可见首次渲染时的管线编译等待。
-- 评审材料未覆盖夜间动态读图和真人手柄体验。截图中巡航由测试脚本显式开启，游戏初次默认手动驾驶。快速换车时单帧仅显示部分组件的问题单独复查。
+- 评审材料未覆盖夜间动态读图和真人手柄体验。截图中巡航由测试脚本显式开启，游戏初次默认手动驾驶。
+
+## 追加复查 · 车库换车首帧
+
+桌面版快速从 Divo 切到 Lamborghini V12 Vision Gran Turismo 时，截到一帧仅有卡钳和接触阴影。原测试在请求帮助截图的同一帧切换车型。现将帮助截图、切换首帧和稳定帧分开采集，保留首帧作为专门的回归样本。
+
+- 车辆组件预热材质管线时，不再逐件延后渲染。车身只设置一次最终网格。环境物件保持原有加载策略。
+- 编辑器与桌面独立版复查三张图，首帧已出现车身和车轮。首次绘制仍可能等待管线编译，首帧光追反射有短暂噪点。仅验证了上述车型切换组合的首帧。
+- 编辑器再次通过 UI、Drive 和 Handling.Skidpad50m。桌面独立版七项再次通过，山路 1,207 帧，中位数 7.9 ms，P95 9.0 ms，与原始基线相同。山路数据不能衡量切车瞬间的停顿。

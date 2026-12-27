@@ -1,4 +1,5 @@
 #include "ApexCar.h"
+#include "ApexVehicleMesh.h"
 #include "ApexLiveryComponent.h"
 #include "ApexPlayerController.h"
 #include "ApexTuning.h"
@@ -134,7 +135,7 @@ AApexCar::AApexCar()
 {
     PrimaryActorTick.bCanEverTick=true;
     RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("GroundPivot"));
-    Body=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+    Body=CreateDefaultSubobject<UApexVehicleMesh>(TEXT("Body"));
     Body->SetupAttachment(RootComponent);
     CabinDash=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinDash"));
     CabinWheel=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinWheel"));
@@ -222,7 +223,7 @@ void AApexCar::ApplyCar()
         UE_LOG(LogTemp,Warning,TEXT("Apex: missing vehicle asset %s"),*Path);
         Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     }
-    Body->SetStaticMesh(Mesh);
+    if(bFallback) Body->SetStaticMesh(Mesh);
     if(!Mesh) return;
     if(bFallback)
     {
@@ -240,7 +241,7 @@ void AApexCar::ApplyCar()
     const FString ShellPath=FString::Printf(TEXT("/Game/Cars/Blender/SM_%s_shell.SM_%s_shell"),*Id,*Id);
     auto* Shell=LoadObject<UStaticMesh>(nullptr,*ShellPath);
     if(!Shell) Shell=LoadObject<UStaticMesh>(nullptr,*(RigDir+TEXT("Body.Body")));
-    if(Shell) Body->SetStaticMesh(Shell);
+    Body->SetStaticMesh(Shell ? Shell : Mesh);
     if(Shell)
     {
         for(const FPart& Part:PartsByCar[CarIndex])
@@ -248,7 +249,7 @@ void AApexCar::ApplyCar()
             const FString Name=Part.Name.ToString();
             auto* PartMesh=LoadObject<UStaticMesh>(nullptr,*(RigDir+Name+TEXT(".")+Name));
             if(!ensure(PartMesh)) continue;
-            auto* Comp=NewObject<UStaticMeshComponent>(this);
+            auto* Comp=NewObject<UApexVehicleMesh>(this);
             Comp->SetupAttachment(Body);
             Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Comp->SetStaticMesh(PartMesh);

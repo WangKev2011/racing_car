@@ -83,7 +83,7 @@ public:
             case 1:
             {
                 VerifyCarSwatchesAndSelector(PC, UI, 0);
-                if (FParse::Param(FCommandLine::Get(),TEXT("ApexGarageProbe")))
+                if (!bGuideCaptured && FParse::Param(FCommandLine::Get(),TEXT("ApexGarageProbe")))
                 {
                     auto Window=GEngine->GameViewport->GetWindow().ToSharedRef();
                     if (!bGarageHovered)
@@ -108,11 +108,16 @@ public:
                         const auto Top=Guide->GetTickSpaceGeometry().GetAbsolutePosition();
                         Test->TestTrue(TEXT("Hover guide leaves the entire region selector clear"),Top.Y>Bottom.Y);
                         Capture(TEXT("garage-shortcuts.png"));
+                        bGuideCaptured=true;
+                        --Stage;
+                        return false;
                     }
                 }
+                if (bGuideCaptured && FScreenshotRequest::IsScreenshotRequested()) { --Stage; return false; }
                 VerifyShowcaseDrag(PC, UI);
                 PC->SelectCar(1);
                 PC->SelectPaint(2);
+                if (bGuideCaptured) Capture(TEXT("garage-switch-first.png"));
                 WaitUntil = Now + 0.06;
                 return false;
             }
@@ -126,6 +131,14 @@ public:
 
             case 3:
                 VerifyCarSwatchesAndSelector(PC, UI, 1);
+                if (bGuideCaptured)
+                {
+                    Capture(TEXT("garage-switch-settled.png"));
+                    bGuideCaptured=false;
+                    --Stage;
+                    WaitUntil=Now+.12;
+                    return false;
+                }
                 PC->SelectCar(2);
                 PC->SelectPaint(4);
                 WaitUntil = Now + 0.60;
@@ -738,7 +751,7 @@ private:
     FAutomationTestBase* Test = nullptr;
     int32 WorkshopStage=-1, SettingsStage=0, RegionStep=-1;
     bool bWorkshopProbeDone = false;
-    bool bGarageHovered = false;
+    bool bGarageHovered = false, bGuideCaptured = false;
     double StartTime = 0.0;
     double WaitUntil = 0.0;
     int32 Stage = 0;
