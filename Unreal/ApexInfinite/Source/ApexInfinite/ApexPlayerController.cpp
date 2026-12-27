@@ -176,6 +176,7 @@ void AApexPlayerController::SetupInputComponent()
 
     FInputActionBinding& PauseBinding = InputComponent->BindAction(TEXT("PauseMenu"), IE_Pressed, this, &AApexPlayerController::HandlePauseOrBack);
     PauseBinding.bExecuteWhenPaused = true;
+    InputComponent->BindAction(TEXT("ScenicView"), IE_Pressed, this, &AApexPlayerController::ToggleScenicView);
 
     FInputActionBinding& MuteBinding = InputComponent->BindAction(TEXT("ToggleMute"), IE_Pressed, this, &AApexPlayerController::ToggleMute);
     MuteBinding.bExecuteWhenPaused = true;
@@ -202,7 +203,9 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
         {
             // AutoDrive is bound on the pawn. Only switch capture when its state
             // changes, so clicks and camera keys keep reaching the viewport.
-            if (bShowMouseCursor != Car->IsAssisted()) ApplyDrivingInputMode();
+            // Show the controls again whenever the driver hands over or takes back control.
+            if (bScenicView && bScenicWasAssisted != Car->IsAssisted()) bScenicView = false;
+            if (bShowMouseCursor != (Car->IsAssisted() && !bScenicView)) ApplyDrivingInputMode();
             UpdateDriftRumble(.40f * Car->DriftFeedback());
         }
     }
@@ -322,6 +325,7 @@ void AApexPlayerController::EnterGarage(bool bBlendCamera)
     UpdateDriftRumble(0.f);
     ActiveModal = EApexMenuModal::None;
     PlayState = EApexPlayState::Garage;
+    bScenicView = false;
     ResetShowcase();
     SetPause(false);
 
@@ -765,9 +769,17 @@ void AApexPlayerController::ApplyUIInputMode()
     bEnableMouseOverEvents = true;
 }
 
+void AApexPlayerController::ToggleScenicView()
+{
+    if (PlayState != EApexPlayState::Driving) return;
+    bScenicView = !bScenicView;
+    bScenicWasAssisted = IsSmartDriveEnabled();
+    if (bScenicWasAssisted) ApplyDrivingInputMode();
+}
+
 void AApexPlayerController::ApplyDrivingInputMode()
 {
-    const bool bPilot = IsSmartDriveEnabled();
+    const bool bPilot = IsSmartDriveEnabled() && !bScenicView;
     if (bPilot)
     {
         FInputModeGameAndUI Mode;

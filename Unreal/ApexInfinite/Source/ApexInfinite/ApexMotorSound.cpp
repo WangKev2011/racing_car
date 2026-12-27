@@ -75,7 +75,8 @@ int32 UApexMotorSound::OnGenerateAudio(float* Output,int32 Count)
         const float Tires=SlipLevel*.34f*Texture+RubLevel*(Texture+.27f*ResonanceBand)*
             FMath::Clamp(1.f+6.2f*ScrubMotion,.66f,1.33f);
         const float Air=Target.Wind*.20f*WindLow+Target.Boost*(.11f*(Noise-NoiseLow)+.045f*Half*(3.f-4.f*Half*Half));
-        const float Gravel=Target.Gravel*.44f*WindLow*(.6f+.4f*Quarter);
+        GravelLevel+=(Target.Gravel-GravelLevel)*Smooth;
+        const float Gravel=GravelLevel*.44f*WindLow*(.6f+.4f*Quarter);
         const float Backfire=Pop*(.40f*NoiseLow+.19f*Half);
         Pop*=PopDecay;
         CurrentMix.Motor+=(Target.Mix.Motor-CurrentMix.Motor)*Smooth;

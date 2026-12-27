@@ -107,6 +107,17 @@ public:
                         const auto Bottom=Regions->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(1.f,1.f));
                         const auto Top=Guide->GetTickSpaceGeometry().GetAbsolutePosition();
                         Test->TestTrue(TEXT("Hover guide leaves the entire region selector clear"),Top.Y>Bottom.Y);
+                        auto DriveLabel=FindExactLabel(Window,TEXT("直接上路"));
+                        auto DriveKey=FindExactLabel(Window,TEXT("Shift+Enter"));
+                        if (Test->TestNotNull(TEXT("Drive button label"),DriveLabel.Get()) &&
+                            Test->TestNotNull(TEXT("Drive button shortcut"),DriveKey.Get()))
+                        {
+                            // The slot expands up to the shortcut. Measure the text at its desired width.
+                            const auto Right=DriveLabel->GetTickSpaceGeometry().LocalToAbsolute(
+                                FVector2f(DriveLabel->GetDesiredSize().X,0.f));
+                            Test->TestTrue(TEXT("Drive now and its shortcut have separate columns"),
+                                DriveKey->GetTickSpaceGeometry().GetAbsolutePosition().X>=Right.X+4.f);
+                        }
                         Capture(TEXT("garage-shortcuts.png"));
                         bGuideCaptured=true;
                         --Stage;
@@ -243,6 +254,40 @@ public:
                 WaitUntil = Now + 0.25;
                 return false;
 
+            case 13:
+                ClickExactLabel(TEXT("帮助"));
+                Test->TestTrue(TEXT("Help opened from pause"),PC->GetActiveModal()==EApexMenuModal::Help);
+                WaitUntil = Now + .12;
+                return false;
+
+            case 14:
+                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
+                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey(),false,true);
+                Test->TestTrue(TEXT("Holding controller Back closes only Help, leaving pause in focus"),
+                    PC->GetActiveModal()==EApexMenuModal::None && PC->GetPlayState()==EApexPlayState::Paused
+                    && PC->IsPaused() && UI->HasKeyboardFocus());
+                WaitUntil = Now + .12;
+                return false;
+
+            case 15:
+                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
+                Test->TestTrue(TEXT("Controller Back resumes driving and releases the overlay"),
+                    PC->GetPlayState()==EApexPlayState::Driving && !PC->IsPaused() && !UI->HasKeyboardFocus());
+                // The viewport routes the next key through player input on the next tick.
+                PressMenuKey(EKeys::Gamepad_Special_Right);
+                WaitUntil = Now + .25;
+                return false;
+
+            case 16:
+                Test->TestTrue(TEXT("The controller menu button opens pause from the road"),
+                    PC->GetPlayState()==EApexPlayState::Paused && PC->IsPaused() && UI->HasKeyboardFocus());
+                PressMenuKey(EKeys::Virtual_Gamepad_Accept.GetVirtualKey());
+                Test->TestTrue(TEXT("Controller confirm at the pause root continues the drive"),
+                    PC->GetPlayState()==EApexPlayState::Driving && !PC->IsPaused() && !UI->HasKeyboardFocus());
+                PC->PauseDriving();
+                WaitUntil = Now + .12;
+                return false;
+
             default:
                 ClickExactLabel(TEXT("\u8FD4\u56DE\u8F66\u5E93")); // 返回车库
                 Test->TestTrue(TEXT("Clicking Return to Garage re-enters garage retaining active car"),
@@ -342,6 +387,24 @@ private:
         ClickWidget(Node.ToSharedRef());
     }
 
+    static void PressMenuKey(FKey Key,bool bShift=false,bool bRepeat=false)
+    {
+        const FModifierKeysState Mods(bShift,false,false,false,false,false,false,false,false);
+        auto& Slate=FSlateApplication::Get();
+        Slate.ProcessKeyDownEvent(FKeyEvent(Key,Mods,0,bRepeat,0,0));
+        Slate.ProcessKeyUpEvent(FKeyEvent(Key,Mods,0,false,0,0));
+    }
+
+    void ConfirmGarageButton(const FString& Label)
+    {
+        auto Button=FindExactLabel(GEngine->GameViewport->GetWindow().ToSharedRef(),Label);
+        while(Button && Button->GetType()!=TEXT("SButton")) Button=Button->GetParentWidget();
+        if(!Test->TestNotNull(*FString::Printf(TEXT("Focusable button for %s"),*Label),Button.Get())) return;
+        FSlateApplication::Get().SetKeyboardFocus(Button,EFocusCause::Navigation);
+        if(Test->TestTrue(TEXT("Navigation reached the requested garage button"),Button->HasKeyboardFocus()))
+            PressMenuKey(EKeys::Enter);
+    }
+
     void VerifyGarageShortcuts(AApexPlayerController* PC)
     {
         // The pawn is disabled in the garage. Route through Slate, with no
@@ -349,44 +412,60 @@ private:
         auto* Prefs=GetMutableDefault<UApexPreferences>();
         const auto Saved=Prefs->KeyOverrides;
         Prefs->KeyOverrides.Reset();
-        auto Press=[](FKey Key,bool bShift=false,bool bRepeat=false)
-        {
-            const FModifierKeysState Mods(bShift,false,false,false,false,false,false,false,false);
-            auto& Slate=FSlateApplication::Get();
-            Slate.ProcessKeyDownEvent(FKeyEvent(Key,Mods,0,bRepeat,0,0));
-            Slate.ProcessKeyUpEvent(FKeyEvent(Key,Mods,0,false,0,0));
-        };
-        Press(EKeys::Tab);
+        Prefs->KeyOverrides.Add("Throttle",EKeys::G);
+        Prefs->KeyOverrides.Add("Camera",EKeys::H);
+        Test->TestTrue(TEXT("Older bindings keep priority over new G and H defaults"),
+            Prefs->KeyFor("Throttle")==EKeys::G && Prefs->KeyFor("Camera")==EKeys::H &&
+            !Prefs->KeyFor("PilotMode").IsValid() && !Prefs->KeyFor("ScenicView").IsValid());
+        Prefs->KeyOverrides.Reset();
+        Test->TestTrue(TEXT("Freeing G and H restores shortcuts"),
+            Prefs->KeyFor("PilotMode")==EKeys::G && Prefs->KeyFor("ScenicView")==EKeys::H);
+        PressMenuKey(EKeys::Tab);
         Test->TestEqual(TEXT("Garage Tab wraps from last car to first"),PC->GetSelectedCarIndex(),0);
-        Press(EKeys::Tab,false,true);
+        PressMenuKey(EKeys::Tab,false,true);
         Test->TestEqual(TEXT("Garage ignores repeat events"),PC->GetSelectedCarIndex(),0);
-        Press(EKeys::Tab,true);
+        PressMenuKey(EKeys::Tab,true);
         Test->TestEqual(TEXT("Garage Shift+Tab wraps backwards"),PC->GetSelectedCarIndex(),ApexTune::CarCount-1);
         FString Reason;
         Test->TestTrue(TEXT("Alternate garage shortcut is valid"),Prefs->AssignKey(TEXT("NextCar"),EKeys::J,Reason));
-        Press(EKeys::J);
+        PressMenuKey(EKeys::J);
         Test->TestEqual(TEXT("Garage uses the remapped NextCar action"),PC->GetSelectedCarIndex(),0);
         Prefs->KeyOverrides=Saved;
 
         const float Torque=PC->TuneDraft().Torque;
         const int32 Slot=PC->TuneSlot(), Region=PC->GetCurrentRegionIndex();
         const bool bFilled=PC->TuneSlotFilled(Slot);
-        Press(EKeys::Enter);
+        PressMenuKey(EKeys::Enter);
         Test->TestTrue(TEXT("Enter still opens pre-drive setup"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
         PC->SetTuneValue(EApexTuneParam::Torque,Torque>100.f ? 90.f : 110.f);
         PC->CloseTuneEditor();
-        Press(EKeys::Enter,true);
+        PressMenuKey(EKeys::Enter,true);
         Test->TestTrue(TEXT("Quick start cannot bypass unsaved setup"),PC->IsTunePromptOpen()
             && PC->GetPlayState()==EApexPlayState::Garage);
+        PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
+        Test->TestTrue(TEXT("Controller Back cancels the prompt without discarding the draft"),
+            !PC->IsTunePromptOpen() && PC->GetActiveModal()==EApexMenuModal::PreDrive && PC->TuneDraft().Torque!=Torque);
+        PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
+        Test->TestTrue(TEXT("Controller Back still asks before leaving unsaved setup"),PC->IsTunePromptOpen());
         PC->ResolveTunePrompt(1);
         PC->SelectRegion(ApexRegions::Snow);
         const FLinearColor Paint=PC->TunePaint();
-        Press(EKeys::Enter,true);
+        PressMenuKey(EKeys::Enter,true);
         Test->TestTrue(TEXT("Shift+Enter drives the current setup at the chosen marker without saving"),
             PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveModal()==EApexMenuModal::None
             && PC->GetCurrentRegionIndex()==ApexRegions::Snow && PC->GetActiveCar()->CurrentCarIndex()==0
             && PC->TuneDraft().Torque==Torque && PC->TunePaint().Equals(Paint)
             && PC->TuneSlot()==Slot && PC->TuneSlotFilled(Slot)==bFilled);
+        PC->EnterGarage(false);
+        PC->SelectRegion(ApexRegions::Akina);
+        ConfirmGarageButton(ApexRegions::Name(ApexRegions::Snow));
+        Test->TestTrue(TEXT("Focused region receives Enter without opening setup"),
+            PC->GetCurrentRegionIndex()==ApexRegions::Snow && PC->GetActiveModal()==EApexMenuModal::None
+            && PC->GetPlayState()==EApexPlayState::Garage);
+        ConfirmGarageButton(TEXT("直接上路"));
+        Test->TestTrue(TEXT("Enter on Drive Now starts at the selected region without opening setup"),
+            PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveModal()==EApexMenuModal::None
+            && PC->GetCurrentRegionIndex()==ApexRegions::Snow);
         PC->EnterGarage(false);
         PC->SelectRegion(Region);
         PC->ResetShowcase();

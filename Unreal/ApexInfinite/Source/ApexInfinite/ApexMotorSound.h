@@ -27,7 +27,7 @@ private:
     FApexSoundFrame Target;
     FApexMix CurrentMix;
     float Rate=48000, Frequency=45, Phase=0, NoiseLow=0, ExhaustLow=0, WindLow=0;
-    float Pop=0, Level=0;
+    float Pop=0, Level=0, GravelLevel=0;
     float RubLevel=0, SlipLevel=0, TreadLow=0, TreadHigh=0;
     float TreadBody=0, ResonanceLow=0, ResonanceBand=0, ScrubMotion=0;
     uint32 NoiseState=731;

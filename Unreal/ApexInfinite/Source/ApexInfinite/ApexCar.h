@@ -150,6 +150,7 @@ private:
     TArray<TPair<FVector,FVector>> NearbyRails;
     void ResolveRailContacts(const FVector& Previous,FVector& Position,double PreviousYaw,double BodyYaw);
     double Steering=0, ReleasedSteeringTarget=0;
+    bool bLastSteerFromStick=false;
     double TorqueScale=1., BrakeDeceleration=1650., SteeringResponse=1., RetainedSteering=.86;
     double DriftAngle=0, BodySlipTarget=0;
     int32 CarIndex=0;
@@ -177,7 +178,8 @@ private:
     void SetBrake(float V);
     void SetLeft(float V) { Left=V; }
     void SetRight(float V) { Right=V; }
-    void SetStick(float V) { Stick=FMath::Abs(V)>.12f ? V : 0.f; }
+    // Gamepad_LeftX already has a scaled dead zone in DefaultInput.ini.
+    void SetStick(float V) { Stick=FMath::Clamp(V,-1.f,1.f); }
     void SetHandbrake(float V);
     void SetBoost(float V) { Boost=V; }
 };

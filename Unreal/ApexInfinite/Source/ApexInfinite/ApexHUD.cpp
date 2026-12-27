@@ -105,8 +105,9 @@ void DrawDriftReadout(UCanvas* Canvas, const AApexCar* Car, float S)
         Strip(-77,14,154*Fraction,2,Accent);
         DialText(Canvas,Car,FString::Printf(TEXT("%.1f s"),FMath::FloorToDouble(Seconds*10.+1.e-5)*.1),{X-53*S,Y-5*S},14*S,FLinearColor::White);
         DialText(Canvas,Car,FString::Printf(TEXT("%.0f°"),Car->DriftDegrees()),{X-1*S,Y-5*S},14*S,FLinearColor::White);
-        DialText(Canvas,Car,Pending ? FString::Printf(TEXT("预计 %d"),Pending) : TEXT("漂移"),
-            {X+50*S,Y-5*S},(Pending ? 11 : 14)*S,Accent);
+        const FString Points=Pending ? FString::Printf(TEXT("预计 %d"),Pending)
+            : FString::Printf(TEXT("%.1f s 起分"),AApexCar::ScoreThreshold);
+        DialText(Canvas,Car,Points,{X+50*S,Y-5*S},11*S,Accent);
     }
     else
     {
@@ -127,7 +128,7 @@ void AApexHUD::DrawHUD()
 
     const EApexPlayState State = ApexPC ? ApexPC->GetPlayState() : EApexPlayState::Driving;
 
-    if (State != EApexPlayState::Driving) return;
+    if (State != EApexPlayState::Driving || (ApexPC && ApexPC->IsScenicView())) return;
     const float Scale = FMath::Clamp(Canvas->ClipY / 820.f, 0.65f, 1.35f);
     if (Car->CurrentCameraIndex() == 1)
     {
@@ -147,7 +148,7 @@ void AApexHUD::NotifyHitBoxClick(FName BoxName)
     Super::NotifyHitBoxClick(BoxName);
     if (!bShowHUD || bShowDebugInfo || (BoxName!=PilotSwitch && BoxName!=PilotCluster)) return;
     const AApexPlayerController* PC=Cast<AApexPlayerController>(GetOwningPlayerController());
-    if (!PC || PC->GetPlayState()!=EApexPlayState::Driving || PC->IsPaused()) return;
+    if (!PC || PC->GetPlayState()!=EApexPlayState::Driving || PC->IsPaused() || PC->IsScenicView()) return;
     AApexCar* Car=PC->GetActiveCar();
     if (Car && Car->IsAssisted() && (BoxName!=PilotCluster || Car->CurrentCameraIndex()==1))
         Car->ToggleSportPilot();
@@ -193,7 +194,7 @@ void AApexHUD::DrawPilotSwitch(const AApexCar* Car, float S)
     Label(Car->IsSportPilot() ? TEXT("高速漂移") : TEXT("巡航"),9.f,62.f,FLinearColor::White);
     const auto* Prefs=GetDefault<UApexPreferences>();
     const FString Action=bHover ? (Car->IsSportPilot() ? TEXT("点击切回巡航") : TEXT("点击高速漂移"))
-        : Prefs->KeyLabel("AutoDrive")+TEXT(" 接管");
+        : Prefs->KeyLabel("PilotMode")+TEXT(" 切换  ·  ")+Prefs->KeyLabel("AutoDrive")+TEXT(" 接管");
     DrawRect(Ink,Left,Top+32.f*S,132.f*S,21.f*S);
     DialText(Canvas,Car,Action,{X,Y+26.f*S},10.f*S,FLinearColor::White);
     // Opposing arrows make the mode switch discoverable without a permanent hint.

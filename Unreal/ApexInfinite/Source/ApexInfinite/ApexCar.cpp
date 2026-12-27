@@ -197,6 +197,7 @@ void AApexCar::SetupPlayerInputComponent(UInputComponent* I)
     I->BindAction("Camera",IE_Pressed,this,&AApexCar::CycleView);
     I->BindAction("NextCar",IE_Pressed,this,&AApexCar::CycleCar);
     I->BindAction("AutoDrive",IE_Pressed,this,&AApexCar::ToggleAssist);
+    I->BindAction("PilotMode",IE_Pressed,this,&AApexCar::ToggleSportPilot);
     I->BindAction("ResetCar",IE_Pressed,this,&AApexCar::ResetToRoad);
 }
 
@@ -357,6 +358,7 @@ void AApexCar::ResetAtStation(double Station)
     Velocity=FVector::ZeroVector;
     ClearSlide();
     Speed=Steering=ReleasedSteeringTarget=DriftAngle=0;
+    bLastSteerFromStick=false;
     RacingLineBlend=PilotSlipRate=HandoffSlip=HandoffTime=0.;
     bReturningToCruise=false;
     bReversing=false;
@@ -533,9 +535,14 @@ void AApexCar::Step(double H)
         if(Input*Steering<0) Steering=0;
         Steering=FMath::Clamp(Steering+Input*H*3.2*SteeringResponse,-1.,1.);
     }
-    else Steering=FMath::FInterpConstantTo(Steering,ReleasedSteeringTarget,H,.5);
-    // Latch the release target while steering. A slider change with hands off cannot add lock.
-    if(bAssist || Left>0 || Right>0 || Stick!=0) ReleasedSteeringTarget=RetainedSteering*Steering;
+    else Steering=FMath::FInterpConstantTo(Steering,ReleasedSteeringTarget,H,bLastSteerFromStick?6.:.5);
+    // A centred stick requests straight wheels. Keep the tunable retained
+    // lock for keys and latch it only while steering, as before.
+    if(bAssist || Left>0 || Right>0 || Stick!=0)
+    {
+        bLastSteerFromStick=!bAssist && Left==0 && Right==0;
+        ReleasedSteeringTarget=bLastSteerFromStick?0.:RetainedSteering*Steering;
+    }
     const double HalfWidth=TrackHalfWidthCm();
     // Gravel feedback starts at the actual edge. Keep the compacted verge
     // drivable so a slide does not lose its steering assist mid-corner.
@@ -1008,13 +1015,14 @@ void AApexCar::CycleCar()
 }
 void AApexCar::SetAssisted(bool bEnable)
 {
-    if(bEnable && Brake>.1f) return;
+    if(bEnable && (Brake>.1f || Handbrake>.1f)) return;
     HandoffSlip=FMath::Abs(DriftAngle)>.1 && !bReversing ? DriftAngle : 0.;
     HandoffTime=HandoffSlip!=0. ? HandoffDuration : 0.;
     bAssist=bEnable;
     bSportPilot=bReturningToCruise=false;
     RacingLineBlend=PilotSlipRate=0.;
     Steering=ReleasedSteeringTarget=0.;
+    bLastSteerFromStick=false;
     ClearSlide();
 }
 
