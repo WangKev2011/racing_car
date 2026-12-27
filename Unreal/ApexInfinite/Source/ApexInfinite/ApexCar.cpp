@@ -1,4 +1,5 @@
 #include "ApexCar.h"
+#include "ApexVehicleMesh.h"
 #include "ApexLiveryComponent.h"
 #include "ApexPlayerController.h"
 #include "ApexTuning.h"
@@ -56,7 +57,9 @@ const FCameraSetup CameraSetups[][4] = {
         {FVector(-24,0,98),FRotator(-7,0,0),680.f,86.f},
         // Clear the central canopy rail on the exterior-only V12.
         {FVector(36,0,122),FRotator(-10,0,0),0.f,84.f},
-        {FVector(98,0,78),FRotator(-4,0,0),0.f,77.f},
+        // The V12 glass extends down the nose. Keep the optical centre
+        // above its crown and the two front arches at the frame edges.
+        {FVector(65,0,101),FRotator(-6,0,0),0.f,82.f},
         {FVector(0,0,70),FRotator(-10,38,0),1020.f,71.f},
     },
     {
@@ -132,7 +135,7 @@ AApexCar::AApexCar()
 {
     PrimaryActorTick.bCanEverTick=true;
     RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("GroundPivot"));
-    Body=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+    Body=CreateDefaultSubobject<UApexVehicleMesh>(TEXT("Body"));
     Body->SetupAttachment(RootComponent);
     CabinDash=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinDash"));
     CabinWheel=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinWheel"));
@@ -220,7 +223,7 @@ void AApexCar::ApplyCar()
         UE_LOG(LogTemp,Warning,TEXT("Apex: missing vehicle asset %s"),*Path);
         Mesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     }
-    Body->SetStaticMesh(Mesh);
+    if(bFallback) Body->SetStaticMesh(Mesh);
     if(!Mesh) return;
     if(bFallback)
     {
@@ -238,7 +241,7 @@ void AApexCar::ApplyCar()
     const FString ShellPath=FString::Printf(TEXT("/Game/Cars/Blender/SM_%s_shell.SM_%s_shell"),*Id,*Id);
     auto* Shell=LoadObject<UStaticMesh>(nullptr,*ShellPath);
     if(!Shell) Shell=LoadObject<UStaticMesh>(nullptr,*(RigDir+TEXT("Body.Body")));
-    if(Shell) Body->SetStaticMesh(Shell);
+    Body->SetStaticMesh(Shell ? Shell : Mesh);
     if(Shell)
     {
         for(const FPart& Part:PartsByCar[CarIndex])
@@ -246,7 +249,7 @@ void AApexCar::ApplyCar()
             const FString Name=Part.Name.ToString();
             auto* PartMesh=LoadObject<UStaticMesh>(nullptr,*(RigDir+Name+TEXT(".")+Name));
             if(!ensure(PartMesh)) continue;
-            auto* Comp=NewObject<UStaticMeshComponent>(this);
+            auto* Comp=NewObject<UApexVehicleMesh>(this);
             Comp->SetupAttachment(Body);
             Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Comp->SetStaticMesh(PartMesh);
@@ -354,6 +357,8 @@ void AApexCar::ResetAtStation(double Station)
     Velocity=FVector::ZeroVector;
     ClearSlide();
     Speed=Steering=ReleasedSteeringTarget=DriftAngle=0;
+    RacingLineBlend=PilotSlipRate=HandoffSlip=HandoffTime=0.;
+    bReturningToCruise=false;
     bReversing=false;
     UpdateCamera();
     YawVelocity=Spin=RearSpin=RearLock=WingLift=Flash=0;
@@ -388,7 +393,22 @@ void AApexCar::ClearSlide()
     bHandbrakeSpent=Handbrake>.1f;
     SlideHeld=DirectionGap=SlideSide=SlideTime=RearSlip=BodySlipTarget=AwardNotice=0.;
     SlideEntryKmh=BendAssistRate=SweepLoad=0.;
+    SweepTurnRate=SweepBodyRate=ExitRemaining=ExitSlip=0.;
+    bExitReleased=bUnwindInBend=false;
     LastAward=0;
+}
+
+void AApexCar::SetBrake(float V)
+{
+    // S doubles as reverse. A brake takeover must stop and hold, even if
+    // the player keeps the pedal down after the car has come to rest.
+    if(V<=.1f) bPilotBrakeHeld=false;
+    else if(bAssist && Brake<=.1f)
+    {
+        bPilotBrakeHeld=true;
+        SetAssisted(false);
+    }
+    Brake=FMath::Clamp(V,0.f,1.f);
 }
 
 void AApexCar::SetHandbrake(float V)
@@ -407,9 +427,18 @@ void AApexCar::UpdateSlide(double H,double Direction)
     if(Slide!=ESlide::Sliding && Held && !bHandbrakeSpent && !bAssist && Kmh>=18. && bTurning)
     {
         if(Slide==ESlide::Grip) SlideTime=0.;
+        // A new handbrake slide now owns the existing slip. Cancel the
+        // independent handoff ease, or a sweep adds the old angle twice.
+        if(HandoffTime>0.)
+        {
+            HandoffTime=0.;
+            BodySlipTarget=DriftAngle;
+            RearSlip=FMath::SmoothStep(1.,12.,FMath::Abs(DriftAngle));
+        }
         Slide=ESlide::Sliding;
         SlideSide=FMath::Sign(Direction);
         SlideEntryKmh=Kmh;
+        SweepTurnRate=0.;
         SlideHeld=DirectionGap=0.;
         bHandbrakeSpent=true;
     }
@@ -430,17 +459,22 @@ void AApexCar::UpdateSlide(double H,double Direction)
         {
             // Keep one continuous slide through the neutral frames between A and D.
             SlideHeld+=H;
-            if(FMath::Abs(Direction)>.1) SlideSide=FMath::Sign(Direction);
-            if(FMath::Abs(DriftAngle)>=8.-3.*SweepLoad) SlideTime+=H;
+            if(Direction*SlideSide<-.1)
+            {
+                // A deliberate countersteer must not inherit the previous bend's preview.
+                SweepLoad=SweepTurnRate=SweepBodyRate=BendAssistRate=0.;
+                SlideSide=FMath::Sign(Direction);
+            }
+            if(FMath::Abs(DriftAngle)>=8.-5.5*SweepLoad) SlideTime+=H;
         }
     }
     // Fixed rates per second make recovery independent of the render frame rate.
     RearSlip=FMath::FInterpConstantTo(RearSlip,Slide==ESlide::Sliding?1.:0.,H,Slide==ESlide::Sliding?8.:2.8);
-    if(Slide==ESlide::Recovering && RearSlip==0. && FMath::Abs(DriftAngle)<4.)
+    if(Slide==ESlide::Recovering && RearSlip==0. && FMath::Abs(DriftAngle)<4.-3.65*SweepLoad)
     {
-        if(SlideTime+.000001>=.7 && Kmh>=12.)
+        if(const int32 Points=PendingDriftPoints())
         {
-            LastAward=FMath::RoundToInt(100.*SlideTime);
+            LastAward=Points;
             SessionDriftScore+=LastAward;
             AwardNotice=2.2;
         }
@@ -472,6 +506,12 @@ void AApexCar::Step(double H)
     const double Input=FMath::Clamp(double(Right-Left+Stick),-1.,1.);
     double CruiseSpeed=112./.036;
     const double BaseYawRate=FMath::Min(Speed*.16, 92000./FMath::Max(750.,Speed));
+    // Finish unwinding the racing line before cruise takes over the steering.
+    if(bAssist && !bReversing && (bSportPilot || bReturningToCruise))
+    {
+        StepSportPilot(H,TopSpeed[CarIndex]);
+        return;
+    }
     if(bAssist)
     {
         for(int32 I=0;I<=20;++I)
@@ -503,7 +543,7 @@ void AApexCar::Step(double H)
     const bool OffRoad=RoadDistanceSq>FirmShoulderLimitCm*FirmShoulderLimitCm;
     bOnShoulder=RoadDistanceSq>HalfWidth*HalfWidth;
     const double MaxSpeed=(OffRoad?105.:TopSpeed[CarIndex])/.036;
-    const bool bWantsForward=bAssist || Throttle>.1f || Boost>.1f;
+    const bool bWantsForward=bAssist || bPilotBrakeHeld || Throttle>.1f || Boost>.1f;
     if(!bReversing && !bWantsForward && Brake>.1f && Speed<=.001)
     {
         bReversing=true;
@@ -519,8 +559,51 @@ void AApexCar::Step(double H)
         return;
     }
     bHighSpeed=!bAssist && Boost>.1f && Handbrake<.1f && Brake<.1f;
-    const double Gas=bAssist?FMath::Clamp((CruiseSpeed-Speed)/240.,0.,1.):FMath::Clamp(FMath::Max(double(Throttle),bHighSpeed?1.:0.),0.,1.);
+    const double DriverGas=bPilotBrakeHeld ? 0. : FMath::Clamp(FMath::Max(double(Throttle),bHighSpeed?1.:0.),0.,1.);
+    const double Gas=bAssist?FMath::Clamp((CruiseSpeed-Speed)/240.,0.,1.):DriverGas;
     EffectiveGas=Gas;
+    // Finish a committed switchback at the end of its curvature ramp.
+    // Follow the exit tangent briefly while the tires regain traction.
+    // Use the latched entry speed so accelerating out cannot shorten a
+    // recovery already under way. Leave room for the next bend at speed.
+    const double ExitDuration=FMath::Lerp(.92,.75,FMath::SmoothStep(105.,185.,SlideEntryKmh));
+    const bool Countersteer=Input*SlideSide<-.1;
+    if(ExitRemaining>0. && FMath::Abs(Input)<.1) bExitReleased=true;
+    const bool TurnAgain=ExitRemaining>0. && bExitReleased && FMath::Abs(Input)>.1;
+    // Releasing both controls just past the apex used to retain most of
+    // the keyboard lock. Only carry a committed slide through its last
+    // 35 m. A new input cancels it, and we never pull the car to centre.
+    const bool Released=HandPressure<.1 && FMath::Abs(Input)<.1;
+    const bool NearExit=Released && SlideHeld>.45 && Slide!=ESlide::Grip &&
+        AApexRoad::CurvatureAt(StationCm)*SlideSide>0. &&
+        AApexRoad::CurvatureAt(StationCm-500.)*SlideSide>.00026 &&
+        AApexRoad::CurvatureAt(StationCm+3500.)==0. &&
+        FMath::Abs(FMath::FindDeltaAngleDegrees(TravelYaw,AApexRoad::HeadingAt(StationCm)))<14.;
+    const bool OnExit=Slide!=ESlide::Grip && SlideHeld>.28 &&
+        AApexRoad::CurvatureAt(StationCm-2.)==0. &&
+        AApexRoad::CurvatureAt(StationCm-1100.)*SlideSide>.00026;
+    if(OffRoad || bAssist || Countersteer || TurnAgain || FMath::Abs(YawVelocity)>5. ||
+        (bUnwindInBend && (!Released || SpeedKmh()<12.)))
+    {
+        ExitRemaining=0.;
+        bUnwindInBend=false;
+    }
+    else if(ExitRemaining<=0. && !bUnwindInBend && (OnExit || NearExit))
+    {
+        bUnwindInBend=NearExit;
+        ExitRemaining=ExitDuration;
+        ExitSlip=FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(StationCm),GetActorRotation().Yaw);
+        bExitReleased=FMath::Abs(Input)<.1;
+        Slide=ESlide::Recovering;
+        bHandbrakeSpent=true;
+    }
+    if(ExitRemaining>0. || bUnwindInBend)
+    {
+        ExitRemaining=FMath::Max(0.,ExitRemaining-H);
+        Steering=FMath::Clamp(Steering,-ExitRemaining/ExitDuration,ExitRemaining/ExitDuration);
+        ReleasedSteeringTarget=0.;
+        if(Handbrake>.1f) bHandbrakeSpent=true;
+    }
     UpdateSlide(H,Input);
     // At 180 km/h a 60 m sweep needs about 48 deg/s. Raise chassis yaw and
     // tire authority together so steering can redirect the car in grip.
@@ -545,13 +628,24 @@ void AApexCar::Step(double H)
     // Peak curvature on either side identifies the 9-10 m transition ramps
     // of a 90/120/180 degree bend, where the local radius alone is misleading.
     double SoftEntry=0.;
-    if(Slide==ESlide::Sliding && !OffRoad && Input*SlideSide>.1)
+    if(Slide==ESlide::Sliding && !OffRoad && (Input*SlideSide>.1 || (Input==0. && SweepLoad>0.)))
     {
         const double Peak=FMath::Max3(FMath::Abs(Curve),FMath::Abs(AApexRoad::CurvatureAt(StationCm-1100.)),
             FMath::Abs(AApexRoad::CurvatureAt(StationCm+1100.)));
         const double Open=1.-FMath::SmoothStep(.00017,.00026,Peak);
-        SoftEntry=FMath::Max(GentleSweep,SweepLoad)*Open;
-        SweepLoad=FMath::FInterpConstantTo(SweepLoad,GentleSweep*Open,H,GentleSweep>SweepLoad?8.:1.6);
+        // Read the start of a long bend before the rear axle reaches full lock.
+        const double FastSweep=FMath::SmoothStep(110.,145.,SpeedKmh());
+        const double Ahead=AApexRoad::CurvatureAt(StationCm+800.+600.*FastSweep)*SlideSide;
+        SoftEntry=FMath::Max3(GentleSweep,SweepLoad,FMath::SmoothStep(.00001,.00006,Ahead))*Open;
+        const double Load=FMath::Max(GentleSweep,FastSweep*FMath::SmoothStep(.00001,.00006,Ahead))*Open;
+        SweepLoad=FMath::FInterpConstantTo(SweepLoad,Load,H,Load>SweepLoad?8.:1.6-1.4*FastSweep);
+    }
+    else if(Slide==ESlide::Recovering && !Countersteer && !OffRoad && !bAssist)
+    {
+        SoftEntry=SweepLoad;
+        // Release the retained keyboard lock as the rear tires regrip.
+        Steering*=FMath::Exp(-10.*SoftEntry*H);
+        ReleasedSteeringTarget*=FMath::Exp(-20.*SoftEntry*H);
     }
     else SweepLoad=0.;
     const double Heading=Slide==ESlide::Grip ? 0. : AApexRoad::HeadingAt(StationCm);
@@ -580,9 +674,13 @@ void AApexCar::Step(double H)
     const double Pedal=bAssist?FMath::Clamp((Speed-CruiseSpeed)/340.,0.,1.):Brake;
     EffectiveBrake=float(FMath::Max(Pedal,HandPressure));
     const double PreviousYaw=GetActorRotation().Yaw;
-    const double SteeredYaw=Steering*YawRate*(1.-.32*SoftEntry);
-    double BodyYaw=FMath::UnwindDegrees(PreviousYaw+(SteeredYaw+YawVelocity)*H);
-    const double LateralSlip=FMath::Abs(FMath::Sin(FMath::DegreesToRadians(DriftAngle)));
+    const double SteeredYaw=Steering*YawRate*(1.-.46*SoftEntry);
+    // Hand control back immediately, unwinding the existing tail angle
+    // separately so manual steering never inherits it as a heading change.
+    const double FreeYaw=PreviousYaw-HandoffSlip*FMath::SmoothStep(0.,HandoffDuration,HandoffTime);
+    double BodyYaw=FMath::UnwindDegrees(FreeYaw+(SteeredYaw+YawVelocity)*H);
+    const double SignedSlip=FMath::Sin(FMath::DegreesToRadians(DriftAngle));
+    const double LateralSlip=FMath::Abs(SignedSlip);
     const double PoweredSlide=RearSlip*Gas*FMath::SmoothStep(12.,32.,SpeedKmh());
     const double HandDrag=RearLock*FMath::Lerp(460.,155.,PoweredSlide);
     // Additional tire scrub follows the actual angle; a tap spends little speed.
@@ -601,7 +699,8 @@ void AApexCar::Step(double H)
         // With throttle held, avoid an initial surge as the handbrake bites and
         // meter the speed spent at full lock. Foot braking and impacts stay independent.
         const double MaxLoss=(1.-.36*SoftEntry)*FMath::Lerp(102.,415.,FMath::SmoothStep(55.,165.,SpeedKmh()));
-        const double MinLoss=FMath::Min(MaxLoss,18.-9.*SoftEntry+RearSlip*FMath::SmoothStep(.06,.48,LateralSlip)*
+        const double MinLoss=FMath::Min(MaxLoss,18.-10.*SoftEntry+(1.-.86*SoftEntry)*
+            RearSlip*FMath::SmoothStep(.06,.48,LateralSlip)*
             FMath::Lerp(65.,175.,FMath::SmoothStep(48.,95.,SpeedKmh())));
         const double HeldSpeed=FMath::Clamp(NextSpeed,FMath::Max(0.,Speed-MaxLoss*H),FMath::Max(0.,Speed-MinLoss*H));
         NextSpeed=FMath::Lerp(NextSpeed,HeldSpeed,Gas*FMath::SmoothStep(22.,45.,SpeedKmh()));
@@ -630,6 +729,11 @@ void AApexCar::Step(double H)
     const double FrontTurn=Steering*FMath::Lerp(YawRate*(.80+TightCorner+FastEntry),
         FMath::RadiansToDegrees(Speed/3000.),ArcadeBlend)*H;
     double Turn=FMath::Lerp(Slip,FrontTurn,RearSlip);
+    // Rear contact slip reduces the yaw rate of the velocity vector. This
+    // lets the tail travel outward, even when front lock follows the bend.
+    // Fade the extra displacement near the outside edge, never steer to a line.
+    const double OuterRoom=SoftEntry>0. ? 1.-FMath::SmoothStep(140.,370.,-SlideSide*RoadOffset()) : 0.;
+    const double SlipRate=24.*SignedSlip*OuterRoom;
     double DesiredAssistRate=0.;
     if(Slide==ESlide::Sliding && !OffRoad && Input*SlideSide>.1)
     {
@@ -661,12 +765,39 @@ void AApexCar::Step(double H)
             FMath::Clamp(HeadingError*4.,-45.,45.);
         DesiredAssistRate=FMath::Lerp(DesiredAssistRate,RearSlip*(ParallelRate*FMath::Abs(Steering)-FrontTurn/H),
             GentleSweep*InsideCatch);
+        const double SweepRate=FMath::RadiansToDegrees(Speed*ParallelCurve)
+            +FMath::Clamp(HeadingError*3.-SlipRate,-22.,22.);
+        DesiredAssistRate=FMath::Lerp(DesiredAssistRate,
+            RearSlip*(SweepRate*FMath::Abs(Steering)-FrontTurn/H),SoftEntry*.985);
     }
     BendAssistRate=FMath::FInterpConstantTo(BendAssistRate,DesiredAssistRate,H,210.);
     Turn+=BendAssistRate*H*RearSlip;
     double AppliedTurn=FMath::Clamp(Turn,-MaxTurn,MaxTurn);
     const double ExitTurn=FMath::Clamp(FMath::FindDeltaAngleDegrees(VelocityYaw,Heading)*1.5,-8.,8.)*H;
     AppliedTurn=FMath::Lerp(AppliedTurn,ExitTurn,.65*Catch);
+    if(Slide==ESlide::Recovering && SoftEntry>0.)
+    {
+        // On release the powered rear tires regain grip. Ease down to the
+        // road's changing turn rate instead of snapping to the nose angle.
+        const double ExitRate=FMath::RadiansToDegrees(Speed*Curve)+
+            FMath::Clamp(FMath::FindDeltaAngleDegrees(VelocityYaw,Heading)*3.,-12.,12.);
+        // Short linked bends may already be at their exit after half a second.
+        AppliedTurn=FMath::Lerp(AppliedTurn,FMath::Clamp(ExitRate*H,-MaxTurn,MaxTurn),
+            .90*SoftEntry*FMath::SmoothStep(.25,.55,SlideHeld));
+    }
+    // At high speed, blending front lock and arcade yaw directly can apply
+    // two opposing corrections on adjacent frames. Limit changes to the
+    // travel rate and leave the body free to rotate around that heading.
+    const double FastArc=SoftEntry*FMath::SmoothStep(110.,145.,SlideEntryKmh);
+    if(FastArc>0.)
+    {
+        const double DesiredRate=FMath::RadiansToDegrees(Speed*Curve)
+            +FMath::Clamp(FMath::FindDeltaAngleDegrees(VelocityYaw,Heading)*5.-SlipRate,-24.,24.);
+        const double Authority=Slide==ESlide::Sliding ? FMath::Abs(Steering) : 1.;
+        SweepTurnRate=FMath::FInterpConstantTo(SweepTurnRate,DesiredRate*Authority,H,235.);
+        AppliedTurn=FMath::Lerp(AppliedTurn,SweepTurnRate*H,FastArc);
+    }
+    else SweepTurnRate=AppliedTurn/H;
     TravelYaw=FMath::UnwindDegrees(VelocityYaw+AppliedTurn);
     BodyYaw+=ArcadeBlend*(AppliedTurn-SteeredYaw*H);
     const double RemainingSlip=FMath::FindDeltaAngleDegrees(TravelYaw,BodyYaw);
@@ -674,13 +805,66 @@ void AApexCar::Step(double H)
     // Curvature is in 1/cm. Open sweeps start near a 70 m radius and the
     // tightest hairpins reach 22 m. Interpolate equally for left and right.
     const double BendSharpness=FMath::SmoothStep(.00014,.00045,FMath::Abs(Curve));
-    const double DriftSlipScale=FMath::Lerp(.75,1.43,BendSharpness)-.545*GentleSweep;
-    const double TargetSlip=Steering*36.*RearSlip*HighSpeedScale*FMath::SmoothStep(12.,40.,Kmh)*DriftSlipScale*(1.-.16*SoftEntry);
+    const double DriftSlipScale=FMath::Lerp(.75,1.43,BendSharpness)-.545*FMath::Max(GentleSweep,SoftEntry)-.048*SoftEntry;
+    // A powered rear axle spends part of the tire grip on longitudinal
+    // slip. Let it rotate wider when loaded, then catch as rear grip returns.
+    const double SweepAngle=(.75+.25*PoweredSlide)*FMath::Lerp(15.,10.,FMath::SmoothStep(98.,165.,Kmh));
+    const double TargetSlip=Steering*RearSlip*FMath::SmoothStep(12.,40.,Kmh)*
+        FMath::Lerp(36.*HighSpeedScale*DriftSlipScale,SweepAngle,SoftEntry);
     // Steering leads the chassis into the corner; the tail takes a little longer
     // to load up. On a catch let it tuck back in without snapping across center.
-    const double SlipResponse=Slide==ESlide::Sliding?5.8-2.65*SoftEntry:12.+4.*Catch;
+    // Model open-bend transient grip over 5-7 m of travel. Clamp the
+    // response at walking and motorway speeds to keep taps progressive.
+    const double SweepResponse=FMath::Clamp(Speed/(700.-200.*FastArc),2.9,12.);
+    // A lifted, loaded rear axle settles more slowly than a brief tap.
+    // Preserve the quicker catch for countersteering and shoulder impacts.
+    const double Release=Slide==ESlide::Recovering && !bAssist && !Countersteer && !OffRoad
+        ? FMath::SmoothStep(.20,.45,SlideHeld)*(1.-Catch)*(1.-BendSharpness) : 0.;
+    const double SlipResponse=Slide==ESlide::Sliding?FMath::Lerp(5.8,SweepResponse,SoftEntry):12.+4.*Catch-3.5*Release;
     BodySlipTarget+=(TargetSlip-BodySlipTarget)*(1.-FMath::Exp(-H*SlipResponse));
-    BodyYaw+=(BodySlipTarget-RemainingSlip)*(1.-FMath::Exp(-H*(Slide==ESlide::Sliding?7.-2.4*SoftEntry:9.)));
+    const double BodyResponse=Slide==ESlide::Sliding?7.-2.4*SoftEntry:9.-2.*Release;
+    BodyYaw+=(BodySlipTarget-RemainingSlip)*(1.-FMath::Exp(-H*BodyResponse));
+    if(SoftEntry>0.)
+    {
+        const double TurnLimit=Slide==ESlide::Sliding?16.+14.*FastArc:22.;
+        const double CorrectionRate=Slide==ESlide::Sliding?6.+12.*FastArc:7.5;
+        const double DeltaSlip=FMath::Clamp((BodySlipTarget-DriftAngle)*(1.-FMath::Exp(-CorrectionRate*H)),
+            -TurnLimit*H,TurnLimit*H);
+        // Bound the combined tangent turn and slip correction, including the transition off the curve.
+        const double ArcTurn=FMath::FindDeltaAngleDegrees(PreviousYaw,TravelYaw+DriftAngle+DeltaSlip);
+        const double YawBound=FMath::Lerp(31.,59.,FMath::SmoothStep(110.,145.,SlideEntryKmh));
+        // Limit angular acceleration as well as angular velocity. Crossing
+        // from drive to regrip should never reverse the yaw rate in one step.
+        const double TargetYawRate=FMath::Clamp(ArcTurn/H,-YawBound,YawBound);
+        const double AngularAccel=Slide==ESlide::Sliding?540.:330.;
+        const double ArcYaw=PreviousYaw+FMath::FInterpConstantTo(SweepBodyRate,TargetYawRate,H,AngularAccel)*H;
+        BodyYaw+=SoftEntry*FMath::FindDeltaAngleDegrees(BodyYaw,ArcYaw);
+    }
+    if(ExitRemaining>0. || bUnwindInBend)
+    {
+        const double RoadYaw=AApexRoad::HeadingAt(StationCm);
+        const double Correction=FMath::FindDeltaAngleDegrees(VelocityYaw,RoadYaw)*(1.-FMath::Exp(-10.*H));
+        double TangentStep=0.;
+        if(bUnwindInBend)
+        {
+            const double K=AApexRoad::CurvatureAt(StationCm);
+            const double Offset=FVector::DotProduct(P-RoadCenter,ApexPath::RightAt(StationCm));
+            TangentStep=FMath::RadiansToDegrees(Speed*H*K/(1.-K*Offset));
+            if(K==0.) bUnwindInBend=false;
+        }
+        TravelYaw=FMath::UnwindDegrees(VelocityYaw+TangentStep+FMath::Clamp(Correction,-90.*H,90.*H));
+        // Correct velocity promptly to clear the barrier. Ease the chassis
+        // from its own road-relative angle so it never inherits that snap.
+        BodyYaw=RoadYaw+ExitSlip*FMath::SmoothStep(0.,ExitDuration,ExitRemaining);
+        BodySlipTarget=FMath::FindDeltaAngleDegrees(TravelYaw,BodyYaw);
+        BendAssistRate=0.;
+    }
+    if(HandoffTime>0.)
+    {
+        HandoffTime=FMath::Max(0.,HandoffTime-H);
+        BodyYaw+=HandoffSlip*FMath::SmoothStep(0.,HandoffDuration,HandoffTime);
+    }
+    SweepBodyRate=FMath::FindDeltaAngleDegrees(PreviousYaw,BodyYaw)/H;
     Velocity=FRotator(0,TravelYaw,0).Vector()*Speed;
     MoveOnGround(H,PreviousYaw,BodyYaw);
 }
@@ -726,13 +910,20 @@ void AApexCar::MoveOnGround(double H,double PreviousYaw,double BodyYaw)
     const double Grade=(FrontZ-RearZ)/(FrontContact.X-RearContact.X);
     const double CrossGrade=.25*((Front.Y-Front.X)/FrontContact.Y+(Rear.Y-Rear.X)/RearContact.Y);
     P.Z=RearZ-RearContact.X*Grade+2.;
+    // A narrow crest between the axles can otherwise rise through the floor.
+    if(bOnShoulder) P.Z=FMath::Max(P.Z,Road->WheelGroundZ(P,StationCm)-8.);
     const double Pitch=FMath::RadiansToDegrees(FMath::Atan(Grade));
     const double Bank=-FMath::RadiansToDegrees(FMath::Atan(CrossGrade/FMath::Sqrt(1.+Grade*Grade)));
-    if (bOnShoulder && Speed>0.)
+    // Let a coasting car carry speed downhill and bleed it uphill. Keep
+    // cruise control and the calibrated powered slide on their own curves.
+    const bool bFreeRoll = !bAssist && Slide==ESlide::Grip && !bReversing
+        && EffectiveBrake==0.f && EffectiveGas<1.f && ApexRegions::Index(StationCm)==ApexRegions::Akina;
+    if ((bOnShoulder || bFreeRoll) && Speed>0.)
     {
         const FVector Travel=Velocity.GetSafeNormal2D();
         const double Rise=FVector::DotProduct(Travel,Forward)*Grade+FVector::DotProduct(Travel,RightAxis)*CrossGrade;
-        Speed=FMath::Max(0.,Speed-980.*Rise/(1.+Rise*Rise)*H);
+        const double GradeLoad=bOnShoulder ? 1. : (1.-EffectiveGas)*FMath::SmoothStep(0.,200.,Speed);
+        Speed=FMath::Max(0.,Speed-GradeLoad*980.*Rise/(1.+Rise*Rise)*H);
         Velocity=Travel*Speed;
     }
     const double TailLoad=FMath::Clamp(BodySlipTarget/36.,-1.,1.);
@@ -815,15 +1006,35 @@ void AApexCar::CycleCar()
     if(auto* Driver=Cast<AApexPlayerController>(GetController())) Driver->SelectCar(Next);
     else SelectCar(Next);
 }
-void AApexCar::SetAssisted(bool bEnable){bAssist=bEnable;Steering=ReleasedSteeringTarget=0;ClearSlide();}
+void AApexCar::SetAssisted(bool bEnable)
+{
+    if(bEnable && Brake>.1f) return;
+    HandoffSlip=FMath::Abs(DriftAngle)>.1 && !bReversing ? DriftAngle : 0.;
+    HandoffTime=HandoffSlip!=0. ? HandoffDuration : 0.;
+    bAssist=bEnable;
+    bSportPilot=bReturningToCruise=false;
+    RacingLineBlend=PilotSlipRate=0.;
+    Steering=ReleasedSteeringTarget=0.;
+    ClearSlide();
+}
+
+void AApexCar::ToggleSportPilot()
+{
+    if(!bAssist) return;
+    bSportPilot=!bSportPilot;
+    bReturningToCruise=!bSportPilot;
+    HandoffTime=0.;
+}
 void AApexCar::SetDrivingEnabled(bool bEnabled)
 {
     bDrivingEnabled=bEnabled;
     Throttle=Brake=Left=Right=Stick=Handbrake=Boost=0;
+    bPilotBrakeHeld=false;
     if(bEnabled) Motor->Start();
     else
     {
         Motor->Stop();
+        bSportPilot=false;
         SessionDriftScore=0;
         ResetToRoad();
         for(auto* Flame:Rig.Flames) if(Flame) Flame->SetVisibility(false);
@@ -928,7 +1139,16 @@ void AApexCar::Animate(float Dt)
         // Smooth the world-space bearing. Filtering a local offset still lets the
         // chassis swing the camera instantly when the rear tires regain grip.
         const double BodyYaw=GetActorRotation().Yaw;
-        const double TargetYaw=BodyYaw-FMath::Clamp(DriftAngle,-42.,42.)*.85*FMath::SmoothStep(5.,20.,SpeedKmh());
+        // A short, bounded look into the next bend keeps the exit in frame.
+        // Remove it off road, in reverse or when facing across the track.
+        const double RoadYaw=AApexRoad::HeadingAt(StationCm);
+        const double Alignment=FMath::Abs(FMath::FindDeltaAngleDegrees(TravelYaw,RoadYaw));
+        const double Forward=bReversing || bOnShoulder ? 0. : 1.-FMath::SmoothStep(16.,45.,Alignment);
+        const double Fast=FMath::SmoothStep(40.,120.,SpeedKmh());
+        const double Ahead=FMath::Clamp(.60*Speed,600.,2600.);
+        const double Bend=FMath::FindDeltaAngleDegrees(RoadYaw,AApexRoad::HeadingAt(StationCm+Ahead));
+        const double Lead=Forward*Fast*FMath::Clamp(.22*Bend,-5.,5.);
+        const double TargetYaw=BodyYaw-FMath::Clamp(DriftAngle,-42.,42.)*.85*FMath::SmoothStep(5.,20.,SpeedKmh())+Lead;
         const double Error=FMath::FindDeltaAngleDegrees(TargetYaw,ChaseYaw);
         const double Omega=Slide==ESlide::Recovering?8.:12.;
         const double Interval=FMath::Clamp(double(Dt),0.,.15);
@@ -937,6 +1157,21 @@ void AApexCar::Animate(float Dt)
         ChaseYaw=FMath::UnwindDegrees(TargetYaw+(Error+Slope*Interval)*Decay);
         ChaseYawVelocity=(ChaseYawVelocity-Omega*Slope*Interval)*Decay;
         Pose.Yaw=FMath::FindDeltaAngleDegrees(BodyYaw,ChaseYaw);
+        // Keep the horizon partially level on the climb. Matching the
+        // chassis pitch exactly makes even a 10% gradient look flat.
+        const double Follow = ApexRegions::Weight(ApexRegions::Akina, StationCm);
+        const double Pitch = FMath::Clamp(GetActorRotation().Pitch, -8., 8.);
+        // Raise the sightline at speed, especially over a convex crest.
+        // Ease back to the authored mount for parking and low-speed turns.
+        const FCameraSetup& Setup=CameraSetups[CarIndex][0];
+        const FVector Horizon=AApexRoad::RoadPointAt(StationCm+Ahead)-AApexRoad::RoadPointAt(StationCm);
+        const double Drop=Pitch-Horizon.Rotation().Pitch;
+        const double Lift=Fast*(.68+.32*FMath::SmoothStep(.5,4.,Drop));
+        FVector Mount=Setup.Mount;
+        Mount.Z+=36.*Lift;
+        Arm->SetRelativeLocation(FMath::Lerp(Arm->GetRelativeLocation(),Mount,1.-FMath::Exp(-4.*Interval)));
+        const double TargetPitch = Setup.Angle.Pitch - .68 * Follow * Pitch - 2.6*Lift;
+        Pose.Pitch = FMath::Lerp(Pose.Pitch, TargetPitch, 1.-FMath::Exp(-7.*Interval));
         Arm->SetRelativeRotation(Pose);
         const double LostKmh=Slide==ESlide::Grip?0.:FMath::Max(0.,SlideEntryKmh-SpeedKmh());
         const double DesiredFov=BaseFov-FMath::Min(2.6,.28*LostKmh);

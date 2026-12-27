@@ -319,9 +319,11 @@ void SApexGraffiti::Construct(const FArguments& InArgs)
     for (const FSwatch& Swatch : Palette)
     {
         const FColor Color = Swatch.Color;
-        Tools->AddSlot().AutoWidth().Padding(0, 0, 3, 0)
+        // Leave room for both text actions on a narrow workshop panel.
+        Tools->AddSlot().FillWidth(1.f).Padding(0, 0, 3, 0)
         [
-            SNew(SButton).ContentPadding(FMargin(6)).ToolTipText(FText::FromString(Swatch.Name))
+            SNew(SButton).ContentPadding(FMargin(1.f, 6.f)).ToolTipText(FText::FromString(Swatch.Name))
+            .HAlign(HAlign_Center).VAlign(VAlign_Center)
             .ButtonColorAndOpacity_Lambda([Pad, Color]
             {
                 return Pad->BrushColor == Color ? FLinearColor(1.f, .58f, .15f) : FLinearColor(.24f, .26f, .29f);

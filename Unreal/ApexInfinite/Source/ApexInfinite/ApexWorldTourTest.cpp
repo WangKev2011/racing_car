@@ -6,6 +6,9 @@
 #include "ApexRoad.h"
 #include "ApexRoadPath.h"
 #include "ApexRegions.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -28,6 +31,9 @@ struct FWorldShot
     int32 CameraView;
     double LookYawOffset;
     int32 ExpectedRegion = INDEX_NONE;
+    double OverviewLateralCm = 0.;
+    double OverviewHeightCm = 9100.;
+    bool bSummit = false;
 };
 
 // Keep the run in station order to reuse streamed tiles. The six labelled
@@ -48,7 +54,7 @@ const FWorldShot WorldShots[] = {
     {TEXT("akina-hairpin.png"), 128400., 0, -4.},
     {TEXT("akina-marshal-booth.png"), 155900., 0, -34.},
     {TEXT("akina-booth-close.png"), 156500., 0, -66.},
-    {TEXT("akina-summit-lodge.png"), 158600., 0, 26.},
+    {TEXT("akina-summit-lodge.png"), 142100., 0, 26.},
     {TEXT("akina-boathouse.png"), 248200., 0, 12.},
     {TEXT("transition-akina-snow.png"), 260000., 0, 0.},
     {TEXT("region-02-snow-2850.png"), 285000., 0, 0., ApexRegions::Snow},
@@ -102,17 +108,64 @@ const FWorldShot SceneryProbeShots[] = {
     {TEXT("rainforest-8430-cockpit.png"), 843000., 1, 0., ApexRegions::Rainforest},
 };
 
+// -ApexRidgeProbe includes an overview of the whole climb and descent.
+// The overview cameras look inward from the valley side, downhill from the cut.
+const FWorldShot RidgeProbeShots[] = {
+    {TEXT("ridge-0000-road.png"),      0., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0045-road.png"),   4500., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0045-cockpit.png"),4500., 1, 0., ApexRegions::Akina},
+    {TEXT("ridge-0185-road.png"),  18500., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0300-road.png"),  30000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0300-overview.png"),30000., 0, 0., ApexRegions::Akina, 3800.},
+    {TEXT("ridge-0430-road.png"),  43000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0620-road.png"),  62000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-0810-road.png"),  81000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1020-road.png"), 102000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1020-cockpit.png"),102000., 1, 0., ApexRegions::Akina},
+    {TEXT("ridge-1100-road.png"), 110000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-massif.png"), 110000., 0, 0., ApexRegions::Akina, 29000., 75400., true},
+    {TEXT("ridge-1280-road.png"), 128000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1390-road.png"), 139000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1510-road.png"), 151000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1665-road.png"), 166500., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1750-road.png"), 175000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-1865-overview.png"),186500., 0, 0., ApexRegions::Akina, -3800.},
+    {TEXT("ridge-2070-road.png"), 207000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-2070-cockpit.png"),207000., 1, 0., ApexRegions::Akina},
+    {TEXT("ridge-2250-road.png"), 225000., 0, 0., ApexRegions::Akina},
+    {TEXT("ridge-2250-overview.png"),225000., 0, 0., ApexRegions::Akina, 3800.},
+    {TEXT("ridge-2500-road.png"), 250000., 0, 0., ApexRegions::Akina},
+};
+
+// Overlapping overhead views cover the flat stage, including the lap seam.
+const FWorldShot ForestSurvey[] = {
+    {TEXT("forest-6700.png"), 670000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-6900.png"), 690000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-7100.png"), 710000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-7300.png"), 730000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-7500.png"), 750000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-7700.png"), 770000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-7900.png"), 790000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-8100.png"), 810000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-8300.png"), 830000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-8500.png"), 850000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-8700.png"), 870000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-8900.png"), 890000., 0, 0., INDEX_NONE, 5., 30000.},
+    {TEXT("forest-9100.png"), 910000., 0, 0., INDEX_NONE, 5., 30000.},
+};
+
 class FWorldShotCommand : public IAutomationLatentCommand
 {
 public:
-    FWorldShotCommand(FAutomationTestBase* InTest, AApexPlayerController* InPC, AApexRoad* InRoad, const FWorldShot& InShot, const FString& InDir)
-        : PC(InPC), Road(InRoad), Test(InTest), Shot(InShot), Dir(InDir) {}
+    FWorldShotCommand(FAutomationTestBase* InTest, AApexPlayerController* InPC, AApexRoad* InRoad, const FWorldShot& InShot, const FString& InDir, bool bInRidge)
+        : PC(InPC), Road(InRoad), Test(InTest), Shot(InShot), Dir(InDir), bRidge(bInRidge) {}
 
     bool Update() override
     {
         if (!PC.IsValid() || !PC->GetActiveCar())
         {
             Test->AddError(TEXT("Lost the driving viewport before capturing ") + FString(Shot.File));
+            ReleaseOverview();
             return true;
         }
         const double Now = FPlatformTime::Seconds();
@@ -129,13 +182,35 @@ public:
                 Rot.Roll = 0.0;
                 PC->GetActiveCar()->SetActorRotation(Rot);
             }
-            ReadyAt = FPlatformTime::Seconds() + (Shot.ExpectedRegion != INDEX_NONE ? 2.0 : 1.15);
+            if (Shot.OverviewLateralCm != 0.)
+            {
+                const FApexRoadFrame Frame = ApexPath::FrameAt(Shot.StationCm);
+                const FVector Forward(Frame.Right.Y, -Frame.Right.X, 0.);
+                const FVector Aim = Shot.bSummit ? FVector(ApexPath::AkinaSummitCm, 7500.) : Frame.Center;
+                const FVector Eye = Shot.bSummit ? Aim + FVector(0., Shot.OverviewLateralCm, Shot.OverviewHeightCm)
+                    : Frame.Point(Shot.OverviewLateralCm, Shot.OverviewHeightCm) - Forward * 2400.;
+                Overview = PC->GetWorld()->SpawnActor<ACameraActor>(Eye, (Aim - Eye).Rotation());
+                if (!Test->TestNotNull(TEXT("Ridge overview camera"), Overview.Get())) return true;
+                Overview->GetCameraComponent()->SetFieldOfView(82.f);
+                // A survey camera sits above the forced-perspective horizon
+                // meshes. Omit those foreground occluders only for this view.
+                if (Shot.bSummit && Road.IsValid())
+                    for (UStaticMeshComponent* Peak : Road->SnowPeaks)
+                        if (Peak && !PC->HiddenPrimitiveComponents.Contains(Peak))
+                        {
+                            PC->HiddenPrimitiveComponents.Add(Peak);
+                            Horizon.Add(Peak);
+                        }
+                PC->SetViewTarget(Overview.Get());
+            }
+            ReadyAt = FPlatformTime::Seconds() + (bRidge ? .85 : Shot.ExpectedRegion != INDEX_NONE ? 2.0 : 1.15);
             Deadline = ReadyAt + 120.0;
             return false;
         }
         if (Now > Deadline)
         {
             Test->AddError(TEXT("Timed out waiting for world screenshot ") + FString(Shot.File));
+            ReleaseOverview();
             return true;
         }
         if (Now < ReadyAt || FScreenshotRequest::IsScreenshotRequested()) return false;
@@ -148,6 +223,17 @@ public:
 #endif
         if (PendingFile.IsEmpty())
         {
+            // Keep enough rendered frames after tile swaps or shader stalls for
+            // the new view target and temporal lighting to settle.
+            if (bRidge && ++SettledFrames < 6) return false;
+            if (bRidge)
+            {
+                AActor* Expected = Shot.OverviewLateralCm != 0. ? static_cast<AActor*>(Overview.Get()) : PC->GetActiveCar();
+                Test->TestTrue(FString::Printf(TEXT("Live driving view %s"), Shot.File),
+                    Expected && PC->GetViewTarget() == Expected && PC->GetPlayState() == EApexPlayState::Driving &&
+                    PC->GetCurrentCameraIndex() == Shot.CameraView &&
+                    FMath::Abs(PC->GetActiveCar()->RoadStation() - Shot.StationCm) < 50.);
+            }
             if (Shot.ExpectedRegion != INDEX_NONE)
             {
                 Test->TestEqual(FString::Printf(TEXT("Displayed region at %.0f m"), Shot.StationCm / 100.),
@@ -171,15 +257,31 @@ public:
             Test->AddError(TEXT("Could not write world screenshot ") + Output);
         else
             Test->AddInfo(TEXT("World screenshot: ") + Output);
+        ReleaseOverview();
         return true;
     }
 
 private:
+    void ReleaseOverview()
+    {
+        if (PC.IsValid())
+            for (const auto& Peak : Horizon) PC->HiddenPrimitiveComponents.Remove(Peak);
+        Horizon.Reset();
+        if (!Overview.IsValid()) return;
+        if (PC.IsValid() && PC->GetActiveCar()) PC->SetViewTarget(PC->GetActiveCar());
+        Overview->Destroy();
+        Overview.Reset();
+    }
+
     TWeakObjectPtr<AApexPlayerController> PC;
     TWeakObjectPtr<AApexRoad> Road;
+    TWeakObjectPtr<ACameraActor> Overview;
+    TArray<TWeakObjectPtr<UPrimitiveComponent>> Horizon;
     FAutomationTestBase* Test;
     FWorldShot Shot;
     FString Dir, PendingFile;
+    bool bRidge;
+    int32 SettledFrames = 0;
     double ReadyAt = 0., Deadline = 0.;
 };
 
@@ -309,10 +411,13 @@ bool FApexWorldTourTest::RunTest(const FString&)
 
     // ---- Screenshot tour ------------------------------------------------------
     const bool bSceneryProbe = FParse::Param(FCommandLine::Get(), TEXT("ApexSceneryProbe"));
+    const bool bForest=FParse::Param(FCommandLine::Get(), TEXT("ApexForestSurvey"));
+    const bool bRidgeProbe = bForest || FParse::Param(FCommandLine::Get(), TEXT("ApexRidgeProbe"));
     FString Dir;
     FParse::Value(FCommandLine::Get(), TEXT("ApexCaptureDir="), Dir);
-    if (bSceneryProbe && Dir.IsEmpty())
-        Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Screenshots/SceneryProbe")));
+    if ((bRidgeProbe || bSceneryProbe) && Dir.IsEmpty())
+        Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),
+            bRidgeProbe ? TEXT("Screenshots/RidgeProbe") : TEXT("Screenshots/SceneryProbe")));
     if (!Dir.IsEmpty())
     {
         IFileManager::Get().MakeDirectory(*Dir, true);
@@ -321,17 +426,20 @@ bool FApexWorldTourTest::RunTest(const FString&)
         const int32 SavedCamera = Car->CurrentCameraIndex();
         const bool bSavedAssist = Car->IsAssisted();
         if (SavedState == EApexPlayState::Garage) PC->StartDriving();
+        if (bRidgeProbe && SavedState == EApexPlayState::Paused) PC->ResumeDriving();
+        if (bRidgeProbe) PC->SetViewTarget(Car);
         PC->SetSmartDrive(false);
         Car->SetAssisted(false);
         const bool bRegionsOnly = FParse::Param(FCommandLine::Get(), TEXT("ApexRegionShotsOnly"));
-        const auto Shots = bSceneryProbe ? MakeArrayView(SceneryProbeShots) : MakeArrayView(WorldShots);
+        const auto Shots = bForest ? MakeArrayView(ForestSurvey) : bRidgeProbe ? MakeArrayView(RidgeProbeShots)
+            : bSceneryProbe ? MakeArrayView(SceneryProbeShots) : MakeArrayView(WorldShots);
         for (const FWorldShot& Shot : Shots)
         {
             if (bRegionsOnly && Shot.ExpectedRegion == INDEX_NONE) continue;
-            ADD_LATENT_AUTOMATION_COMMAND(FWorldShotCommand(this, PC, Road, Shot, Dir));
+            ADD_LATENT_AUTOMATION_COMMAND(FWorldShotCommand(this, PC, Road, Shot, Dir, bRidgeProbe));
         }
         ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([PCWeak = TWeakObjectPtr<AApexPlayerController>(PC), RoadWeak = TWeakObjectPtr<AApexRoad>(Road),
-            SavedState, SavedStation, SavedCamera, bSavedAssist]()
+            SavedState, SavedStation, SavedCamera, bSavedAssist, bRidgeProbe]()
         {
             if (AApexPlayerController* P = PCWeak.Get())
             {
@@ -343,6 +451,7 @@ bool FApexWorldTourTest::RunTest(const FString&)
                     if (AApexRoad* R = RoadWeak.Get()) R->Stream(SavedStation);
                 }
                 if (SavedState == EApexPlayState::Garage) P->EnterGarage(false);
+                if (bRidgeProbe && SavedState == EApexPlayState::Paused) P->PauseDriving();
             }
             return true;
         }));

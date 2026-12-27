@@ -94,14 +94,14 @@ const FStaticSite StaticSites[] = {
     { TEXT("DryStoneWall"), 1297.0, -11.4, 0.f, 1.0f, 18.f, 2.0f, 0.33f, 1050.f },
     { TEXT("DryStoneWall"), 1301.0, -11.4, 0.f, 1.0f, 18.f, 2.0f, 0.33f, 1050.f },
 
-    // ---- Group C: summit rest-area lawn below LmForestLodge (station 1608 m) ----
-    { TEXT("RouteMapBoard"), 1591.6, 15.3, 90.f, 1.0f, 5.f, 1.13f, 0.32f, 1050.f },
-    { TEXT("Bench"), 1594.6, 15.2, 180.f, 1.0f, 3.f, 0.90f, 0.32f, 1050.f },
-    { TEXT("PicnicTable"), 1597.2, 14.9, 15.f, 1.0f, 3.f, 0.90f, 0.81f, 1050.f },
-    { TEXT("FirewoodPile"), 1599.8, 15.1, 180.f, 1.0f, 4.f, 0.88f, 0.25f, 1050.f },
-    { TEXT("RopeBarrier"), 1595.0, 13.7, 0.f, 1.0f, 10.f, 1.57f, 0.09f, 1050.f },
-    { TEXT("RopeBarrier"), 1598.0, 13.7, 0.f, 1.0f, 10.f, 1.57f, 0.09f, 1050.f },
-    { TEXT("ViewingBinoculars"), 1589.4, 15.7, 0.f, 1.0f, 3.f, 0.30f, 0.30f, 1050.f },
+    // ---- Group C: summit rest-area lawn below LmForestLodge (station 1443 m) ----
+    { TEXT("RouteMapBoard"), 1426.6, 15.3, 90.f, 1.0f, 5.f, 1.13f, 0.32f, 1050.f },
+    { TEXT("Bench"), 1429.6, 15.2, 180.f, 1.0f, 3.f, 0.90f, 0.32f, 1050.f },
+    { TEXT("PicnicTable"), 1432.2, 14.9, 15.f, 1.0f, 3.f, 0.90f, 0.81f, 1050.f },
+    { TEXT("FirewoodPile"), 1434.8, 15.1, 180.f, 1.0f, 4.f, 0.88f, 0.25f, 1050.f },
+    { TEXT("RopeBarrier"), 1430.0, 13.7, 0.f, 1.0f, 10.f, 1.57f, 0.09f, 1050.f },
+    { TEXT("RopeBarrier"), 1433.0, 13.7, 0.f, 1.0f, 10.f, 1.57f, 0.09f, 1050.f },
+    { TEXT("ViewingBinoculars"), 1424.4, 15.7, 0.f, 1.0f, 3.f, 0.30f, 0.30f, 1050.f },
 
     // ---- Group D: Red Mesa desert outpost west verge (stations ~5.24-5.30 km) ----
     // Four 2 m barbed-wire fence bays along the left desert verge.
@@ -139,9 +139,9 @@ struct FAnchoredSite
 const FAnchoredSite AnchoredSites[] = {
     // Lantern string under the front upper eave on the right bay (matching the
     // bunting line on the left bay), clear of the porch roof so it reads from the road.
-    { TEXT("LanternString"), TEXT("LmForestLodge"), 1608.0, 19.8, 3.00, -3.90, 485.f, 0.f, 0.85f, 1050.f },
+    { TEXT("LanternString"), TEXT("LmForestLodge"), 1443.0, 19.8, 3.00, -3.90, 485.f, 0.f, 0.85f, 1050.f },
     // Festive bunting line under the front upper eave between two timber posts.
-    { TEXT("BuntingLine"), TEXT("LmForestLodge"), 1608.0, 19.8, -1.80, -3.95, 498.f, 0.f, 0.90f, 1050.f },
+    { TEXT("BuntingLine"), TEXT("LmForestLodge"), 1443.0, 19.8, -1.80, -3.95, 498.f, 0.f, 0.90f, 1050.f },
 };
 
 bool SameTransforms(const TArray<FTransform>& A, const TArray<FTransform>& B)

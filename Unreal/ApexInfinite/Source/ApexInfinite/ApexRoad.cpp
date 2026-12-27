@@ -244,7 +244,9 @@ double LakeMask(double SM, double LatM)
     if (LatM <= 18.0) return 0.0;
     const double W = LakeSurfaceWeight(SM);
     if (W <= 0.0) return 0.0;
-    return W * SmoothStep(18.0, 44.0, LatM) * (1.0 - SmoothStep(205.0, 250.0, LatM));
+    const double M = PositiveMod(SM, CycleLenM);
+    const double Reach = FMath::Lerp(86., 250., SmoothStep(2310., 2580., M));
+    return W * SmoothStep(18.0, 44.0, LatM) * (1.0 - SmoothStep(Reach*.82, Reach, LatM));
 }
 double MesaField(double S, double Lat, int32 SD)
 {
@@ -288,6 +290,72 @@ double MesaField(double S, double Lat, int32 SD)
 constexpr double WestPoolS = 5628., WestPoolLat = -32.;
 constexpr double EastPoolS = 6420., EastPoolLat = 33.;
 
+// The mountain is on the outside of the approach, then on the right
+// around the long traverse. The two switchbacks briefly reverse that side.
+double AkinaCutWeight(double SM, double Side)
+{
+    const double M = PositiveMod(SM, CycleLenM);
+    if (M >= 2600.) return 0.;
+    const double West = SmoothStep(0., 26., M) * (1. - SmoothStep(308., 367., M));
+    const double Back = SmoothStep(1680., 1718., M) * (1. - SmoothStep(1843., 1887., M));
+    const double Shore = SmoothStep(2210., 2320., M) * (1. - SmoothStep(2490., 2600., M));
+    if (Side < 0.) return West + Back + Shore;
+    // Flatten the tower, tea house, shrine and lodge terraces independently.
+    return SmoothStep(337., 412., M) * (1. - SmoothStep(2100., 2200., M)) * (1. - Back)
+        * SmoothStep(13., 32., FMath::Abs(M - 742.))
+        * SmoothStep(20., 49., FMath::Abs(M - 806.))
+        * SmoothStep(18., 48., FMath::Abs(M - 1112.))
+        * SmoothStep(34., 68., FMath::Abs(M - 1443.));
+}
+
+// Preserve a narrow view of the summit where the road doubles back across
+// the sightline. Limit only the raised bank, never cut through a road deck.
+double AkinaVistaRise(double M, double Lat, double Rise)
+{
+    if (Rise <= 0. || M > 1870.) return Rise;
+    static const FVector Views[] = {ApexPath::CenterAt(0.), ApexPath::CenterAt(57000.),
+        ApexPath::CenterAt(63000.), ApexPath::CenterAt(139000.)};
+    const FVector P = ApexPath::PointAt(M * 100., Lat * 100.);
+    for (const FVector& View : Views)
+    {
+        const FVector D = (P - View) * .01;
+        if (D.X < 0. || D.X >= 370.) continue;
+        const double Clear = FMath::Max(0., 1.4 + .082 * D.X - D.Z);
+        if (Rise <= Clear) continue;
+        const double Margin = FMath::Abs(D.Y - .23 * D.X) - D.X * .04;
+        Rise = FMath::Lerp(Clear, Rise, FMath::Max(SmoothStep(0., 12., Margin), SmoothStep(310., 370., D.X)));
+    }
+    return Rise;
+}
+
+// The 16.5 m shoulder ribbon and the coarser world grid use the same
+// profile. Leave the hard shoulder flat and push the trees above a pair
+// of offset rock shelves, with a lower wooded ravine on the open side.
+double AkinaBank(double M, double Lat, int32 SD)
+{
+    const double D = FMath::Abs(Lat);
+    if (D <= 9.5 || D >= 89. || M >= 2600.) return 0.;
+    const double Cut = AkinaCutWeight(M, Lat);
+    const double Taper = 1. - SmoothStep(59., 89., D);
+    if (Cut > 0.)
+    {
+        const double Rib = VNoise(M*.027, D*.038, SD+126);
+        const double Facet = VNoise(M*.096, D*.081, SD+127);
+        const double Toe = SmoothStep(10., 16.5, D) * (3.8 + 2.0*Facet);
+        const double Bench = SmoothStep(14. + 2.*Rib, 26., D) * (5.5 + 6.5*Rib);
+        const double Ridge = SmoothStep(23., 51., D) * (10. + 14.*Rib);
+        return AkinaVistaRise(M, Lat, (Toe + Bench + Ridge) * Cut * Taper);
+    }
+    // Keep the chapel yard, windpump, marshal booth and lake shore level.
+    double Valley = AkinaCutWeight(M, -Lat);
+    if (Lat > 0.) Valley *= SmoothStep(23., 54., FMath::Abs(M - 130.)) * (1. - SmoothStep(663., 726., M));
+    else Valley *= SmoothStep(18., 42., FMath::Abs(M - 560.)) * SmoothStep(16., 43., FMath::Abs(M - 902.)) * SmoothStep(20., 54., FMath::Abs(M - 1572.));
+    if (Valley <= 0.) return 0.;
+    const double Depth = 13. + 10.*VNoise(M*.011, D*.014, SD+128);
+    const double Drop = 3.8*SmoothStep(9.5, 17., D) + Depth*SmoothStep(14., 48., D);
+    return -Valley * Drop * Taper;
+}
+
 double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
 {
     const FZoneDef& Def = ZoneDefs[Zone];
@@ -301,8 +369,7 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
     // retain the steeper, carved mountain profile.
     const double Local=PositiveMod(S,CycleLenM);
     const double Basin=Def.bLake ? SmoothStep(1870.,2070.,Local)*(1.-SmoothStep(2950.,3150.,Local)) : 0.;
-    // The start is a valley floor. Keep the historic run-off profile
-    // and a level terrace for buildings until the climb into the hairpins.
+    // Broad base relief under the road cut, from foothills to summit.
     const double Climb = Zone == ApexRegions::Akina
         ? SmoothStep(825., 985., Local > CycleLenM * .5 ? Local - CycleLenM : Local) : 1.;
     const double Shoulder = h;
@@ -316,12 +383,12 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
         const double BroadH = Fbm(S * 0.0017 + 20.3, Lat * 0.0017 + 7.9, SD + 103, 2) - 0.38;
         h += Lead * 1.15 + Hill * (2.4 * Roll + 0.45 * Fine) + Broad * (15.0 * BroadH);
     }
-    if (Climb == 0.) return h;
     const double Valley = h;
-    if (Def.Biome == 1)
+    if (Def.Biome == 1 && Climb > 0.)
     {
         h = Shoulder;
-        const double Up = Side * double(Def.UpSide);
+        const double Up = Zone == ApexRegions::Akina
+            ? Side * (1. - 2. * AkinaCutWeight(Local, -1.)) : Side * double(Def.UpSide);
         if (Up > 0.0)
         {
             const double T = FMath::Max(0.0, d - 8.4);
@@ -365,6 +432,7 @@ double ZoneRel(int32 Zone, double S, double Lat, int32 SD)
         h=FMath::Lerp(h, .85*SmoothStep(9.,30.,d),Basin);
         if(Lat>18.) h=FMath::Lerp(h,-4.2-1.3*SmoothStep(44.,110.,Lat),LakeMask(S,Lat));
     }
+    if (Zone == ApexRegions::Akina) h += AkinaBank(Local, Lat, SD);
     return h;
 }
 
@@ -505,6 +573,13 @@ FLinearColor ZoneTerrainColor(int32 Zone, double S, double Lat, double HRel, dou
             ? LerpColor(Hex(0x563b28),Hex(0x45652e),SmoothStep(4.4,6.7,d+Jitter))
             : C.Shoulder;
         Out = LerpColor(Out, Shoulder, Sh * .94);
+    }
+    if (Zone == ApexRegions::Akina && d > 10. && d < 55. && HRel > .5)
+    {
+        // Veins of dark rock are most exposed at the toe of the cut.
+        const double Strata = VNoise(S*.055, HRel*.62 + Lat*.04, SD+253);
+        const double Rock = SmoothStep(.5, 3., HRel) * SmoothStep(.98, .72, NY) * (.52 + .46*Strata);
+        Out = LerpColor(Out, MulColor(C.Rock, .70 + .60*Strata), Rock);
     }
     // lake shore and bed
     if (Def.bLake && Lat > 18.0)
@@ -665,6 +740,11 @@ FLayerW ZoneLayerWeights(int32 Zone, double S, double Lat, double HRel, double N
             W.MixTo(W.Gr, (1.-SmoothStep(5.8,7.3,d)) * .55);
         }
     }
+    if (Zone == ApexRegions::Akina && d > 10. && d < 55. && HRel > .5)
+    {
+        const double Face = SmoothStep(.5, 3., HRel) * SmoothStep(.98, .72, NY);
+        W.MixTo(W.R, Face*.84);
+    }
     W.Normalize();
     // Leaf litter / forest duff overlay weight (stored in vertex colour alpha).
     {
@@ -678,6 +758,7 @@ FLayerW ZoneLayerWeights(int32 Zone, double S, double Lat, double HRel, double N
         const double Drift = (1.0 - SmoothStep(8.6, 13.8, d)) * SmoothStep(6.6, 8.4, d);
         Lt += Drift * ((Season == 2 ? 0.52 : 0.24) * (0.45 + 0.55 * VNoise(S * 0.13 + 2.1, Lat * 0.13 + 5.3, SD + 252)));
         Lt *= (1.0 - 0.85 * W.Sn) * (1.0 - 0.78 * W.Gr) * (1.0 - 0.72 * W.Sa * (Def.Biome == 2 ? 1.0 : 0.35));
+        if (Zone == ApexRegions::Akina) Lt *= 1. - .93 * W.R;
         W.Lt = FMath::Clamp(Lt, 0.0, 0.88);
     }
     return W;
@@ -808,11 +889,66 @@ constexpr double WorldTerrainShelfDropCm = 15.0;
 // Single-valued world-space terrain height field: nearest road branch supplies
 // elevation/biome, and cells near any road lane are lowered below the lowest
 // nearby road so the world grid can never poke through a driving lane.
+// A fixed massif in world space, shared by both legs of every switchback.
+// Overlapping spurs break up the silhouette without introducing tile seams.
+double AkinaMountain(double X, double Y, double GroundZ)
+{
+    static const FVector2D Step(ApexPath::CenterAt(ApexPath::CycleLengthCm) - ApexPath::CenterAt(0.));
+    FVector2D P = FVector2D(X, Y) - ApexPath::AkinaSummitCm;
+    P -= Step * FMath::RoundToDouble(FVector2D::DotProduct(P, Step) / Step.SizeSquared());
+    if (P.SizeSquared() >= 43000.*43000.) return GroundZ;
+    P *= .01;
+    const double Fade = 1. - SmoothStep(320., 430., P.Size());
+    const double U = P.X + 24. * (VNoise(P.X*.012, P.Y*.017, SeedInt+708) - .5);
+    const double V = P.Y + 31. * (VNoise(P.X*.015, P.Y*.01, SeedInt+709) - .5);
+    const auto Spur = [U,V](double CX, double CY, double RX, double RY, double Height)
+    {
+        const double R = FMath::Sqrt(FMath::Square((U-CX)/RX) + FMath::Square((V-CY)/RY));
+        return Height * FMath::Max(0., 1. - R);
+    };
+    const double Rock = (Fbm(U*.018, V*.018, SeedInt+710, 4) - .5) * 32.;
+    const double Top = FMath::Max(
+        FMath::Max(Spur(0., 0., 260., 286., 228.), Spur(70., -82., 221., 246., 193.)),
+        FMath::Max(Spur(-83., -30., 183., 170., 138.), Spur(35., 78., 172., 151., 112.)));
+    const double Crest = 100. * (Top + Rock * SmoothStep(0., 55., Top));
+    return FMath::Lerp(GroundZ, FMath::Max(GroundZ, Crest), Fade * SmoothStep(0., 18., Top));
+}
+
 double HinterlandZ(double X, double Y)
 {
     const double Hills=Fbm(X*.000033+4.1,Y*.000033-1.8,SeedInt+675,3);
     const double Ridges=VNoise(X*.000085+7.4,Y*.000085+2.9,SeedInt+676);
-    return 6200.*(Hills-.38)+950.*(Ridges-.5);
+    return AkinaMountain(X, Y, 6200.*(Hills-.38)+950.*(Ridges-.5));
+}
+
+// Between switchbacks, the nearest road jumps from one terrace to the
+// other. Fit one hillside to all nearby road samples, with each terrace
+// falling away from the summit. Coordinates and distances here are metres.
+double PassSlope(double X, double Y, double OriginS, double Background)
+{
+    struct FAnchor { FVector Point; double Radius; };
+    static const auto Anchors = []
+    {
+        TArray<FAnchor> Result;
+        for (int32 M = -100; M <= 2700; M += 10)
+        {
+            const FVector P = ApexPath::CenterAt(M * 100.) * .01;
+            Result.Add({P, (FVector2D(P) - ApexPath::AkinaSummitCm*.01).Size()});
+        }
+        return Result;
+    }();
+    const FVector P = (FVector(X, Y, 0.) - ApexPath::CenterAt(OriginS)) * .01;
+    const double R = (FVector2D(P)-ApexPath::AkinaSummitCm*.01).Size();
+    double Weight=0., Height=0.;
+    for (const auto& A : Anchors)
+    {
+        const double D2=FVector::DistSquared2D(P,A.Point);
+        if (D2>=145.*145.) continue;
+        const double W=FMath::Square((145.*145.-D2)/(D2+175.));
+        Height+=W*(A.Point.Z + .54*(A.Radius-R));
+        Weight+=W;
+    }
+    return Weight>0. ? Height*100./Weight : Background;
 }
 
 double BlendLandscape(double X,double Y,const FApexRoadNearest& Hit,double Relief,double MinNearZ,bool bNear)
@@ -821,8 +957,39 @@ double BlendLandscape(double X,double Y,const FApexRoadNearest& Hit,double Relie
     // Two equally close road legs can have different elevations and biomes.
     // Blend onto a single world-space height field before reaching the skyline.
     const double Lake=LakeMask(Hit.Station*.01,Hit.Lateral*.01);
+    const double M = PositiveMod(Hit.Station * .01, CycleLenM);
     const double Blend=SmoothStep(2400.,9200.,Hit.Distance)*(1.-Lake);
     double Z = Blend > 0.0 ? FMath::Lerp(LocalZ, HinterlandZ(X,Y), Blend) : LocalZ;
+    const double Fit = SmoothStep(310.,480.,M) * (1.-SmoothStep(2070.,2290.,M))
+        * SmoothStep(1240.,2470.,Hit.Distance) * (1.-SmoothStep(4650.,12600.,Hit.Distance)) * (1.-Lake);
+    if (Fit>0.)
+    {
+        const double Slope = PassSlope(X,Y,Hit.Station - M*100.,Z);
+        const double Ledge = 235.*(VNoise(X*.0005,Y*.0005,SeedInt+718)-.5);
+        Z = FMath::Lerp(Z, Slope+Ledge, Fit);
+    }
+    // Cut level pads in the hillside, outside the drivable shoulder. Use
+    // the actual building axes so the inner side of a bend is not pinched.
+    if (M < 2600. && Hit.Distance > 1000. && Hit.Distance < 5000.)
+    {
+        struct FPad { double Station, Lateral, HalfLength, HalfWidth; };
+        static constexpr FPad Pads[] = {
+            {130., 23.5, 16., 10.}, {560., -18.8, 10., 7.}, {742., 22.5, 7., 7.},
+            {806., 18.8, 10., 7.}, {1112., 18.2, 8., 6.}, {1572., -18.5, 10., 7.},
+            {1443., 19.8, 15., 8.}, {2380., -23.5, 16., 10.}
+        };
+        for (const auto& Pad : Pads)
+        {
+            if (FMath::Abs(M-Pad.Station) > 65.) continue;
+            const FApexRoadFrame Frame = ApexPath::FrameAt(Hit.Station + (Pad.Station-M)*100.);
+            const FVector D = (FVector(X,Y,0.) - Frame.Center) * .01;
+            const double U = FMath::Abs(D.X*Frame.Right.Y - D.Y*Frame.Right.X);
+            const double V = FMath::Abs((D | Frame.Right) - Pad.Lateral);
+            const double Mask = SmoothStep(10., 16., Hit.Distance*.01)
+                * (1.-SmoothStep(0., 12., FMath::Max(U-Pad.HalfLength, V-Pad.HalfWidth)));
+            Z = FMath::Lerp(Z, Frame.Center.Z - 12., Mask);
+        }
+    }
     if(bNear)
     {
         const double Shelf=1.-SmoothStep(WorldTerrainLowRadiusCm,WorldTerrainFadeCm,Hit.Distance);
@@ -853,7 +1020,9 @@ FWorldVertex SampleWorldTerrain(double X, double Y, double HintS, int32 Season)
     const double LatM = Hit.Lateral * 0.01;
     const FBlend Blend = ApexRegions::BlendAt(Hit.Station);
     const double HRel = RelHeight(SM, LatM, Season, Blend);
-    return {FVector(X, Y, BlendLandscape(X,Y,Hit,HRel,MinNearZ,bNear)), SM, LatM, HRel, Hit.RoadZ - 120.0, true, Blend};
+    const double Z = BlendLandscape(X,Y,Hit,HRel,MinNearZ,bNear);
+    const double Relief = FMath::Lerp(HRel, (Z-Hit.RoadZ)*.01, Blend.Weight(ApexRegions::Akina));
+    return {FVector(X, Y, Z), SM, LatM, Relief, Hit.RoadZ - 120.0, true, Blend};
 }
 
 double WorldTerrainHeight(double X, double Y, double HintS, int32 Season)
@@ -974,7 +1143,8 @@ struct FStrip
 
 namespace RoadSection
 {
-enum { Asphalt, Shoulder, Paint, Detail, Rail, Sign, Wetland };
+enum { Asphalt, Shoulder, Paint, Detail, Rail, Sign, Wetland, Retaining };
+static_assert(Retaining == AApexRoad::RetainingSection);
 }
 
 namespace PropSlot
@@ -1119,8 +1289,11 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
                 float(FMath::Clamp(Wear + Dust * 0.38, 0.55, 1.0)),
                 1.f);
             const FVector P = Rows[r].Frame.Point(Lat * 100.0);
+            // Denser snow on the verge, a darker packed driving corridor.
+            // Reuse the existing snow blend, with no extra layer or draw call.
+            const double Packed=FMath::Lerp(.71,1.,SmoothStep(3.3,5.6,FMath::Abs(Lat)));
             Asphalt.AddVertexEx(P,N,FVector2D((Lat+5.8)/4.8, S/480. - BaseV),Col,
-                FVector2D(SnowWeight,MudWeight), Phase,
+                FVector2D(SnowWeight*Packed,MudWeight), Phase,
                 FVector2D(Rows[r].Blend.Weight(ApexRegions::Akina), (S-StartS)*.01));
         }
     }
@@ -1183,7 +1356,10 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
     for(double S=StartS; S<EndS-.5; S+=1000.)
     {
         if(ApexRegions::Index(S)==ApexRegions::Akina || ApexRegions::Weight(ApexRegions::Rainforest,S)>.22) continue;
-        AddSegments(Paint,S+250.,S+720.,3,-7.,7.,2.,Centre);
+        const double Snow=ApexRegions::Weight(ApexRegions::Snow,S+500.);
+        const double HalfStripe=7.+4.*Snow;
+        AddSegments(Paint,S+250.,S+720.+140.*Snow,3,-HalfStripe,HalfStripe,2.,
+            LerpColor(Centre,Hex(0xffac24),Snow));
     }
 
     // Asphalt surface details: dark repair patches, transverse tar seams and
@@ -1316,7 +1492,60 @@ void BuildWetland(FStrip& WaterStrip, double Start, double End)
     }
 }
 
-void BuildTerrainSide(FStrip& Terrain, const TArray<FRoadRow>& Rows, bool bRight, int32 Season)
+// Build against the final carved ribbon, so the wall always runs into the
+// bank, even with another switchback or the summit sightline just behind it.
+void BuildRetainingWall(FStrip& Wall, const TArray<FRoadRow>& Rows, const FVector* Pos, bool bRight)
+{
+    constexpr int32 Cols = UE_ARRAY_COUNT(ShoulderDistancesM);
+    static_assert(ShoulderDistancesM[6] == 11. && ShoulderDistancesM[9] == 15.5);
+    struct FProfile { FVector Foot, Lip, Bank; double U, Rise; };
+    const auto Sample = [&](int32 R)
+    {
+        const double M = PositiveMod(Rows[R].Station * .01, CycleLenM);
+        const double Side = bRight ? 1. : -1.;
+        double Rise = 0.;
+        if (M < 2600. && AkinaCutWeight(M, Side) > .65)
+        {
+            constexpr double Spans[][2] = {{30.,106.},{183.,331.},{398.,473.},{858.,965.},
+                {1170.,1280.},{1352.,1484.},{1690.,1810.},{2030.,2150.},{2300.,2430.}};
+            for (const auto& Span : Spans)
+                if (M >= Span[0] && M <= Span[1])
+                {
+                    Rise = 305. * SmoothStep(0., 14., FMath::Min(M-Span[0], Span[1]-M));
+                    break;
+                }
+        }
+        const FVector& Toe = Pos[R*Cols + (bRight ? 6 : Cols-1-6)];
+        FVector Bank = Pos[R*Cols + (bRight ? 9 : Cols-1-9)];
+        Rise = FMath::Clamp(Bank.Z - Toe.Z - 24., 0., Rise);
+        FVector Lip = Toe + (Bank-Toe).GetSafeNormal2D() * (Rise*.27);
+        Bank.Z = Lip.Z = Toe.Z + Rise - 6.;
+        return FProfile{Toe - FVector(0,0,64.), Lip, Bank, Side*Rows[R].Station/320., Rise};
+    };
+    FProfile Prev = Sample(0);
+    for (int32 R=1; R<Rows.Num(); ++R)
+    {
+        const FProfile Next = Sample(R);
+        if (FMath::Max(Prev.Rise, Next.Rise) > 0.)
+        {
+            const auto& A = bRight ? Prev : Next;
+            const auto& B = bRight ? Next : Prev;
+            const FVector Along = B.Foot-A.Foot;
+            const FVector Normal = FVector::CrossProduct(Along,A.Lip-A.Foot).GetSafeNormal();
+            const FLinearColor Tint = FLinearColor::White;
+            // The collision collector consumes each face and cap as a pair.
+            Wall.AddQuadManual(A.Foot,B.Foot,B.Lip,A.Lip,Normal,
+                {A.U,1.},{B.U,1.},{B.U,1.-(58.+B.Rise)/320.},{A.U,1.-(58.+A.Rise)/320.},Tint);
+            Wall.AddQuadManual(A.Lip,B.Lip,B.Bank,A.Bank,FVector::UpVector,
+                {A.U,0.},{B.U,0.},{B.U,-1.4},{A.U,-1.4},Tint);
+            const FProcMeshTangent Tangent(Along.GetSafeNormal(),true);
+            for(int32 I=0; I<8; ++I) Wall.Tangents.Add(Tangent);
+        }
+        Prev = Next;
+    }
+}
+
+void BuildTerrainSide(FStrip& Terrain, FStrip& Wall, const TArray<FRoadRow>& Rows, bool bRight, int32 Season)
 {
     // Safe road-relative ribbon only (16.5 m): min curve radius is 22 m and the
     // tightest folded centerlines are 44 m apart, so these ribbons never fold
@@ -1387,6 +1616,7 @@ void BuildTerrainSide(FStrip& Terrain, const TArray<FRoadRow>& Rows, bool bRight
         }
     }
     Terrain.AddGridIndices(RowCount, Cols);
+    if (RowCount > 1) BuildRetainingWall(Wall, Rows, Pos, bRight);
 }
 
 void BuildWorldTerrainTile(FStrip& Terrain, FStrip& WaterStrip, int32 TileX, int32 TileY, int32 Season, double HintS)
@@ -1734,10 +1964,10 @@ const FSite Sites[] = {
     // Torii gate spanning the road right before the guardrails begin.
     {Torii, 1005.6, 0.0, 0.0, 1.06, -10.0, EFacing::Fixed, EFit::RoadLevel, 2.2, 10.0},
     {Shrine, 1112.0, 18.2, 0.0, 1.12, 6.0, EFacing::Road, EFit::Average, 5.2, 4.2},
-    // Summit rest lodge on the straight between the two 120-degree bends.
-    {ForestLodge, 1608.0, 19.8, 0.0, 1.0, 240.0, EFacing::Road, EFit::Average, 22.0, 10.0},
+    // Rest lodge on the eastern shoulder above the two switchbacks.
+    {ForestLodge, 1443.0, 19.8, 0.0, 1.0, 16.0, EFacing::Road, EFit::Average, 22.0, 10.0},
     // Hairpin theatre: numbered board + convex mirror on the outside, marshal post inside.
-    // Curve spans (with transition ramps): 1030-1090, 1160-1221, 1320-1389, 1489-1558, 1658-1736, 1826-1904.
+    // Curve spans (with transition ramps): 263-472, 1030-1090, 1160-1221, 1320-1389, 1658-1736, 1826-1904.
     {HairpinBoard, 1018.5, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {Mirror, 1024.5, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {MarshalPost, 1038.0, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
@@ -1747,9 +1977,9 @@ const FSite Sites[] = {
     {HairpinBoard, 1309.0, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {Mirror, 1315.0, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {MarshalPost, 1328.5, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
-    {HairpinBoard, 1477.7, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
-    {Mirror, 1483.7, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
-    {MarshalPost, 1497.2, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
+    {HairpinBoard, 251.8, 9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {Mirror, 257.8, 9.8, 8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
+    {MarshalPost, 271.3, -11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
     {HairpinBoard, 1646.3, -9.8, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {Mirror, 1652.3, -9.8, -8.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 1.4, 1.4},
     {MarshalPost, 1665.8, 11.4, 0.0, 1.0, 0.0, EFacing::Fixed, EFit::Average, 3.2, 3.2},
@@ -1857,7 +2087,7 @@ struct FPoleLine
     double LateralM;
 };
 const FPoleLine PoleLines[] = {
-    {756.0, 996.0, -9.4},   // blossom-plains straight leading to the toll stop
+    {756.0, 996.0, -9.4},   // paired sweeps by the toll stop
     {6790.0, 6994.0, 9.7},  // maple-plains lane after the last bend
 };
 constexpr double PoleSpacingM = 12.0;
@@ -1970,15 +2200,34 @@ void CollectInstances(double WindowStart, double WindowEnd, int32 Season, TArray
         }
         for (const FPoleLine& Line : PoleLines)
         {
+            // The pole and three 12 m spans share a mesh. Anchor its central
+            // conductor to the next pole even on the inside of a curve.
+            constexpr double WireHeightCm = 780.0;
+            constexpr double WireLengthCm = 1200.0;
+            auto WireAnchor = [&](double Station)
+            {
+                FVector P = ApexPath::PointAt(Station, Line.LateralM * 100.0);
+                P.Z = SceneryGroundZWorld(P, Station, Season) + WireHeightCm;
+                return P;
+            };
+            FVector Anchor;
+            bool bFirst = true;
             for (double M = Line.StartM; M <= Line.EndM + 1e-6; M += PoleSpacingM)
             {
                 const double S = Offset + M * 100.0;
                 if (S < WindowStart - 2500.0 || S > WindowEnd + 2500.0) continue;
-                const FApexRoadFrame Frame = ApexPath::FrameAt(S);
-                const FVector P = Frame.Point(Line.LateralM * 100.0);
-                const double Z = SceneryGroundZWorld(P, S, Season);
-                const double Yaw = ApexPath::HeadingDeg(S);
-                OutByKind[UtilityPole].Add(FTransform(FRotator(0.0, Yaw, 0.0), FVector(P.X, P.Y, Z), FVector(1.0)));
+                if (bFirst)
+                {
+                    Anchor = WireAnchor(S);
+                    bFirst = false;
+                }
+                const FVector NextAnchor = WireAnchor(S + PoleSpacingM * 100.0);
+                const FVector Span = NextAnchor - Anchor;
+                const FQuat Rotation = Span.Rotation().Quaternion();
+                const FVector Base = Anchor - Rotation.GetUpVector() * WireHeightCm;
+                const FVector Scale(Span.Size() / WireLengthCm, 1.0, 1.0);
+                OutByKind[UtilityPole].Emplace(Rotation, Base, Scale);
+                Anchor = NextAnchor;
             }
         }
     }
@@ -2125,12 +2374,20 @@ void BuildProps(double StartS, double EndS, int32 Season,
     };
     // Beyond the shoulder strip steep terrain is drawn as 7m triangles.
     // Seat trunks on that surface, not on the unmeshed height function.
-    const auto BedTrunk = [GroundSeason,CycleStart](FVector& P, double S, double Lat, double Scale)
+    const auto BedTrunk = [GroundSeason](FVector& P, double S, double Lat, double Scale)
     {
-        if (FMath::Abs(Lat) > 15.5 && S - CycleStart > 81000.)
+        if (FMath::Abs(Lat) > 15.5)
             P.Z = WorldTerrainTriangleZ(P, S, GroundSeason) - 72. * Scale;
         else
             P.Z -= 36. * Scale;
+    };
+    // Reserve the stone cut toe, and leave the near half of the ravine
+    // clear of tall crowns. The opposite ridge keeps its forest canopy.
+    const auto ClearBank = [](double SM, double Lat)
+    {
+        const double D = FMath::Abs(Lat);
+        return (D < 15. && AkinaCutWeight(SM, Lat) > .12) ||
+               (D < 55. && ApexAkinaFoliage::ValleyWindow(PositiveMod(SM, CycleLenM), Lat));
     };
     const int32 C0 = FMath::FloorToInt(StartS / PropChunkCm);
     const int32 C1 = FMath::FloorToInt((EndS - 0.5) / PropChunkCm);
@@ -2184,6 +2441,7 @@ void BuildProps(double StartS, double EndS, int32 Season,
                     const double SM = Station * 0.01;
                     const int32 Z = ZoneForPoint(SM, LatM);
                     if (Z < 0 || ZoneDefs[Z].Biome == 2) continue;
+                    if (Z == ApexRegions::Akina && ClearBank(SM, LatM)) continue;
                     FVector P;
                     const double Slope = (FMath::Abs(LatM) <= 16.0) ? SlopeAt(Station, LatM) : 0.0;
                     if (Slope > 0.95) continue;
@@ -2238,7 +2496,8 @@ void BuildProps(double StartS, double EndS, int32 Season,
                     const bool bArcade = Grove == EGrove::Arcade;
                     const bool bCherry = Grove != EGrove::Maple;
                     if (!bCherry && (Rng.Next() > .17 || Side > 0)) continue;
-                    const double LatM = Side * (!bCherry ? Rng.Range(9.4,12.4) : bOpening ? Rng.Range(12.4,14.5)
+                    const bool bVillage = bOpening && M >= 550. && M < 690.;
+                    const double LatM = Side * (!bCherry ? Rng.Range(9.4,12.4) : bVillage ? Rng.Range(12.4,14.5)
                         : InnerTree + (bArcade ? Rng.Range(.0,.65) : Rng.Range(.15,1.05)));
                     const double Height = bArcade ? Rng.Range(1.04,1.22) : Rng.Range(bCherry && !bOpening ? .94 : .84,1.1);
                     const double Spread = bArcade ? Rng.Range(1.06,1.20) : Height;
@@ -2339,18 +2598,19 @@ void BuildProps(double StartS, double EndS, int32 Season,
         {
             Scatter(36,4304,13.8,1.25,34.,[&](FApexRng& Rng,double S,double Lat)
             {
+                if (ClearBank(S*.01, Lat)) return;
                 FVector P;
                 if (!Place(S,Lat,4.,P)) return;
+                BedTrunk(P,S,Lat,.65);
                 const double Scale = Rng.Range(.70,1.12);
                 const double Yaw = Rng.Next() * 360.;
                 if (Rng.Next() < .28 || MasksSummit(P,690.*Scale,1180.*Scale))
                 {
-                    P.Z -= 18.;
                     Batches[PropSlot::Bush].Add(FTransform(FRotator(0.,Yaw,0.),P,FVector(2.4*Scale,2.*Scale,1.22*Scale)),
                         FLinearColor(.94f,.94f,.67f));
                     return;
                 }
-                P.Z -= 61. * Scale;
+                P.Z -= 24. * Scale;
                 const bool bMaple = Rng.Next() < .48;
                 Batches[bMaple ? PropSlot::BroadleafB : PropSlot::Broadleaf].Add(
                     FTransform(FRotator(0.,Yaw,0.),P,FVector(Scale)),
@@ -2458,15 +2718,19 @@ void BuildProps(double StartS, double EndS, int32 Season,
             const bool bRockWall=Region==ApexRegions::Akina;
             Scatter(bRockWall ? 10 : 22,4903,14.,1.4, bRockWall ? 24. : 78.,[&](FApexRng& Rng,double S,double Lat)
             {
-                // The photographed cut face needs a bank behind it. On the
-                // flat approach it stands alone like a rectangular billboard.
-                if (bRockWall && (S-CycleStart < 98500. || Lat<0. || LakeSurfaceWeight(S*.01)>.02)) return;
+                // Embed rock only in established cuts, behind the stone toe.
+                if (bRockWall && (AkinaCutWeight(S*.01,Lat)<.78 || FMath::Abs(Lat)<18.)) return;
                 const double H=bRockWall ? Rng.Range(6.,12.) : Rng.Range(1.1,6.);
                 FVector P;
                 if(!Place(S,Lat,H*(bRockWall?54.:32.),P)) return;
+                if (bRockWall)
+                {
+                    P.Z = WorldTerrainTriangleZ(P, S, GroundSeason) - H*54.;
+                    if (MasksSummit(P, H*88., H*120.)) return;
+                }
                 FApexRoadNearest Near;
                 if(ApexPath::NearestRoad(P,S,Near) && Near.Distance<820.+H*86.) return;
-                const double Yaw=ApexPath::HeadingDeg(S)+Rng.Range(-15.,15.)+(bRockWall?0.:Rng.Next()*360.);
+                const double Yaw=ApexPath::HeadingDeg(S)+Rng.Range(-15.,15.)+(bRockWall?(Lat<0.?180.:0.):Rng.Next()*360.);
                 Batches[bRockWall ? PropSlot::RockFace : PropSlot::Outcrop].Add(
                     FTransform(FRotator(0,Yaw,0),P,FVector(H)),bRockWall ? FLinearColor(.78f,.81f,.77f) : FLinearColor(1.f,.61f,.32f));
             });
@@ -2482,6 +2746,7 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 const double Jit = 0.85 + Rng.Next() * 0.26;
                 const int32 Z = ZoneForPoint(Station * 0.01, LatM);
                 if (Z < 0 || ZoneDefs[Z].Biome != 1) return;
+                if (Z==ApexRegions::Akina && ClearBank(Station*.01,LatM)) return;
                 const double Slope = (FMath::Abs(LatM) <= 16.0) ? SlopeAt(Station, LatM) : 0.0;
                 if (Slope > 1.00) return;
                 FVector P;
@@ -2532,8 +2797,11 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 const double TiltZ = Rng.Range(-12.0, 12.0);
                 const int32 Z = ZoneForPoint(Station * 0.01, LatM);
                 if (Z < 0) return;
+                if (Z==ApexRegions::Akina && ClearBank(Station*.01,LatM)) return;
                 FVector P;
                 if (!Place(Station, LatM, (Slot == PropSlot::Rock ? 15.0 : 5.0) * Base, P)) return;
+                if (Z==ApexRegions::Akina && FMath::Abs(LatM)>15.5)
+                    P.Z=WorldTerrainTriangleZ(P,Station,GroundSeason)-(Slot==PropSlot::Rock ? 15. : 5.)*Base;
                 const FLook& C = LookAt(PaletteIndex(Z));
                 Batches[Slot].Add(FTransform(FRotator(TiltX, FMath::RadiansToDegrees(Rot), TiltZ), P, FVector(Sx, Sy, Sz)), TintFromHue(C.Rock, Jit, 0.55));
             });
@@ -2823,9 +3091,23 @@ double AApexRoad::GroundAt(double S, double Lat, int32 InSeason)
 
 double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
 {
-    const double S = StationAt(Point, StationHint);
-    const FVector Delta = Point - ApexPath::CenterAt(S);
-    const double Distance = Delta.Size2D();
+    double S = StationAt(Point, StationHint);
+    FVector Delta = Point - ApexPath::CenterAt(S);
+    double Distance = Delta.Size2D();
+    // StationAt keeps driving progress on one leg of a hairpin. Beyond that
+    // leg's shoulder the tyres can already be on the opposite leg's ribbon,
+    // above the recessed world grid. Only change the ground sample, not progress.
+    constexpr double RibbonQueryCm = NearRibbonRadiusCm + 30.;
+    if (Distance > RibbonQueryCm)
+    {
+        FApexRoadNearest Hit;
+        if (ApexPath::NearestRoad(Point, S, Hit) && Hit.Distance <= RibbonQueryCm)
+        {
+            S = Hit.Station;
+            Delta = Point - Hit.Center;
+            Distance = Hit.Distance;
+        }
+    }
     const double HalfWidth=ApexRegions::HalfWidthCm(S);
     if (Distance < HalfWidth-15.) return ApexPath::ElevationAt(S);
 
@@ -2847,7 +3129,7 @@ double AApexRoad::WheelGroundZ(const FVector& Point, double StationHint) const
         Z=Vert[A].Position.Z*(1.-FMath::Max(U,V))+Vert[A+Stride+1].Position.Z*FMath::Min(U,V)
             +Vert[A+(U>V?1:Stride)].Position.Z*FMath::Abs(U-V);
     }
-    if (Distance <= 1680.)
+    if (Distance <= RibbonQueryCm)
     {
         // Sample the actual shoulder triangles, including overlaps at the world-grid seam.
         for (const auto& Tile : Tiles)
@@ -3257,6 +3539,8 @@ void AApexRoad::RebuildWorld(int32 NewCell)
     SkyLightComp->SetRelativeLocation(HorizonPoint + FVector(0,0,250.));
     if(!Tiles.Num())
     {
+        UMaterialInterface* Stone = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/World/Chapel/Materials/M_ChapelStone.M_ChapelStone"));
         Tiles.SetNum(Count);
         for(int32 I=0;I<Count;++I)
         {
@@ -3280,6 +3564,7 @@ void AApexRoad::RebuildWorld(int32 NewCell)
             Tile.Ground->SetMaterial(RoadSection::Rail, RailMaterial);
             Tile.Ground->SetMaterial(RoadSection::Sign, SignMaterial);
             Tile.Ground->SetMaterial(RoadSection::Wetland, WaterMaterial);
+            Tile.Ground->SetMaterial(RoadSection::Retaining, Stone);
             for (const auto& Template : PropTemplates)
             {
                 auto* Comp = Template.Get();
@@ -3326,12 +3611,13 @@ void AApexRoad::RebuildWorld(int32 NewCell)
             Rail.Commit(Tile.Ground, RoadSection::Rail);
             Sign.Commit(Tile.Ground, RoadSection::Sign);
         }
-        FStrip Marsh, Terrain;
+        FStrip Marsh, Terrain, Wall;
         BuildWetland(Marsh,Start,End);
         Marsh.Commit(Tile.Ground, RoadSection::Wetland);
-        BuildTerrainSide(Terrain, Rows, false, Season);
-        BuildTerrainSide(Terrain, Rows, true, Season);
+        BuildTerrainSide(Terrain, Wall, Rows, false, Season);
+        BuildTerrainSide(Terrain, Wall, Rows, true, Season);
         Terrain.Commit(Tile.Ground, RoadSection::Shoulder);
+        Wall.Commit(Tile.Ground, RoadSection::Retaining);
         BuildProps(Start, End, Climate[ApexRegions::Index((Start+End)*.5)], Tile.Props, Rows);
         for (int32 Slot : {PropSlot::Grass,PropSlot::GrassB,PropSlot::Flower,PropSlot::FlowerB,
             PropSlot::Fern,PropSlot::Bush,PropSlot::Calathea,PropSlot::Anthurium})

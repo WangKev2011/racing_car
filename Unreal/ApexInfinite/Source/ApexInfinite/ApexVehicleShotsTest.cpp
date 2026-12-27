@@ -35,6 +35,7 @@ const FVehicleShotView ShowroomViews[] = {
 
 // Optional showroom/wheel/cockpit capture used for vehicle visual QA:
 // -ExecCmds="Automation RunTests ApexInfinite.Vehicle.Shots" -ApexCaptureDir=<dir>
+// Add -ApexShotCar=legacy -ApexViewProbe to inspect only its four driving views.
 class FApexVehicleShotSequence : public IAutomationLatentCommand
 {
 public:
@@ -80,6 +81,18 @@ public:
                     return true;
                 }
                 EndIndex = CarIndex + 1;
+            }
+            if (FParse::Param(FCommandLine::Get(), TEXT("ApexViewProbe")))
+            {
+                PC->SetVehiclePreview(false);
+                PC->SelectCar(CarIndex);
+                PC->StartDriving();
+                Car->ResetAtStation(0.);
+                PC->SetSmartDrive(true);
+                PC->SetCameraView(0);
+                Stage = 11;
+                WaitUntil = Now + 1.2;
+                return false;
             }
             Car->SelectCar(CarIndex);
             PC->SetShowcasePoseOverride(true, ShowroomViews[0].Offset, ShowroomViews[0].Target, ShowroomViews[0].Fov);
@@ -166,6 +179,39 @@ public:
             WaitUntil = Now + 0.5;
             return false;
         case 10:
+            PC->SelectCar(0);
+            return true;
+        case 11:
+        {
+            static const TCHAR* Views[] = { TEXT("chase"), TEXT("cockpit"), TEXT("hood"), TEXT("aerial") };
+            Test->TestEqual(TEXT("Selected vehicle is driving"), Car->CurrentCarIndex(), CarIndex);
+            Test->TestEqual(TEXT("Driving camera selected"), Car->CurrentCameraIndex(), ViewIndex);
+            if (CarIndex == 1 && ViewIndex == 2)
+            {
+                FVector Eye;
+                FRotator Rotation;
+                PC->GetPlayerViewPoint(Eye, Rotation);
+                const FVector Local = Car->GetActorTransform().InverseTransformPosition(Eye);
+                // The source V12 shell reaches 97.13 cm at the canopy crown.
+                Test->TestTrue(TEXT("V12 hood view clears the canopy"), Local.Z > 97.13 && Local.X > 0.);
+            }
+            const FString Name = FString::Printf(TEXT("vehicle-%s-%s.png"), ApexTune::CarKey(CarIndex), Views[ViewIndex]);
+            FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir, Name), true, false);
+            Stage = 12;
+            WaitUntil = Now + .2;
+            return false;
+        }
+        case 12:
+            if (++ViewIndex < 4)
+            {
+                PC->SetCameraView(ViewIndex);
+                Stage = 11;
+                WaitUntil = Now + .45;
+                return false;
+            }
+            PC->SetSmartDrive(false);
+            PC->SetCameraView(0);
+            PC->EnterGarage(false);
             PC->SelectCar(0);
             return true;
         default:

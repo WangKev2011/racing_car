@@ -92,6 +92,22 @@ void Collect(AApexRoad& Road)
     TInlineComponentArray<UProceduralMeshComponent*> Components(&Road);
     for(auto* Component:Components)
     {
+        if (const auto* Wall=Component->GetProcMeshSection(AApexRoad::RetainingSection);
+            Wall && Wall->bSectionVisible)
+        {
+            const auto& Face=Wall->ProcVertexBuffer;
+            // Each segment is a front quad followed by its cap.
+            for(int32 I=0; I+7<Face.Num(); I+=8)
+            {
+                const FVector& A=Face[I].Position;
+                const FVector& B=Face[I+1].Position;
+                const double H=FMath::Max(Face[I+2].Position.Z-B.Z,Face[I+3].Position.Z-A.Z);
+                if(H<105.) continue;
+                const double HalfLength=FVector::Dist2D(A,B)*.5;
+                const FTransform Frame((B-A).GetSafeNormal2D().Rotation(),(A+B)*.5);
+                Add(Frame*Component->GetComponentTransform(),{-HalfLength,HalfLength,-12.,12.,-80.,H});
+            }
+        }
         const auto* Section=Component->GetProcMeshSection(SignSection);
         if(!Section || !Section->bSectionVisible) continue;
         const auto& V=Section->ProcVertexBuffer;

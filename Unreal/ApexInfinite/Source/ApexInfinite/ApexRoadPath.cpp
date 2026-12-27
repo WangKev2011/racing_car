@@ -22,7 +22,7 @@ struct FCurvKey
 
 struct FPathCmd
 {
-    int32 Type; // 0 straight (Length), 1 turn (AngleDeg, Radius, Transition)
+    int32 Type; // 0 straight (Length), 1 turn (AngleDeg, Radius, Transition), 2 straight to local station
     double A;
     double B;
     double C;
@@ -38,22 +38,26 @@ struct FRailSpan
 const TArray<TArray<FPathCmd>>& ZoneCommands()
 {
     static const TArray<TArray<FPathCmd>> Zones = {
-        // 0 spring blossom plains (gentle sweeps)
+        // Approach the west shoulder, then follow the northern shelf.
+        // Type 2 pins the village straight and the two 52-degree sweeps.
         {
-            {0, 5000, 0, 0}, {1, 30, 7000, 1100}, {0, 10000, 0, 0}, {1, -30, 7000, 1100},
-            {0, 8000, 0, 0}, {1, -25, 6000, 1000}, {0, 9000, 0, 0}, {1, 25, 6000, 1000},
-            {0, 10000, 0, 0}, {1, 20, 8500, 1100}, {0, 8000, 0, 0}, {1, -20, 8500, 1100},
+            {0, 5000, 0, 0}, {1, 30, 7000, 1100}, {0, 1200, 0, 0}, {1, 17, 8000, 1000},
+            {0, 850, 0, 0}, {1, -17, 8000, 1000}, {2, 19765.19, 0, 0}, {1, -30, 7000, 1100},
+            {0, 1800, 0, 0}, {1, -151, 7400, 1400}, {2, 59900, 0, 0}, {1, 96, 8300, 1400},
+            {2, 77300.49, 0, 0}, {1, 52, 9000, 1500}, {0, 1800, 0, 0}, {1, -52, 9000, 1500},
         },
-        // 1 spring emerald pass (true 90 / 120 / 180 switchbacks)
+        // Cross the high saddle, round the eastern spur and drop through
+        // the paired switchbacks. Retain the individual hairpin stations.
         {
             {0, 3000, 0, 0}, {1, 90, 3200, 1000}, {0, 7000, 0, 0}, {1, -90, 3200, 1000},
-            {0, 10000, 0, 0}, {1, 120, 2800, 1000}, {0, 10000, 0, 0}, {1, -120, 2800, 1000},
-            {0, 10000, 0, 0}, {1, 180, 2200, 900}, {0, 9000, 0, 0}, {1, -180, 2200, 900},
+            {0, 10000, 0, 0}, {1, 120, 2800, 1000}, {0, 10000, 0, 0}, {1, 13, 8000, 1400},
+            {2, 65781.7090649, 0, 0}, {1, 180, 2200, 900}, {0, 9000, 0, 0}, {1, -180, 2200, 900},
         },
-        // 2 spring lakeside
+        // Follow the south face down to the lake. The final left curve
+        // restores the original heading and station at the snowy approach.
         {
-            {0, 8000, 0, 0}, {1, -35, 7500, 1100}, {0, 12000, 0, 0}, {1, 35, 7500, 1100},
-            {0, 8000, 0, 0}, {1, 50, 6500, 1200}, {0, 16000, 0, 0}, {1, -50, 6500, 1200},
+            {0, 2400, 0, 0}, {1, 60, 16500, 1700}, {2, 35935, 0, 0},
+            {1, -88, 11200, 1600}, {2, 62235.298642, 0, 0}, {1, -50, 6500, 1200},
             {0, 10000, 0, 0}, {1, 25, 8000, 1100}, {0, 9000, 0, 0}, {1, -25, 8000, 1100},
         },
         // 3 summer golden fields
@@ -157,9 +161,11 @@ struct FApexPathState
             const double ZoneStart = S;
             for (const FPathCmd& Cmd : Zones[Z])
             {
-                if (Cmd.Type == 0)
+                if (Cmd.Type != 1)
                 {
-                    S += Cmd.A;
+                    const double End = Cmd.Type == 2 ? ZoneStart + Cmd.A : S + Cmd.A;
+                    check(End > S && End <= ZoneStart + ApexPath::ZoneLengthCm);
+                    S = End;
                     AddKey(S, 0.0);
                 }
                 else
@@ -292,15 +298,11 @@ struct FApexPathState
         double Z = 2700.0 * FMath::Sin(2.0 * PathPi * U / ApexPath::CycleLengthCm + 0.7)
             + 800.0 * FMath::Sin(4.0 * PathPi * U / ApexPath::CycleLengthCm + 2.1)
             + 220.0 * FMath::Sin(6.0 * PathPi * U / ApexPath::CycleLengthCm + 0.2);
-        for (const int32 Zone : {1, 4})
+        if (U > 4. * ApexPath::ZoneLengthCm && U < 5. * ApexPath::ZoneLengthCm)
         {
-            const double Local = U - double(Zone) * ApexPath::ZoneLengthCm;
-            if (Local > 0.0 && Local < ApexPath::ZoneLengthCm)
-            {
-                const double W = FMath::Sin(PathPi * Local / ApexPath::ZoneLengthCm);
-                // Longer climbs with a smaller crest and dip on the mountain pass.
-                Z += W * W * (1650.0 + 310.0 * FMath::Sin(4.0 * PathPi * Local / ApexPath::ZoneLengthCm));
-            }
+            const double Local = U - 4. * ApexPath::ZoneLengthCm;
+            const double W = FMath::Sin(PathPi * Local / ApexPath::ZoneLengthCm);
+            Z += W * W * (1650.0 + 310.0 * FMath::Sin(4.0 * PathPi * Local / ApexPath::ZoneLengthCm));
         }
         Z += 125.0 * FMath::Sin(48.0 * PathPi * U / ApexPath::CycleLengthCm);
         // The gravel stage is level. Ease the preceding approach to the same
@@ -308,15 +310,34 @@ struct FApexPathState
         static const double Datum = 2700.*FMath::Sin(.7)+800.*FMath::Sin(2.1)+220.*FMath::Sin(.2);
         const double Entry=ApexRegions::StartCm(ApexRegions::Rainforest);
         const double Relief=FMath::SmoothStep(0.,24000.,U)*(1.-FMath::SmoothStep(Entry-105000.,Entry,U));
+        if (U < 260000.)
+        {
+            // Integrated trapezoidal grade. Ease in and out of both slopes
+            // without a pitch step at the summit or the flat approach.
+            const auto Ramp = [](double M, double Length, double Ease)
+            {
+                const double Run = FMath::Clamp(M, 0., Length);
+                const double Tail = Length - Run;
+                const double Travel = Run < Ease ? .5 * Run * Run / Ease
+                    : Tail < Ease ? Length - Ease - .5 * Tail * Tail / Ease
+                    : Run - .5 * Ease;
+                return Travel / (Length - Ease);
+            };
+            const double M = U * .01;
+            const double Pass = Ramp(M, 1280., 155.) - Ramp(M - 1280., 990., 145.);
+            const double Lakeside = FMath::Lerp(Datum, Z, FMath::SmoothStep(2250., 2600., M));
+            return Lakeside + 9650. * Pass;
+        }
         return FMath::Lerp(Datum,Z,Relief);
     }
 
     FVector SampleAt(double S) const
     {
         const double Cycles = FMath::FloorToDouble(S / ApexPath::CycleLengthCm);
-        double Local = S - Cycles * ApexPath::CycleLengthCm;
-        if (Local < 0.0) Local += ApexPath::CycleLengthCm;
-        if (Local >= ApexPath::CycleLengthCm) Local -= ApexPath::CycleLengthCm;
+        // In an optimized build S / length can round just below an integer.
+        // Keep the inclusive final sample paired with that lap's translation.
+        // Wrapping only the remainder would stretch one row back a whole lap.
+        const double Local = S - Cycles * ApexPath::CycleLengthCm;
         const double FI = Local / SampleStepCm;
         const int32 I = FMath::Clamp(FMath::FloorToInt(FI), 0, SampleCount - 1);
         const double T = FMath::Clamp(FI - double(I), 0.0, 1.0);
@@ -427,8 +448,13 @@ struct FApexPathState
     {
         Rails.Reset();
         TArray<FRailSpan> Spans;
-        // Only the two paved mountain passes carry W-beams. The rainforest
-        // stage deliberately leaves both shoulders open, including collision.
+        // Valley edges of the ascent. Leave the chapel entrance and the
+        // open village straight clear for access from the shoulder.
+        Spans.Add({6200., 11300., 1});
+        Spans.Add({14700., 35200., 1});
+        Spans.Add({36700., 52000., -1});
+        Spans.Add({59900., 99800., -1});
+        // The rainforest keeps both shoulders open, including collision.
         for (const int32 Zone : {1, 4})
         {
             const double ZS = double(Zone) * ApexPath::ZoneLengthCm;
@@ -439,6 +465,8 @@ struct FApexPathState
                 Spans.Add({ZS + 50500.0, ZE - 1200.0, Side});
             }
         }
+        // Protect the open valley side of the long descent.
+        Spans.Add({200000., 220000., -1});
         // Lakeside right-hand guardrail with an access gap.
         Spans.Add({201500.0, 247000.0, 1});
         Spans.Add({248000.0, 295500.0, 1});

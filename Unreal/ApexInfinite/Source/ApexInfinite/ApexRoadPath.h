@@ -41,6 +41,8 @@ namespace ApexPath
 {
     constexpr double ZoneLengthCm = 100000.0;
     constexpr double CycleLengthCm = 900000.0;
+    // Summit in the first lap's XY frame. Each lap translates as a unit.
+    inline const FVector2D AkinaSummitCm(42200., -15300.);
     constexpr double RailLateralCm = 700.0;
     constexpr double RailHeightCm = 62.0;
 

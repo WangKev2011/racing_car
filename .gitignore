@@ -1,20 +1,62 @@
-node_modules
-dist
-.npm-cache
-qa
+# Local dependencies and generated deliverables
+node_modules/
+dist/
+.npm-cache/
+/qa/
 /output/
-*.log
-.DS_Store
+*.zip
+*.7z
+*.rar
+*.tar.gz
 
+# Unreal build, cook, editor and player data. Keep Build/, Config/ and Content/.
 Unreal/**/Intermediate/
 Unreal/**/Binaries/
 Unreal/**/DerivedDataCache/
 Unreal/**/Saved/
-Unreal/**/.vs/
+Unreal/**/StagedBuilds/
 Unreal/**/*.pdb
+Unreal/**/*.obj
+Unreal/**/*.ilk
+Unreal/**/*.target
+Unreal/**/*.modules
+Unreal/**/*.sln
+Unreal/**/*.slnx
+Unreal/**/*.vcxproj*
+Unreal/**/*.uproject.sln
+*.sav
+*.dmp
+*.nv-gpudmp
+*.log
+*.utrace
+
+# Authoring downloads are local. Keep scripts, metadata, credits and UE assets.
+# Scope to SourceArt so project icons and documentation can still be tracked.
+/Unreal/ApexInfinite/SourceArt/**/*.blend
+/Unreal/ApexInfinite/SourceArt/**/*.glb
+/Unreal/ApexInfinite/SourceArt/**/*.gltf
+/Unreal/ApexInfinite/SourceArt/**/*.bin
+/Unreal/ApexInfinite/SourceArt/**/*.stl
+/Unreal/ApexInfinite/SourceArt/**/*.exr
+/Unreal/ApexInfinite/SourceArt/**/*.hdr
+/Unreal/ApexInfinite/SourceArt/**/*.png
+/Unreal/ApexInfinite/SourceArt/**/*.jpg
+/Unreal/ApexInfinite/SourceArt/**/*.jpeg
+/Unreal/ApexInfinite/SourceArt/External/RacingBlenderAssets/
+/Unreal/ApexInfinite/SourceArt/apex.ico
+*.blend[0-9]*
 __pycache__/
 *.py[cod]
-*.blend[0-9]*
-*.zip
-*.7z
-*.rar
+
+# Local tools, user-specific overrides and OS files
+.vs/
+.idea/
+.vscode/
+*.suo
+*.user
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini

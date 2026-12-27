@@ -11,6 +11,14 @@
 
 namespace
 {
+// The cockpit hit target and the render target must use the same layout.
+FVector2f ModeLabelUV(int32 Index)
+{
+    if (Index==1) return {.5f,.61f};
+    if (Index==2 || Index==5) return {.5f,.762f};
+    return {Index==3 ? .684f : .736f,.437f};
+}
+
 void Face(UProceduralMeshComponent* Panel,UCanvasRenderTarget2D* Target,
     FVector Center,double Width,double Height,float Brightness,double Tilt=0.)
 {
@@ -130,6 +138,18 @@ void AApexCar::AnimateCockpit(float Dt)
     }
 }
 
+bool AApexCar::PilotLabelWorldPosition(FVector& OutPoint) const
+{
+    if (!IsAssisted() || CameraIndex!=1 || Gear()<0 || !InstrumentPanel || !InstrumentPanel->IsVisible()) return false;
+    const FProcMeshSection* Section=InstrumentPanel->GetProcMeshSection(0);
+    if (!Section || Section->ProcVertexBuffer.Num()!=4) return false;
+    const auto& V=Section->ProcVertexBuffer;
+    const FVector2f UV=ModeLabelUV(CarIndex);
+    const FVector Local=V[0].Position + (V[1].Position-V[0].Position)*UV.X + (V[3].Position-V[0].Position)*UV.Y;
+    OutPoint=InstrumentPanel->GetComponentTransform().TransformPosition(Local);
+    return true;
+}
+
 void AApexCar::DrawCluster(UCanvas* Surface,int32 W,int32 H)
 {
     if (!Surface || !InstrumentFont || W<=0 || H<=0) return;
@@ -154,8 +174,11 @@ void AApexCar::DrawCluster(UCanvas* Surface,int32 W,int32 H)
     const FString GearText=Selected<0 ? TEXT("R") : FString::FromInt(Selected);
     const FString SpeedText=FString::FromInt(FMath::RoundToInt(SpeedKmh()));
     const FString RevText=FString::FromInt(FMath::RoundToInt(Revs));
-    const FLinearColor GearColor=Selected<0 ? Amber : IsAssisted() ? FLinearColor(.1f,.92f,.44f) : White;
+    const FLinearColor PilotColor=IsSportPilot() ? Amber : FLinearColor(.1f,.92f,.44f);
+    const FLinearColor GearColor=Selected<0 ? Amber : IsAssisted() ? PilotColor : White;
     const TCHAR* Mode=Selected<0 ? TEXT("REV") : IsAssisted() ? TEXT("AI") : TEXT("D");
+    const FVector2f ModeUV=ModeLabelUV(CarIndex);
+    const FLinearColor ModeColor=IsAssisted() && Selected>=0 ? PilotColor : Accent;
     auto Line=[Surface](FVector2D A,FVector2D B,float Width,FLinearColor Color)
     {
         Surface->K2_DrawLine(A,B,Width,Color);
@@ -201,12 +224,12 @@ void AApexCar::DrawCluster(UCanvas* Surface,int32 W,int32 H)
         // The lower edge of the V12 dash insert covers the bottom of the screen.
         const bool bV12=CarIndex==1;
         const float DigitsY=bV12 ? .45f : .535f;
-        const float UnitsY=bV12 ? .61f : .762f;
+        const float UnitsY=ModeUV.Y;
         const float UnitSize=bV12 ? 36.f : 46.f;
         Text(SpeedText,SpeedX,DigitsY,bV12 ? 108.f : 139.f,White,Width);
         Text(TEXT("KM/H"),SpeedX,UnitsY,UnitSize,Accent,Width);
         Text(GearText,.50f,DigitsY,bV12 ? 112.f : 146.f,GearColor,Width);
-        Text(Mode,.5f,UnitsY,UnitSize,Accent,Width);
+        Text(Mode,ModeUV.X,ModeUV.Y,UnitSize,ModeColor,Width);
         Text(RevText,RpmX,DigitsY,bV12 ? 87.f : 96.f,White,Width);
         Text(TEXT("RPM"),RpmX,UnitsY,UnitSize,Accent,Width);
         return;
@@ -261,7 +284,7 @@ void AApexCar::DrawCluster(UCanvas* Surface,int32 W,int32 H)
     Text(SpeedText,SpeedX,.46f,b911 ? 118.f : 136.f,White,b911 ? .78f : .91f);
     Text(TEXT("KM/H"),SpeedX,b911 ? .646f : .708f,b911 ? 37.f : 48.f,Accent);
     Text(GearText,GearX+.029f,.414f,124.f,GearColor);
-    Text(Mode,GearX-.046f,.437f,55.f,Accent);
+    Text(Mode,ModeUV.X,ModeUV.Y,55.f,ModeColor);
     Text(RevText+TEXT(" RPM"),GearX,b911 ? .625f : .685f,b911 ? 39.f : 46.f,White,b911 ? .78f : .96f);
 
     // Progressive shift lights, including a red pair at the top of the range.

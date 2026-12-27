@@ -1166,7 +1166,7 @@ def main() -> None:
             "wheels": wheel_meta,
             "camera_anchors_gltf": {
                 "chase": [0.0, 2.25, 6.25],
-                "hood": [0.0, 0.78, -0.98],
+                "hood": [0.0, 1.01, -0.65],
                 "cockpit": [0.0, 0.84, 0.05],
                 "cinematic_offset": [5.2, 3.0, 5.2],
                 "look_height": 0.62,

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "Components/StaticMeshComponent.h"
 #include "ApexTuning.h"
 #include "ApexCar.generated.h"
 
@@ -10,7 +11,6 @@ class UCanvas;
 class UFont;
 class UProceduralMeshComponent;
 class USpringArmComponent;
-class UStaticMeshComponent;
 class AApexRoad;
 class UApexMotorSound;
 class UApexTireTrail;
@@ -22,6 +22,8 @@ class APEXINFINITE_API AApexCar : public APawn
 {
     GENERATED_BODY()
     friend class FApexDriveTest;
+    friend class FApexSportPilotTest;
+    friend class FApexSportFleetTest;
     friend class FApexSkidpadTest;
     friend class FApexHandlingTuneTest;
     friend class FApexNewCarsDriveTest;
@@ -41,6 +43,9 @@ public:
     FString ModelName() const;
     bool IsFallback() const { return bFallback; }
     bool IsAssisted() const { return bAssist; }
+    bool IsSportPilot() const { return bAssist && bSportPilot; }
+    void ToggleSportPilot();
+    bool PilotLabelWorldPosition(FVector& OutPoint) const;
     float WheelRadius() const { return RearWheelRadius; }
     bool HasWheel(int32 Index) const { return Index >= 0 && Index < 4 && Rig.Wheels[Index] != nullptr; }
     double FrontAxleX() const { return FrontContact.X; }
@@ -49,6 +54,7 @@ public:
     double RearHalfTrack() const { return RearContact.Y; }
     int32 CurrentSeason() const;
     int32 CurrentCarIndex() const { return CarIndex; }
+    const FTransform& BodyTransform() const { return Body->GetComponentTransform(); }
     int32 CurrentCameraIndex() const { return CameraIndex; }
     void SelectCar(int32 Index);
     void ApplyTuning(const FApexTuneProfile& Profile);
@@ -65,6 +71,14 @@ public:
     double TotalKm() const { return TotalDistanceCm*0.00001; }
     bool IsHighSpeedActive() const { return bHighSpeed; }
     float DriftFeedback() const { return FMath::Min(1.,FMath::Abs(DriftAngle)/32.)*RearSlip; }
+    UFont* DriverFont() const { return InstrumentFont.Get(); }
+    static constexpr double ScoreThreshold=.70;
+    double DriftSeconds() const { return bAssist ? 0. : SlideTime; }
+    double DriftDegrees() const { return FMath::Abs(DriftAngle); }
+    int32 PendingDriftPoints() const
+    {
+        return DriftSeconds()+1.e-6>=ScoreThreshold && SpeedKmh()>=12. ? FMath::RoundToInt(100.*SlideTime) : 0;
+    }
     int32 DriftScore() const { return SessionDriftScore; }
     int32 DriftAward() const { return AwardNotice>0 ? LastAward : 0; }
 private:
@@ -73,6 +87,8 @@ private:
     double SlideSide=0,SlideTime=0,AwardNotice=0;
     double DirectionGap=0,SlideHeld=0,ChaseYaw=0,ChaseYawVelocity=0;
     double SlideEntryKmh=0,BendAssistRate=0,SweepLoad=0;
+    double SweepTurnRate=0., SweepBodyRate=0., ExitRemaining=0., ExitSlip=0.;
+    bool bExitReleased=false, bUnwindInBend=false;
     bool bHandbrakeSpent=false;
     int32 SessionDriftScore=0,LastAward=0;
     float Stick=0,BaseFov=86;
@@ -127,7 +143,7 @@ private:
     double Speed=0;
     // Axle center X and half track width in pawn coordinates (cm).
     FVector2D FrontContact{136.,88.}, RearContact{-136.,86.};
-    bool bReversing=false;
+    bool bReversing=false, bPilotBrakeHeld=false;
     double TravelYaw=0;
     FVector Velocity=FVector::ZeroVector;
     double StationCm=0, RearSlip=0, TotalDistanceCm=0.;
@@ -140,6 +156,11 @@ private:
     int32 CameraIndex=0;
     float Throttle=0, Brake=0, Left=0, Right=0, Handbrake=0, Boost=0;
     bool bAssist=false, bFallback=false;
+    bool bSportPilot=false, bReturningToCruise=false;
+    double RacingLineBlend=0., PilotSlipRate=0.;
+    static constexpr double HandoffDuration=.80;
+    double HandoffSlip=0., HandoffTime=0.;
+    void StepSportPilot(double H,double TopKmh);
 
     void ApplyCar();
     float RpmForGear(int32 CurrentGear) const;
@@ -153,7 +174,7 @@ private:
     void UpdateBrakeLights();
     void ToggleAssist();
     void SetThrottle(float V) { Throttle=V; }
-    void SetBrake(float V) { Brake=V; }
+    void SetBrake(float V);
     void SetLeft(float V) { Left=V; }
     void SetRight(float V) { Right=V; }
     void SetStick(float V) { Stick=FMath::Abs(V)>.12f ? V : 0.f; }

@@ -49,6 +49,15 @@ public:
             Test->AddError(TEXT("Timed out driving or capturing the rainforest tire trail"));
             return true;
         }
+        if(bClearing)
+        {
+            if(Car->RoadStation()<725900.) return false;
+            if(AfterPool==0) AfterPool=Trail->SplashEmitted();
+            if(Car->RoadStation()<727500.) return false;
+            Test->TestEqual(TEXT("Droplets dissipate after the puddle"),Trail->SplashCount(),0);
+            Test->TestEqual(TEXT("Dry tyres no longer displace water"),Trail->SplashEmitted(),AfterPool);
+            return Finish(*Car,*Trail);
+        }
         if(!bInMud)
         {
             if(Car->RoadStation()<640600.) return false;
@@ -76,6 +85,25 @@ public:
             {
                 Test->TestTrue(TEXT("Wheel contacts produced bounded airborne spray"),Trail->SplashCount()>0 &&
                     Trail->SplashCount()<=384 && Trail->SplashEmitted()>15 && Trail->IsVisible());
+                // A sheet spanning the whole wheel or a cropped radial UV
+                // would leave a hard edge even at a grazing camera angle.
+                if (const auto* Spray=Trail->GetProcMeshSection(1))
+                {
+                    const auto& Points=Spray->ProcVertexBuffer;
+                    bool bSoft=true;
+                    int32 Live=0;
+                    for(int32 J=0; J+3<Points.Num() && J<384*4; J+=4)
+                    {
+                        if(Points[J].Position.Equals(Points[J+2].Position,.001)) continue;
+                        ++Live;
+                        bSoft &= FVector::Dist(Points[J].Position,Points[J+2].Position)<100.;
+                        for(int32 K=0; K<4; ++K)
+                            bSoft &= (Points[J+K].UV0-FVector2D(.5,.5)).SizeSquared()>=.25;
+                    }
+                    Test->TestEqual(TEXT("Every live water drop has one quad"),Live,Trail->SplashCount());
+                    Test->TestTrue(TEXT("Water fades before each edge, without giant arcs"),bSoft);
+                }
+                else Test->AddError(TEXT("Missing wheel spray mesh"));
                 Test->AddInfo(FString::Printf(TEXT("Puddle: %d active / %d emitted at %.2f m"),
                     Trail->SplashCount(),Trail->SplashEmitted(),Car->RoadStation()*.01));
             }
@@ -111,7 +139,8 @@ public:
             FScreenshotRequest::RequestScreenshot(Pending,false,false);
             return false;
         }
-        const FString Output=FPaths::Combine(Dir,bSplashShot ? TEXT("rainforest-splash.png") : TEXT("rainforest-mud-tracks.png"));
+        const FString Output=FPaths::Combine(Dir,bChase ? TEXT("rainforest-splash-chase.png") :
+            (bSplashShot ? TEXT("rainforest-splash.png") : TEXT("rainforest-mud-tracks.png")));
         IFileManager& Files=IFileManager::Get();
         if(Files.FileSize(*Pending)<=0 || !Files.Move(*Output,*Pending,true))
             Test->AddError(TEXT("Failed to write ")+Output);
@@ -126,10 +155,25 @@ public:
             Pending.Reset();
             return false;
         }
-        Car->ResetAtStation(ApexPath::CycleLengthCm);
-        Test->TestEqual(TEXT("Reset clears all imprints"),Trail->MudSegmentCount(),0);
-        Test->TestEqual(TEXT("Reset clears all spray"),Trail->SplashCount(),0);
-        return true;
+        if(FParse::Param(FCommandLine::Get(),TEXT("ApexSprayProbe")))
+        {
+            if(!bChase)
+            {
+                PC->SetViewTarget(Car);
+                if(ShotCamera.IsValid()) ShotCamera->Destroy();
+                bChase=true;
+                Pending.Reset();
+                ReadyAt=Now+.45;
+                return false;
+            }
+            if(!bClearing)
+            {
+                Car->SetActorTickEnabled(true);
+                bClearing=true;
+                return false;
+            }
+        }
+        return Finish(*Car,*Trail);
     }
 
     ~FMudTrailDriveCommand() override
@@ -138,6 +182,14 @@ public:
     }
 
 private:
+    bool Finish(AApexCar& Car, UApexTireTrail& Trail)
+    {
+        Car.ResetAtStation(ApexPath::CycleLengthCm);
+        Test->TestEqual(TEXT("Reset clears all imprints"),Trail.MudSegmentCount(),0);
+        Test->TestEqual(TEXT("Reset clears all spray"),Trail.SplashCount(),0);
+        return true;
+    }
+
     void VerifyGeometry(UApexMudTracks& Mud,int32 Expected,double Datum)
     {
         int32 Pairs=0;
@@ -175,7 +227,8 @@ private:
     TWeakObjectPtr<ACameraActor> ShotCamera;
     FString Dir, Pending;
     double Deadline=0., ReadyAt=0.;
-    bool bInMud=false, bSplashShot=false;
+    bool bInMud=false, bSplashShot=false, bChase=false, bClearing=false;
+    int32 AfterPool=0;
 };
 }
 
