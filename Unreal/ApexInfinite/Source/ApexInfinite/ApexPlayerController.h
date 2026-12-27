@@ -113,6 +113,11 @@ public:
     bool IsVehiclePreview() const { return bVehiclePreview; }
     void SetCameraView(int32 CameraIndex);
     void SelectRegion(int32 Region);
+    bool HasFavorite() const;
+    bool IsAtFavorite() const;
+    void SaveFavorite();
+    void ClearFavorite();
+    void VisitFavorite();
     void SetSmartDrive(bool bEnabled);
     void SetQualityLevel(int32 Level);
     void SetSunShadows(bool bEnable);
@@ -128,6 +133,7 @@ public:
     void QuitGame();
 
 private:
+    void SelectStation(double StationCm);
     FDynamicForceFeedbackHandle DriftRumble=0;
     void UpdateDriftRumble(float Strength);
     void BuildCatalog();

@@ -83,36 +83,84 @@ void DrawGaugeShade(UCanvas* Canvas, FVector2D Center, float Scale)
     Canvas->DrawItem(Dial);
 }
 
+void DrawRatingArc(UCanvas* Canvas, FVector2D Center, float S, int32 Percent, FLinearColor Accent, float Pulse)
+{
+    // A single expanding crest marks settlement without shaking the camera.
+    constexpr int32 Ticks = 32;
+    for (int32 I = 0; I < Ticks; ++I)
+    {
+        const double A = FMath::DegreesToRadians(132. + (I + .5) * 276. / Ticks);
+        const FVector2D D = FVector2D(FMath::Cos(A), FMath::Sin(A)) * S;
+        const float Fill = FMath::Clamp(Percent * .01f * Ticks - I, 0.f, 1.f);
+        const float Crest = Pulse * Fill;
+        const auto Color = FMath::Lerp(FLinearColor(.085f,.13f,.18f), Accent, Fill);
+        Canvas->K2_DrawLine(Center + D*22., Center + D*(26. + 2.*Fill + 5.*Crest),
+            2.45f*S, FMath::Lerp(Color, FLinearColor::White, Crest*.6f));
+    }
+}
+
 void DrawDriftReadout(UCanvas* Canvas, const AApexCar* Car, float S)
 {
-    const double Seconds=Car->DriftSeconds();
-    const bool bSliding=Seconds>0.;
-    if(!bSliding && Car->DriftAward()<=0) return;
-    const float X=Canvas->ClipX-118.f*S;
-    const float Y=Canvas->ClipY-(Car->CurrentCameraIndex()==1 ? 68.f : 232.f)*S;
-    const int32 Pending=Car->PendingDriftPoints();
-    const FLinearColor Accent=Pending || !bSliding ? FLinearColor(.27f,.98f,.76f) : FLinearColor(1.f,.66f,.20f);
-    auto Strip=[&](float Left,float Top,float Width,float Height,FLinearColor Color)
+    const double Seconds = Car->DriftSeconds();
+    const bool bSliding = Seconds > 0.;
+    const double Left = Car->RatingTimeLeft();
+    if (!bSliding && Left <= 0.) return;
+    const FApexDriftRating Rating = bSliding ? Car->LiveDriftRating() : Car->LastDriftRating();
+    const double Age = AApexCar::RatingLifetime - Left;
+    const float Pulse = !bSliding && Age < .42 ? float(FMath::Sin(UE_DOUBLE_PI * Age / .42)) : 0.f;
+    const float Reveal = bSliding ? float(FMath::SmoothStep(0., .14, Seconds)) : float(FMath::SmoothStep(0., .22, Left));
+    const float X = Canvas->ClipX - 226.f*S + (1.f-Reveal)*228.f*S;
+    const float Y = Canvas->ClipY - (Car->CurrentCameraIndex()==1 ? 76.f : 245.f)*S;
+    const bool bCelebrate = !bSliding && (Rating.Percent >= 95 || Car->IsNewDriftBest());
+    const FLinearColor Accent = bCelebrate ? FLinearColor(1.f,.74f,.22f)
+        : FMath::Lerp(FLinearColor(1.f,.58f,.11f), FLinearColor(.20f,.98f,.76f),
+            FMath::SmoothStep(50.f, 90.f, float(Rating.Percent)));
+    auto Strip=[&](float Offset,float Top,float Width,float Height,FLinearColor Color)
     {
-        Canvas->K2_DrawTexture(nullptr,{X+Left*S,Y+Top*S},{Width*S,Height*S},{0.,0.},{1.,1.},Color,BLEND_Translucent,0.f,{0.,0.});
+        Canvas->K2_DrawTexture(nullptr,{X+Offset*S,Y+Top*S},{Width*S,Height*S},{0.,0.},{1.,1.},Color,BLEND_Translucent,0.f,{0.,0.});
     };
-    Strip(-90,-26,180,52,FLinearColor(.005f,.014f,.028f,.87f));
-    Strip(-90,-26,3,52,Accent);
-    if(bSliding)
+    auto Text=[&](const FString& Label, float Dx, float Dy, float Size, FLinearColor Color)
+    {
+        DialText(Canvas,Car,Label,{X+Dx*S,Y+Dy*S},Size*S,Color);
+    };
+    Strip(0,-38,198,76,FLinearColor(.005f,.014f,.028f,.9f));
+    Strip(0,-38,3,76,Accent);
+    if (bCelebrate && Age < .56)
+    {
+        // A short fan of sparks on the outside of the dial. No emitter,
+        // frame history or particles in the player's line of sight.
+        const FVector2D Center(X+40*S, Y-2*S);
+        const double T = Age/.56;
+        for (int32 I=0; I<9; ++I)
+        {
+            const double A = FMath::DegreesToRadians(148. + I*18.);
+            const FVector2D D = FVector2D(FMath::Cos(A),FMath::Sin(A))*S;
+            const double R = 35. + T*(2.-T)*(I%2 ? 18. : 32.);
+            Canvas->K2_DrawLine(Center+D*R,Center+D*(R+12.*(1.-T)),1.8f*S,Accent);
+        }
+    }
+    DrawRatingArc(Canvas,{X+40*S,Y-2*S},S,Rating.Percent,Accent,Pulse);
+    DialText(Canvas,Car,FString::FromInt(Rating.Percent),{X+40*S,Y-2*S},(16.f+Pulse*1.5f)*S,
+        FLinearColor::White,TEXT("BoldItalic"));
+    Text(TEXT("/100"),40,17,8,Accent);
+    Text(TEXT("完美度"),96,-22,10,FLinearColor::White);
+    Text(bSliding ? TEXT("实时") : Car->IsNewDriftBest() ? TEXT("新最佳") : TEXT("结算"),163,-22,10,Accent);
+    if (bSliding)
     {
         const float Fraction=FMath::Clamp(float(Seconds/AApexCar::ScoreThreshold),0.f,1.f);
-        Strip(-77,14,154,2,FLinearColor(.28f,.34f,.42f,.5f));
-        Strip(-77,14,154*Fraction,2,Accent);
-        DialText(Canvas,Car,FString::Printf(TEXT("%.1f s"),FMath::FloorToDouble(Seconds*10.+1.e-5)*.1),{X-53*S,Y-5*S},14*S,FLinearColor::White);
-        DialText(Canvas,Car,FString::Printf(TEXT("%.0f°"),Car->DriftDegrees()),{X-1*S,Y-5*S},14*S,FLinearColor::White);
-        const FString Points=Pending ? FString::Printf(TEXT("预计 %d"),Pending)
-            : FString::Printf(TEXT("%.1f s 起分"),AApexCar::ScoreThreshold);
-        DialText(Canvas,Car,Points,{X+50*S,Y-5*S},11*S,Accent);
+        Strip(76,29,108,2,FLinearColor(.28f,.34f,.42f,.5f));
+        Strip(76,29,108*Fraction,2,Accent);
+        Text(FString::Printf(TEXT("%.1f s"),FMath::FloorToDouble(Seconds*10.+1.e-5)*.1),96,-2,13,FLinearColor::White);
+        Text(FString::Printf(TEXT("%.0f°"),Car->DriftDegrees()),161,-2,13,FLinearColor::White);
+        const int32 Pending=Car->PendingDriftPoints();
+        Text(Pending ? FString::Printf(TEXT("预计积分 +%d"),Pending)
+            : FString::Printf(TEXT("%.1f s 起分"),AApexCar::ScoreThreshold),130,17,10,Accent);
     }
     else
     {
-        DialText(Canvas,Car,FString::Printf(TEXT("+%d"),Car->DriftAward()),{X-48*S,Y},19*S,Accent,TEXT("BoldItalic"));
-        DialText(Canvas,Car,FString::Printf(TEXT("总分 %d"),Car->DriftScore()),{X+34*S,Y},12*S,FLinearColor::White);
+        Text(Rating.Tip,130,0,13,Accent);
+        Text(FString::Printf(TEXT("+%d   总分 %d"),Car->DriftAward(),Car->DriftScore()),130,22,
+            Car->DriftScore()>=10000 ? 9 : 10,FLinearColor::White);
     }
 }
 }

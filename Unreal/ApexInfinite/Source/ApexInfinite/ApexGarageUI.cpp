@@ -852,9 +852,10 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildRegionSelector(bool bPauseRail)
     const auto Row = SNew(SHorizontalBox);
     for (int32 I = 0; I < ApexRegions::Count; ++I)
     {
-        const auto IsCurrent = [this, I]
+        const auto IsCurrent = [this, I, bPauseRail]
         {
-            return Controller.IsValid() && Controller->GetCurrentRegionIndex() == I;
+            return Controller.IsValid() && Controller->GetCurrentRegionIndex() == I
+                && (bPauseRail || !Controller->IsAtFavorite());
         };
         const FString Distance = FString::Printf(TEXT("%.2f km"), AApexPlayerController::RegionEntryCm(I) * .00001);
         Row->AddSlot().FillWidth(1.f).Padding(I ? 4.f : 0.f, 0.f, 0.f, 0.f)
@@ -887,6 +888,60 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildRegionSelector(bool bPauseRail)
         ];
     }
     return Row;
+}
+
+TSharedRef<SWidget> SApexMenuOverlay::BuildFavoriteRow(bool bPauseRail)
+{
+    const auto AtSpot = [this] { return Controller.IsValid() && Controller->IsAtFavorite(); };
+    const auto Label = [this, bPauseRail, AtSpot]
+    {
+        const auto* PC = Controller.Get();
+        if (!PC || !PC->GetActiveCar()) return FText::GetEmpty();
+        const bool bSaved = PC->HasFavorite();
+        const double Station = PC->DisplayStationCm(bSaved ? GetDefault<UApexPreferences>()->FavoriteStationCm
+            : PC->GetActiveCar()->RoadStation());
+        const TCHAR* Action = !bSaved ? TEXT("收藏这里") : bPauseRail
+            ? (AtSpot() ? TEXT("已收藏") : TEXT("回到收藏"))
+            : (AtSpot() ? TEXT("已选收藏") : TEXT("收藏起点"));
+        return FText::FromString(FString::Printf(TEXT("%s   %s · %.2f km"), Action,
+            ApexRegions::Name(ApexRegions::Index(Station)), Station * .00001));
+    };
+    return SNew(SBox).HeightOverride(34.f)
+        .Visibility_Lambda([this, bPauseRail]
+        {
+            return bPauseRail || (Controller.IsValid() && Controller->HasFavorite()) ? EVisibility::Visible : EVisibility::Collapsed;
+        })
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1.f)
+            [
+                SNew(SButton).ButtonStyle(PauseSecondaryRowStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC)
+                {
+                    if (!PC.HasFavorite()) PC.SaveFavorite();
+                    else if (!PC.IsAtFavorite() || PC.GetPlayState() == EApexPlayState::Garage) PC.VisitFavorite();
+                }))
+                [ SNew(STextBlock).Font(FontBold(10)).Text_Lambda(Label).ColorAndOpacity(ColAccent) ]
+            ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [
+                SNew(SBox).WidthOverride(84.f).Padding(6.f, 0.f, 0.f, 0.f)
+                .Visibility_Lambda([this, bPauseRail, AtSpot]
+                {
+                    return Controller.IsValid() && Controller->HasFavorite() && !(bPauseRail && AtSpot())
+                        ? EVisibility::Visible : EVisibility::Collapsed;
+                })
+                [
+                    SNew(SButton).ButtonStyle(PauseSecondaryRowStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                    .OnClicked(ControllerClick(Controller, [bPauseRail](AApexPlayerController& PC)
+                    {
+                        if (bPauseRail) PC.SaveFavorite();
+                        else PC.ClearFavorite();
+                    }))
+                    [ MakeLabel(bPauseRail ? TEXT("替换收藏") : TEXT("取消收藏"), FontBold(10), ColTextSub) ]
+                ]
+            ]
+        ];
 }
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
@@ -988,7 +1043,14 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 14.f, 0.f)
                     [ MakeLabel(TEXT("出发地"), FontBold(11), ColAccent) ]
                     + SHorizontalBox::Slot().AutoWidth()
-                    [ SNew(SBox).WidthOverride(332.f) [ BuildRegionSelector(false) ] ]
+                    [
+                        SNew(SBox).WidthOverride(332.f)
+                        [
+                            SNew(SVerticalBox)
+                            + SVerticalBox::Slot().AutoHeight() [ BuildRegionSelector(false) ]
+                            + SVerticalBox::Slot().AutoHeight().Padding(0.f,5.f,0.f,0.f) [ BuildFavoriteRow(false) ]
+                        ]
+                    ]
                 ]
             ]
             + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f,10.f,0.f,0.f)
@@ -1226,12 +1288,29 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildPauseLayer()
         [ MakeAccentHeading(AccentBarBrush.Get(), 22.f, MakeLabel(TEXT("无尽驾驶"), FontBold(10), ColAccent)) ];
     Rail->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 20.f)
         [ MakeLabel(TEXT("已暂停"), FontBold(28), ColTextMain) ];
-    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
         [ BuildPauseTelemetry() ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
+    [
+        SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColTextMain)
+        .Visibility_Lambda([this]
+        {
+            const auto* Car = Controller.IsValid() ? Controller->GetActiveCar() : nullptr;
+            return Car && Car->BestDriftRating() >= 0 ? EVisibility::Visible : EVisibility::Collapsed;
+        })
+        .Text_Lambda([this]
+        {
+            const auto* Car = Controller.IsValid() ? Controller->GetActiveCar() : nullptr;
+            return Car ? FText::FromString(FString::Printf(TEXT("漂移完美度    上次 %d    本次最佳 %d"),
+                Car->LastDriftRating().Percent, Car->BestDriftRating())) : FText::GetEmpty();
+        })
+    ];
     Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
         [ MakeLabel(TEXT("切换路段并继续驾驶"), FontBold(10), ColAccent) ];
-    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
         [ BuildRegionSelector(true) ];
+    Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+        [ BuildFavoriteRow(true) ];
     AddPauseActions(*Rail);
     Rail->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)
         [ MakeBar(DividerBrush.Get(), FOptionalSize(), 1.f) ];
@@ -1334,7 +1413,9 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildHelpModal()
     AddKeyRows(*Rows, DrivingHints, KeyCapBrush.Get(), false);
     AddKeyRows(*Rows, MenuHints, KeyCapBrush.Get(), false);
     Rows->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
-        [ MakeLabel(TEXT("在车库或暂停菜单选择路段。连续驾驶时，景色随里程变化。"), FontRegular(10), ColTextSub) ];
+        [ MakeLabel(TEXT("暂停时可收藏一个位置，之后可从车库或暂停页返回。"), FontRegular(10), ColTextSub) ];
+    Rows->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+        [ MakeLabel(TEXT("漂移完美度看角度、路线、回正和保速。手动漂移满 0.7 秒起分。"), FontRegular(10), ColTextSub) ];
     return MakeModal(EApexMenuModal::Help, 520.f, TEXT("操作说明"), TEXT("关闭"), Rows);
 }
 

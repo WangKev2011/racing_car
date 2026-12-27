@@ -252,6 +252,7 @@ bool FApexSportPilotTest::RunTest(const FString&)
     double ApexLeft = 0., ApexRight = 0., LeftSeconds = 0., RightSeconds = 0.;
     double RegionSlip[ApexRegions::Count] = {};
     const int32 Score = Car->DriftScore();
+    const int32 Best = Car->BestDriftRating();
     for (int32 I = 0; I < 36000 && Car->RoadStation() < ApexPath::CycleLengthCm; ++I)
     {
         const FVector Previous = Car->GetActorLocation();
@@ -313,6 +314,7 @@ bool FApexSportPilotTest::RunTest(const FString&)
     TestTrue(TEXT("Sustained drifts both directions without snapping"), LeftSeconds > .5 && RightSeconds > .5 && SlipRate.Value < 105.);
     for (double Peak : RegionSlip) TestTrue(TEXT("Automatic drifting in every region"), Peak > 6.);
     TestEqual(TEXT("No drift farming on autopilot"), Car->DriftScore(), Score);
+    TestEqual(TEXT("Autopilot never sets a personal best"), Car->BestDriftRating(), Best);
 
     // Deliberate braking in either mode should win over the pilot and any
     // lingering throttle. The original manual reverse action stays available.

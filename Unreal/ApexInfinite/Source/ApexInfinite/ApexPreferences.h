@@ -32,6 +32,7 @@ class UApexPreferences : public UObject
 public:
     UPROPERTY(Config) FApexMix Mix;
     UPROPERTY(Config) bool bMuted=false;
+    UPROPERTY(Config) double FavoriteStationCm=-1.;
     UPROPERTY(Config) bool bSunShadows=true;
     // Both keys are saved explicitly. A legacy profile only has bRayReflections.
     UPROPERTY(Config) bool bRayReflections=true;
