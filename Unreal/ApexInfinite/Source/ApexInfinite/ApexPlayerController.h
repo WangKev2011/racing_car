@@ -67,6 +67,7 @@ public:
     static double DisplayStationCm(double StationCm);
     static double RegionEntryCm(int32 Region);
     bool IsSmartDriveEnabled() const;
+    bool IsScenicView() const { return bScenicView; }
     AApexCar* GetActiveCar() const;
 
     const TArray<FApexCarInfo>& GetCatalog() const { return Catalog; }
@@ -159,6 +160,7 @@ private:
     void UpdateShowcaseCamera(float DeltaTime, bool bSnap);
     void ApplyUIInputMode();
     void ApplyDrivingInputMode();
+    void ToggleScenicView();
 
     TArray<FApexCarInfo> Catalog;
     EApexPlayState PlayState = EApexPlayState::Garage;
@@ -167,6 +169,8 @@ private:
     int32 QualityLevel = 2;
     bool bCustomQuality = false;
     bool bMuted = false;
+    bool bScenicView = false;
+    bool bScenicWasAssisted = false;
     bool bGarageInitialized = false;
     double ShowcaseTime = 0.0;
     double ShowcaseYaw = 34., ShowcaseHeight = 148., ShowcaseBlend = 0.;

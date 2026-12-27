@@ -21,6 +21,8 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 
 **想先看雪山？** 选「雪路」，车会停在 2.85 公里处，正对远处的山峰。驾驶中按 **Esc** 也能换路段，保留当前车型。
 
+**只想看风景？** 上路按 **F** 巡航，再按 **H** 隐藏界面，沿途按 **C** 换视角。再按 **H** 或接管车辆即可恢复显示。座舱里的实体仪表始终保留。
+
 按 **C** 切进座舱，仪表显示速度、转速、挡位和换挡灯。挡风玻璃同步显示车速、路线、弯型和距离。车外视角的弯道提示在屏幕上方中央。左上角小地图下方分别显示环线位置和实际行驶里程。急弯和发卡弯会按车速提前约 3 秒高亮，低速时至少提前 60 米。
 
 [完整操作与光追设置](Unreal/ApexInfinite/README.md) · [四区指南与素材出处](docs/four-regions.md)
@@ -36,6 +38,8 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 
 **Looking for the snow peaks?** Choose **雪路** (Snow Pass) to start facing the mountains at km 2.85. Press **Esc** during a drive to jump to another region in the same car.
 
+**Just here for the scenery?** Press **F** to cruise, **H** to hide the overlay and **C** to cycle cameras. Press **H** again or take over to bring the overlay back. The physical instruments remain visible in the cockpit.
+
 Press **C** for the cockpit view. The instruments show speed, RPM, gear and shift lights. The windshield shows speed, route, turn type and distance. Outside the car, turn cues appear at the top center. Under the minimap, the first reading is your position on the loop and the second is distance driven. The turn arrow highlights tight bends and hairpins about three seconds in advance, with at least 60 m of warning at low speeds.
 
 [Controls and ray tracing settings](Unreal/ApexInfinite/README.md) · [Route guide and asset sources](docs/four-regions.md) (both in Chinese)
@@ -49,13 +53,18 @@ Press **C** for the cockpit view. The instruments show speed, RPM, gear and shif
 | **Space** | 手刹 | Handbrake |
 | **Shift** | 高速加速 | Boost |
 | **F** | 按一次进入巡航，再按一次接管 | Press once to cruise, again to take over |
-| **AI** | 巡航时点击仪表的 AI 标识切换高速漂移，再点返回巡航 | Click AI on the gauge to switch between cruise and high-speed drifting |
+| **G** / **AI** | 智驾中切换巡航和高速漂移 | Switch between cruise and high-speed drifting while assisted |
+| **H** | 隐藏或显示驾驶界面 | Hide or show the driving overlay |
 | **C** | 切换视角 | Cycle cameras |
 | **Shift+Enter / Enter** | 车库直接上路 / 出发前调校 | Drive now / open pre-drive setup in the garage |
 | **Tab / Shift+Tab** | 车库下一辆 / 上一辆 | Next / previous car in the garage |
 | **R** | 回到路面 | Reset to the road |
 | **Esc** | 暂停、换路段或返回车库 | Pause, change region or return to the garage |
 | **M** | 静音或恢复声音 | Toggle sound |
+
+**手柄**　左摇杆转向，松杆后回正。右扳机给油，左扳机制动。下方、左方、上方的面键分别为手刹、智驾、换视角。十字键上切换智驾模式，下隐藏或恢复界面。菜单键暂停。车库里按 Enter 或确认键会优先选择当前聚焦的按钮。
+
+**Gamepad**　Steer with the left stick and release to center. Use the right trigger for throttle and the left for braking. The bottom, left and top face buttons control the handbrake, assisted driving and camera respectively. D-pad up changes AI mode, down toggles the overlay. Menu pauses. In the garage, Enter or confirm activates the focused button first.
 
 **智能驾驶时踩刹车**会立即接管。按住 **S** 可刹停并保持静止，松开再按才会倒车。自己漂移时，持续有效侧滑满 0.70 秒开始显示预计积分，收稳后结算。智能驾驶不计分。
 

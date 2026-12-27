@@ -230,6 +230,38 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("Rendered terrain clears lanes near %.0f m (max offset %.1f cm)"),Station*.01,Highest),Highest<2.);
     }
     Car->Road->Stream(Car->RoadStation());
+    // The axis callback receives values already scaled through UE's dead zone.
+    // Exercise both directions at road speed before checking keyboard retention.
+    Car->SetThrottle(0);
+    for(float Side : {-1.f,1.f})
+    {
+        Car->ResetAtStation(0.);
+        Car->Speed=90./.036;
+        Car->Velocity=Car->GetActorForwardVector().GetSafeNormal2D()*Car->Speed;
+        Car->SetStick(Side*.06f);Advance(1);
+        const double Fine=Side*Car->Steering;
+        Car->SetStick(Side*.5f);Advance(1);
+        const double Half=Side*Car->Steering;
+        TestTrue(TEXT("Small stick adjustments and half lock stay proportional"),
+            FMath::IsNearlyEqual(Fine,.06,1.e-5) && FMath::IsNearlyEqual(Half,.5,1.e-5));
+        Car->SetStick(0.f);Advance(1);
+        const double First=Side*Car->Steering;
+        Advance(17);
+        AddInfo(FString::Printf(TEXT("90 km/h %s stick: fine %.3f, half %.3f, first release %.3f, after 0.20 s %.3f"),
+            Side<0?TEXT("left"):TEXT("right"),Fine,Half,First,Side*Car->Steering));
+        TestTrue(TEXT("Stick release unwinds progressively to straight ahead"),
+            First>0. && First<Half && FMath::IsNearlyZero(Car->Steering));
+    }
+    Car->ToggleAssist();
+    Car->SetHandbrake(1.f);
+    TestFalse(TEXT("Handbrake takes over from cruise"),Car->IsAssisted());
+    Car->ToggleAssist();
+    TestFalse(TEXT("A held handbrake blocks cruise re-entry"),Car->IsAssisted());
+    Car->SetHandbrake(0.f);
+    Car->ToggleAssist();
+    TestTrue(TEXT("Cruise is available again after releasing the handbrake"),Car->IsAssisted());
+    Car->SetAssisted(false);
+
     Car->ResetAtStation(49000.);
     Car->SetThrottle(1);
     Advance(210);
@@ -1173,6 +1205,15 @@ bool FApexAudioTest::RunTest(const FString&)
     TestTrue(TEXT("Regrip leaves a brief audible tire release"),Measure()>0 && Motor->RubLevel>.35f && Motor->RubLevel<.65f);
     for(int32 I=0;I<10;++I) Measure();
     TestTrue(TEXT("Tire layer fades away on straightening"),Motor->RubLevel<.001f);
+    float Edge[480]; // 10 ms at 48 kHz
+    Motor->Target.Gravel=1.f;
+    Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
+    TestTrue(TEXT("Road shoulder noise fades in"),Motor->GravelLevel>.30f && Motor->GravelLevel<.38f);
+    for(int32 I=1;I<12;++I) Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
+    TestTrue(TEXT("Sustained gravel retains full volume"),Motor->GravelLevel>.99f);
+    Motor->Target.Gravel=0.f;
+    for(int32 I=0;I<12;++I) Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
+    TestTrue(TEXT("Gravel fades out again on pavement"),Motor->GravelLevel<.01f);
     Motor->Target.Mix.Motor=Motor->Target.Mix.Wind=Motor->Target.Mix.Tires=Motor->Target.Mix.Road=0.f;
     Motor->Target.Gravel=.8f;Motor->Target.Wind=.7f;Motor->Target.DriftRub=.7f;
     for(int32 I=0;I<9;++I) Measure();

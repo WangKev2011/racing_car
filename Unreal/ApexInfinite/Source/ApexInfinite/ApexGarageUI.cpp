@@ -542,26 +542,23 @@ FReply SApexMenuOverlay::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
         return FReply::Handled();
     }
     const EApexMenuModal Modal = PC->GetActiveModal();
+    // Child controls get first refusal. Only a bare menu has a default action.
+    const bool bRootAccept = (Key == EKeys::Enter || Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey())
+        && HasUserFocus(InKeyEvent.GetUserIndex()).IsSet() && !InKeyEvent.IsRepeat();
     if (PC->IsTunePromptOpen() || Modal == EApexMenuModal::Workshop || Modal == EApexMenuModal::PreDrive)
     {
-        if (!PC->IsTunePromptOpen() && Modal == EApexMenuModal::PreDrive && HasKeyboardFocus()
-            && Key == EKeys::Enter && !InKeyEvent.IsRepeat())
+        if (bRootAccept && !PC->IsTunePromptOpen() && Modal == EApexMenuModal::PreDrive)
         {
             PC->ConfirmDrive();
+            return FReply::Handled();
         }
         const FReply Navigation = SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
         return Navigation.IsEventHandled() ? Navigation : FReply::Handled();
     }
-    if (Key == EKeys::Escape || Key==Prefs->KeyFor("PauseMenu"))
+    if (bRootAccept && Modal == EApexMenuModal::None)
     {
-        PC->HandlePauseOrBack();
-        return FReply::Handled();
-    }
-    if (Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey()
-        && PC->GetPlayState() == EApexPlayState::Garage
-        && PC->GetActiveModal() == EApexMenuModal::None)
-    {
-        if (!InKeyEvent.IsRepeat()) PC->RequestDrive();
+        if (PC->GetPlayState() == EApexPlayState::Garage) PC->RequestDrive();
+        else if (PC->GetPlayState() == EApexPlayState::Paused) PC->ResumeDriving();
         return FReply::Handled();
     }
     return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
@@ -569,20 +566,29 @@ FReply SApexMenuOverlay::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent&
 
 FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
-    if (IsEditingMenuText(Event)) return FReply::Unhandled();
+    const FKey Key = Event.GetKey();
+    const bool bPadBack = Key == EKeys::Virtual_Gamepad_Back.GetVirtualKey() || Key == EKeys::Gamepad_Special_Right;
+    if (IsEditingMenuText(Event))
+    {
+        // Leave the numeric field first, without closing the editor or resuming.
+        if (!bPadBack) return FReply::Unhandled();
+        if (Event.IsRepeat()) return FReply::Handled();
+        return FReply::Handled().SetUserFocus(SharedThis(this));
+    }
     auto* PC=Controller.Get();
     if (PC)
     {
-        const FKey Key = Event.GetKey();
         const bool bAccept = Key == EKeys::Enter || Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey();
-        const bool bBack = Key == EKeys::Escape || Key == EKeys::Virtual_Gamepad_Back.GetVirtualKey()
+        const bool bBack = Key == EKeys::Escape || bPadBack
             || Key == GetDefault<UApexPreferences>()->KeyFor("PauseMenu");
         const bool bEditor = PC->GetActiveModal() == EApexMenuModal::Workshop || PC->GetActiveModal() == EApexMenuModal::PreDrive;
-        if ((PC->IsTunePromptOpen() || bEditor) && bBack)
+        const bool bCapturingKey = PC->GetActiveModal() == EApexMenuModal::Settings && !ListeningFor.IsNone();
+        if (bBack && !bCapturingKey && PC->GetPlayState() != EApexPlayState::Driving)
         {
             if (Event.IsRepeat()) return FReply::Handled();
-            if (PC->IsTunePromptOpen()) PC->ResolveTunePrompt(2);
-            else PC->CloseTuneEditor();
+            PC->HandlePauseOrBack();
+            // ResumeDriving already restored viewport focus. Never grab it back.
+            if (PC->GetPlayState() == EApexPlayState::Driving) return FReply::Handled();
             return FReply::Handled().SetUserFocus(SharedThis(this));
         }
         const bool bGarage = PC->GetPlayState() == EApexPlayState::Garage
@@ -604,23 +610,18 @@ FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEv
             if (bGarage && !Event.IsRepeat()) PC->StartDriving();
             return FReply::Handled();
         }
-        if (Key == EKeys::Enter && bGarage)
-        {
-            if (!Event.IsRepeat()) PC->RequestDrive();
-            return FReply::Handled().SetUserFocus(SharedThis(this));
-        }
         if (bAccept && (bEditor || PC->IsTunePromptOpen())
             && (PC->GetActiveModal() != LastFocusModal || PC->IsTunePromptOpen() != bLastPromptOpen))
         {
             // A click changed panels before the next focus update.
             return FReply::Handled();
         }
-        if (Event.IsRepeat() && (bAccept || (bBack && ListeningFor.IsNone()))) return FReply::Handled();
+        if (Event.IsRepeat() && bAccept) return FReply::Handled();
     }
     if(!PC || PC->GetActiveModal()!=EApexMenuModal::Settings || ListeningFor.IsNone())
         return SCompoundWidget::OnPreviewKeyDown(Geometry,Event);
     if(Event.IsRepeat()) return FReply::Handled();
-    if(Event.GetKey()==EKeys::Escape && ListeningFor!=TEXT("PauseMenu"))
+    if(bPadBack || (Key==EKeys::Escape && ListeningFor!=TEXT("PauseMenu")))
     {
         ListeningFor=NAME_None;
         BindingMessage.Reset();
@@ -953,7 +954,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                         const FString Name=Prefs->KeyLabel("NextCar");
                         const FString Back=Key==EKeys::LeftShift || Key==EKeys::RightShift
                             ? FString() : FString::Printf(TEXT("    Shift + %s 上一辆"),*Name);
-                        return FText::FromString(FString::Printf(TEXT("%s 下一辆%s    Enter 出发前调校    Shift + Enter 直接上路"),*Name,*Back));
+                        return FText::FromString(FString::Printf(TEXT("%s 下一辆%s"),*Name,*Back));
                     })
                 ]
             ]
@@ -1008,26 +1009,36 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                 [ DockDivider() ]
                 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                 [
-                    SNew(SBox).WidthOverride(138.f).HeightOverride(80.f)
+                    SNew(SBox).WidthOverride(212.f).HeightOverride(80.f)
                     [
                         SNew(SVerticalBox)
                         + SVerticalBox::Slot().FillHeight(1.f)
                         [
-                            SNew(SButton).ButtonStyle(PrimaryCtaStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                            SNew(SButton).ButtonStyle(PrimaryCtaStyle.Get()).HAlign(HAlign_Fill).VAlign(VAlign_Center)
+                            .ContentPadding(FMargin(0.f))
                             .ToolTipText(FText::FromString(TEXT("Shift + Enter  按当前调校直接出发")))
                             .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC)
                             {
                                 if (PC.GetPlayState()==EApexPlayState::Garage && PC.GetActiveModal()==EApexMenuModal::None
                                     && !PC.IsTunePromptOpen()) PC.StartDriving();
                             }))
-                            [ MakeLabel(TEXT("直接上路"), FontBold(12), ColDarkInk) ]
+                            [
+                                SNew(SHorizontalBox)
+                                +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[ MakeLabel(TEXT("直接上路"),FontBold(12),ColDarkInk) ]
+                                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ MakeLabel(TEXT("Shift+Enter"),FontBold(10),ColDarkInk) ]
+                            ]
                         ]
                         + SVerticalBox::Slot().FillHeight(1.f).Padding(0.f,4.f,0.f,0.f)
                         [
-                            SNew(SButton).ButtonStyle(PillButtonStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                            SNew(SButton).ButtonStyle(PillButtonStyle.Get()).HAlign(HAlign_Fill).VAlign(VAlign_Center)
+                            .ContentPadding(FMargin(12.f,0.f))
                             .ToolTipText(FText::FromString(TEXT("Enter  打开出发前调校")))
                             .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC) { PC.RequestDrive(); }))
-                            [ MakeLabel(TEXT("出发前调校"), FontBold(11), ColTextMain) ]
+                            [
+                                SNew(SHorizontalBox)
+                                +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[ MakeLabel(TEXT("出发前调校"),FontBold(11),ColTextMain) ]
+                                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ MakeLabel(TEXT("Enter"),FontBold(10),ColTextSub) ]
+                            ]
                         ]
                     ]
                 ]
@@ -1053,9 +1064,10 @@ const FKeyHint DrivingHints[] = {
 };
 
 const FKeyHint MenuHints[] = {
-    { TEXT("Camera"), TEXT("切换视角"), TEXT("切换驾驶视角") },
+    { TEXT("Camera / ScenicView"), TEXT("视角 / 隐藏界面"), TEXT("切换视角 / 隐藏或显示驾驶界面") },
     { TEXT("NextCar"), TEXT("切换车型"), TEXT("切换车型") },
-    { TEXT("AutoDrive / ResetCar"), TEXT("智驾 / 复位"), TEXT("智能驾驶（点 AI 切换高速漂移） / 复位") },
+    { TEXT("AutoDrive / PilotMode"), TEXT("智驾 / 切模式"), TEXT("智驾或接管 / 巡航与高速漂移切换") },
+    { TEXT("ResetCar"), TEXT("复位"), TEXT("复位到路中央") },
     { TEXT("ToggleMute"), nullptr, TEXT("静音切换") },
     { TEXT("PauseMenu"), TEXT("暂停菜单"), TEXT("暂停 / 菜单") },
 };
@@ -1085,13 +1097,13 @@ void AddKeyRows(SVerticalBox& Rows, TConstArrayView<FKeyHint> Hints, const FSlat
                     SNew(SBorder).BorderImage(Brush).HAlign(HAlign_Center)
                     .Padding(bCompact ? FMargin(6.f, 2.f) : FMargin(10.f, 5.f))
                     [
-                        SNew(STextBlock).Font(FontBold(bCompact ? 9 : 10)).ColorAndOpacity(ColAccent)
+                        SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColAccent)
                         .Text_Lambda([Actions = FString(Hint.Actions)] { return BindingHint(Actions); })
                     ]
                 ]
             ]
             + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(0.f, Y)
-            [ MakeLabel(bCompact ? Hint.ShortDescription : Hint.Description, FontRegular(bCompact ? 9 : 11), ColTextMain) ]
+            [ MakeLabel(bCompact ? Hint.ShortDescription : Hint.Description, FontRegular(11), ColTextMain) ]
         ];
     }
 }
@@ -1104,7 +1116,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildHoverKeyGuide()
     AddKeyRows(*Left, DrivingHints, KeyCapBrush.Get(), true);
     AddKeyRows(*Right, MenuHints, KeyCapBrush.Get(), true);
 
-    return SAssignNew(HoverGuideBox, SBox).Tag(TEXT("GarageGuide")).WidthOverride(336.f)
+    return SAssignNew(HoverGuideBox, SBox).Tag(TEXT("GarageGuide")).WidthOverride(400.f)
         .Visibility_Lambda([this]
         {
             return HoverGuideAlpha > 0.01f ? EVisibility::Visible : EVisibility::Collapsed;
@@ -1405,6 +1417,8 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
             .Text_Lambda([this]{
                 if (!Controller.IsValid() || !Controller->CanRayTrace())
                     return FText::FromString(TEXT("当前设备或图形模式不支持硬件光追，已使用屏幕空间反射。"));
+                if (Controller->GetQualityLevel()==1 && Controller->GetRayTracingMode()>0)
+                    return FText::FromString(TEXT("均衡画质下仍开着硬件光追。画面卡顿时，可以将硬件光追设为「关」。"));
                 switch (Controller->GetRayTracingMode())
                 {
                 case 2: return FText::FromString(Controller->CanTraceSunShadows()

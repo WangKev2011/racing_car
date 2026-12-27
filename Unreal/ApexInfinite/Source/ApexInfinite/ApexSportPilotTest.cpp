@@ -129,9 +129,59 @@ public:
             Key(IE_Released);
             WaitUntil = Now + .1;
             break;
-        default:
+        case 10:
             Test->TestTrue(TEXT("One F press releases control and hides the pilot cursor"),
                 !Car->IsAssisted() && !Car->IsSportPilot() && !PC->bShowMouseCursor);
+            Car->ResetAtStation(144300.);
+            PC->SetCameraView(0);
+            Tap(EKeys::Gamepad_FaceButton_Left);
+            break;
+        case 11:
+            Test->TestTrue(TEXT("Controller starts cruise"),Car->IsAssisted() && !Car->IsSportPilot());
+            Tap(EKeys::G);
+            break;
+        case 12:
+            Test->TestTrue(TEXT("G selects sport without a mouse"),Car->IsSportPilot());
+            Tap(EKeys::Gamepad_DPad_Up);
+            break;
+        case 13:
+            Test->TestTrue(TEXT("Controller returns to cruise"),Car->IsAssisted() && !Car->IsSportPilot());
+            Tap(EKeys::H);
+            WaitUntil=Now+.65;
+            break;
+        case 14:
+        {
+            Test->TestTrue(TEXT("Scenic view hides cursor and disables hit targets"),
+                PC->IsScenicView() && !PC->bShowMouseCursor && !PC->bEnableClickEvents);
+            int32 W=0,H=0;
+            PC->GetViewportSize(W,H);
+            const float Scale=FMath::Clamp(H/820.f,.65f,1.35f);
+            PC->GetHUD()->UpdateAndDispatchHitBoxClickEvents(FVector2D(W-118.*Scale,H-52.*Scale),IE_Pressed);
+            Test->TestTrue(TEXT("Hidden AI target cannot change modes"),Car->IsAssisted() && !Car->IsSportPilot());
+            Capture(TEXT("scenic-pass.png"));
+            break;
+        }
+        case 15:
+            Tap(EKeys::Gamepad_FaceButton_Top);
+            WaitUntil=Now+.5;
+            break;
+        case 16:
+            Test->TestTrue(TEXT("Controller camera change keeps scenic view"),Car->CurrentCameraIndex()==1 && PC->IsScenicView());
+            Capture(TEXT("scenic-cockpit.png"));
+            break;
+        case 17:
+            Tap(EKeys::Gamepad_DPad_Down);
+            break;
+        case 18:
+            Test->TestTrue(TEXT("Controller restores assisted HUD"),!PC->IsScenicView() && PC->bShowMouseCursor);
+            Tap(EKeys::H);
+            break;
+        case 19:
+            Test->TestTrue(TEXT("H can hide again"),PC->IsScenicView());
+            Tap(EKeys::F);
+            break;
+        default:
+            Test->TestTrue(TEXT("Manual takeover restores the HUD"),!PC->IsScenicView() && !Car->IsAssisted());
             return Finish();
         }
         ++Stage;
@@ -139,10 +189,15 @@ public:
     }
 
 private:
-    void Key(EInputEvent Event)
+    void Tap(FKey Button)
+    {
+        Key(IE_Pressed, Button);
+        Key(IE_Released, Button);
+    }
+    void Key(EInputEvent Event,FKey Button=EKeys::F)
     {
         PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport, FInputDeviceId::CreateFromInternalId(0),
-            EKeys::F, Event, Event == IE_Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+            Button, Event, Event == IE_Pressed ? 1.f : 0.f, Button.IsGamepadKey(), FPlatformTime::Cycles64()));
     }
     void Capture(const TCHAR* Name)
     {
