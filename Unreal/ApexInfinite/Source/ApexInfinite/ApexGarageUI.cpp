@@ -397,7 +397,6 @@ void SApexMenuOverlay::Construct(const FArguments& InArgs)
     [
         SNew(SOverlay)
         + SOverlay::Slot() [ BuildGarageLayer() ]
-        + SOverlay::Slot() [ BuildHoverKeyGuide() ]
         + SOverlay::Slot() [ BuildPauseLayer() ]
         + SOverlay::Slot() [ BuildHelpModal() ]
         + SOverlay::Slot() [ BuildSettingsModal() ]
@@ -586,8 +585,26 @@ FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEv
             else PC->CloseTuneEditor();
             return FReply::Handled().SetUserFocus(SharedThis(this));
         }
-        if (Key == EKeys::Enter && PC->GetPlayState() == EApexPlayState::Garage
-            && PC->GetActiveModal() == EApexMenuModal::None && !PC->IsTunePromptOpen())
+        const bool bGarage = PC->GetPlayState() == EApexPlayState::Garage
+            && PC->GetActiveModal() == EApexMenuModal::None && !PC->IsTunePromptOpen();
+        // Garage disables pawn input. Catch the configured shortcut before Slate
+        // treats Tab as focus navigation. Keep system shortcuts and modals intact.
+        if (bGarage && Key == GetDefault<UApexPreferences>()->KeyFor("NextCar")
+            && (!Event.IsControlDown() || Key==EKeys::LeftControl || Key==EKeys::RightControl)
+            && (!Event.IsAltDown() || Key==EKeys::LeftAlt || Key==EKeys::RightAlt)
+            && (!Event.IsCommandDown() || Key==EKeys::LeftCommand || Key==EKeys::RightCommand))
+        {
+            const bool bPrevious = Event.IsShiftDown() && Key!=EKeys::LeftShift && Key!=EKeys::RightShift;
+            if (!Event.IsRepeat()) PC->SelectCar(PC->GetSelectedCarIndex() + (bPrevious ? -1 : 1));
+            return FReply::Handled().SetUserFocus(SharedThis(this));
+        }
+        if (Key == EKeys::Enter && Event.IsShiftDown() && (bGarage || bEditor || PC->IsTunePromptOpen()))
+        {
+            // Never use the shortcut as confirmation in a tuning or save dialog.
+            if (bGarage && !Event.IsRepeat()) PC->StartDriving();
+            return FReply::Handled();
+        }
+        if (Key == EKeys::Enter && bGarage)
         {
             if (!Event.IsRepeat()) PC->RequestDrive();
             return FReply::Handled().SetUserFocus(SharedThis(this));
@@ -904,7 +921,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
         + SOverlay::Slot() [ SNew(SApexOrbitSurface).Controller(Controller) ]
         + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(44.f, 36.f, 0.f, 0.f)
         [
-            SNew(SVerticalBox)
+            SNew(SVerticalBox).Visibility(EVisibility::HitTestInvisible)
             + SVerticalBox::Slot().AutoHeight()
             [ MakeAccentHeading(AccentBarBrush.Get(), 24.f, Brand) ]
             + SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -924,6 +941,22 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
             [ SNew(STextBlock).Text(FText::FromString(TEXT("拖拽环视 360°   ·   双击复位")))
                 .Font(FontBold(11)).ColorAndOpacity(ColTextMain)
                 .ShadowOffset(FVector2D(1.,1.)).ShadowColorAndOpacity(FLinearColor::Black) ]
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 5.f, 0.f, 0.f)
+            [
+                SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(13.f,7.f))
+                [
+                    SNew(STextBlock).Font(FontBold(11)).ColorAndOpacity(ColTextMain)
+                    .Text_Lambda([]
+                    {
+                        const auto* Prefs=GetDefault<UApexPreferences>();
+                        const FKey Key=Prefs->KeyFor("NextCar");
+                        const FString Name=Prefs->KeyLabel("NextCar");
+                        const FString Back=Key==EKeys::LeftShift || Key==EKeys::RightShift
+                            ? FString() : FString::Printf(TEXT("    Shift + %s 上一辆"),*Name);
+                        return FText::FromString(FString::Printf(TEXT("%s 下一辆%s    Enter 出发前调校    Shift + Enter 直接上路"),*Name,*Back));
+                    })
+                ]
+            ]
         ]
 
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 34.f, 40.f, 0.f)
@@ -945,14 +978,20 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
         ]
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 84.f, 40.f, 0.f)
         [
-            SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(8.f)
+            SNew(SVerticalBox).Visibility(EVisibility::SelfHitTestInvisible)
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
             [
-                SNew(SHorizontalBox)
-                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 14.f, 0.f)
-                [ MakeLabel(TEXT("出发地"), FontBold(11), ColAccent) ]
-                + SHorizontalBox::Slot().AutoWidth()
-                [ SNew(SBox).WidthOverride(332.f) [ BuildRegionSelector(false) ] ]
+                SNew(SBorder).Tag(TEXT("GarageRegions")).BorderImage(GlassCardBrush.Get()).Padding(8.f)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 14.f, 0.f)
+                    [ MakeLabel(TEXT("出发地"), FontBold(11), ColAccent) ]
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [ SNew(SBox).WidthOverride(332.f) [ BuildRegionSelector(false) ] ]
+                ]
             ]
+            + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f,10.f,0.f,0.f)
+            [ BuildHoverKeyGuide() ]
         ]
         + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f, 0.f, 24.f, 34.f)
         [
@@ -969,8 +1008,28 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildGarageLayer()
                 [ DockDivider() ]
                 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                 [
-                    MakeTextButton(PrimaryCtaStyle.Get(), TEXT("开始驾驶  >"),
-                        ControllerClick(Controller, [](AApexPlayerController& PC) { PC.RequestDrive(); }), 13, ColDarkInk)
+                    SNew(SBox).WidthOverride(138.f).HeightOverride(80.f)
+                    [
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().FillHeight(1.f)
+                        [
+                            SNew(SButton).ButtonStyle(PrimaryCtaStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                            .ToolTipText(FText::FromString(TEXT("Shift + Enter  按当前调校直接出发")))
+                            .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC)
+                            {
+                                if (PC.GetPlayState()==EApexPlayState::Garage && PC.GetActiveModal()==EApexMenuModal::None
+                                    && !PC.IsTunePromptOpen()) PC.StartDriving();
+                            }))
+                            [ MakeLabel(TEXT("直接上路"), FontBold(12), ColDarkInk) ]
+                        ]
+                        + SVerticalBox::Slot().FillHeight(1.f).Padding(0.f,4.f,0.f,0.f)
+                        [
+                            SNew(SButton).ButtonStyle(PillButtonStyle.Get()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                            .ToolTipText(FText::FromString(TEXT("Enter  打开出发前调校")))
+                            .OnClicked(ControllerClick(Controller, [](AApexPlayerController& PC) { PC.RequestDrive(); }))
+                            [ MakeLabel(TEXT("出发前调校"), FontBold(11), ColTextMain) ]
+                        ]
+                    ]
                 ]
             ]
         ];
@@ -996,7 +1055,7 @@ const FKeyHint DrivingHints[] = {
 const FKeyHint MenuHints[] = {
     { TEXT("Camera"), TEXT("切换视角"), TEXT("切换驾驶视角") },
     { TEXT("NextCar"), TEXT("切换车型"), TEXT("切换车型") },
-    { TEXT("AutoDrive / ResetCar"), TEXT("智驾 / 复位"), TEXT("智能驾驶 / 回到路面") },
+    { TEXT("AutoDrive / ResetCar"), TEXT("智驾 / 复位"), TEXT("智能驾驶（点 AI 切换高速漂移） / 复位") },
     { TEXT("ToggleMute"), nullptr, TEXT("静音切换") },
     { TEXT("PauseMenu"), TEXT("暂停菜单"), TEXT("暂停 / 菜单") },
 };
@@ -1045,23 +1104,17 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildHoverKeyGuide()
     AddKeyRows(*Left, DrivingHints, KeyCapBrush.Get(), true);
     AddKeyRows(*Right, MenuHints, KeyCapBrush.Get(), true);
 
-    return SNew(SOverlay)
-        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 76.f, 40.f, 0.f)
+    return SAssignNew(HoverGuideBox, SBox).Tag(TEXT("GarageGuide")).WidthOverride(336.f)
+        .Visibility_Lambda([this]
+        {
+            return HoverGuideAlpha > 0.01f ? EVisibility::Visible : EVisibility::Collapsed;
+        })
         [
-            SAssignNew(HoverGuideBox, SBox).WidthOverride(336.f)
-            .Visibility_Lambda([this]
-            {
-                const auto* PC = Controller.Get();
-                return PC && PC->GetPlayState() == EApexPlayState::Garage && PC->GetActiveModal() == EApexMenuModal::None
-                    && !PC->IsTunePromptOpen() && HoverGuideAlpha > 0.01f ? EVisibility::Visible : EVisibility::Collapsed;
-            })
+            SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(16.f, 12.f))
             [
-                SNew(SBorder).BorderImage(GlassCardBrush.Get()).Padding(FMargin(16.f, 12.f))
-                [
-                    SNew(SHorizontalBox)
-                    + SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f) [ Left ]
-                    + SHorizontalBox::Slot().FillWidth(1.f) [ Right ]
-                ]
+                SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 10.f, 0.f) [ Left ]
+                + SHorizontalBox::Slot().FillWidth(1.f) [ Right ]
             ]
         ];
 }

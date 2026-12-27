@@ -83,6 +83,33 @@ public:
             case 1:
             {
                 VerifyCarSwatchesAndSelector(PC, UI, 0);
+                if (FParse::Param(FCommandLine::Get(),TEXT("ApexGarageProbe")))
+                {
+                    auto Window=GEngine->GameViewport->GetWindow().ToSharedRef();
+                    if (!bGarageHovered)
+                    {
+                        bGarageHovered=true;
+                        auto Help=FindExactLabel(Window,TEXT("帮助"));
+                        if (!Test->TestNotNull(TEXT("Garage help label"),Help.Get())) return true;
+                        const FVector2D P=Help->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(.5f,.5f));
+                        auto& Slate=FSlateApplication::Get();
+                        const auto Path=Slate.LocateWindowUnderMouse(P,{Window},true);
+                        Slate.RoutePointerMoveEvent(Path,FPointerEvent(0,P,P-FVector2D(2.,0.),{},EKeys::Invalid,0,FModifierKeysState()),false);
+                        WaitUntil=Now+.18;
+                        --Stage;
+                        return false;
+                    }
+                    auto Regions=FindWidget(Window,TEXT("GarageRegions"));
+                    auto Guide=FindWidget(Window,TEXT("GarageGuide"));
+                    if (Test->TestNotNull(TEXT("Visible region selector"),Regions.Get())
+                        && Test->TestNotNull(TEXT("Hover reveals quick controls"),Guide.Get()))
+                    {
+                        const auto Bottom=Regions->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(1.f,1.f));
+                        const auto Top=Guide->GetTickSpaceGeometry().GetAbsolutePosition();
+                        Test->TestTrue(TEXT("Hover guide leaves the entire region selector clear"),Top.Y>Bottom.Y);
+                        Capture(TEXT("garage-shortcuts.png"));
+                    }
+                }
                 VerifyShowcaseDrag(PC, UI);
                 PC->SelectCar(1);
                 PC->SelectPaint(2);
@@ -120,9 +147,13 @@ public:
                     WaitUntil = Now + .60;
                     return false;
                 }
+                VerifyGarageShortcuts(PC);
                 // Select Car 1 before starting drive so we can verify vehicle retention on Return to Garage
                 PC->SelectCar(1);
-                PC->StartDriving();
+                ClickExactLabel(TEXT("直接上路"));
+                Test->TestTrue(TEXT("Direct drive button immediately starts the selected car"),
+                    PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveCar()->CurrentCarIndex()==1
+                    && PC->GetActiveModal()==EApexMenuModal::None);
                 WaitUntil = Now + 0.25;
                 return false;
 
@@ -296,6 +327,56 @@ private:
         }
 
         ClickWidget(Node.ToSharedRef());
+    }
+
+    void VerifyGarageShortcuts(AApexPlayerController* PC)
+    {
+        // The pawn is disabled in the garage. Route through Slate, with no
+        // change to the player's saved bindings or the live driving map.
+        auto* Prefs=GetMutableDefault<UApexPreferences>();
+        const auto Saved=Prefs->KeyOverrides;
+        Prefs->KeyOverrides.Reset();
+        auto Press=[](FKey Key,bool bShift=false,bool bRepeat=false)
+        {
+            const FModifierKeysState Mods(bShift,false,false,false,false,false,false,false,false);
+            auto& Slate=FSlateApplication::Get();
+            Slate.ProcessKeyDownEvent(FKeyEvent(Key,Mods,0,bRepeat,0,0));
+            Slate.ProcessKeyUpEvent(FKeyEvent(Key,Mods,0,false,0,0));
+        };
+        Press(EKeys::Tab);
+        Test->TestEqual(TEXT("Garage Tab wraps from last car to first"),PC->GetSelectedCarIndex(),0);
+        Press(EKeys::Tab,false,true);
+        Test->TestEqual(TEXT("Garage ignores repeat events"),PC->GetSelectedCarIndex(),0);
+        Press(EKeys::Tab,true);
+        Test->TestEqual(TEXT("Garage Shift+Tab wraps backwards"),PC->GetSelectedCarIndex(),ApexTune::CarCount-1);
+        FString Reason;
+        Test->TestTrue(TEXT("Alternate garage shortcut is valid"),Prefs->AssignKey(TEXT("NextCar"),EKeys::J,Reason));
+        Press(EKeys::J);
+        Test->TestEqual(TEXT("Garage uses the remapped NextCar action"),PC->GetSelectedCarIndex(),0);
+        Prefs->KeyOverrides=Saved;
+
+        const float Torque=PC->TuneDraft().Torque;
+        const int32 Slot=PC->TuneSlot(), Region=PC->GetCurrentRegionIndex();
+        const bool bFilled=PC->TuneSlotFilled(Slot);
+        Press(EKeys::Enter);
+        Test->TestTrue(TEXT("Enter still opens pre-drive setup"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
+        PC->SetTuneValue(EApexTuneParam::Torque,Torque>100.f ? 90.f : 110.f);
+        PC->CloseTuneEditor();
+        Press(EKeys::Enter,true);
+        Test->TestTrue(TEXT("Quick start cannot bypass unsaved setup"),PC->IsTunePromptOpen()
+            && PC->GetPlayState()==EApexPlayState::Garage);
+        PC->ResolveTunePrompt(1);
+        PC->SelectRegion(ApexRegions::Snow);
+        const FLinearColor Paint=PC->TunePaint();
+        Press(EKeys::Enter,true);
+        Test->TestTrue(TEXT("Shift+Enter drives the current setup at the chosen marker without saving"),
+            PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveModal()==EApexMenuModal::None
+            && PC->GetCurrentRegionIndex()==ApexRegions::Snow && PC->GetActiveCar()->CurrentCarIndex()==0
+            && PC->TuneDraft().Torque==Torque && PC->TunePaint().Equals(Paint)
+            && PC->TuneSlot()==Slot && PC->TuneSlotFilled(Slot)==bFilled);
+        PC->EnterGarage(false);
+        PC->SelectRegion(Region);
+        PC->ResetShowcase();
     }
 
     void VerifyShowcaseDrag(AApexPlayerController* PC, TSharedPtr<SApexMenuOverlay> UI)
@@ -657,6 +738,7 @@ private:
     FAutomationTestBase* Test = nullptr;
     int32 WorkshopStage=-1, SettingsStage=0, RegionStep=-1;
     bool bWorkshopProbeDone = false;
+    bool bGarageHovered = false;
     double StartTime = 0.0;
     double WaitUntil = 0.0;
     int32 Stage = 0;

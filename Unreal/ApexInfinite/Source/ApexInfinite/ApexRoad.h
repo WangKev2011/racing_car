@@ -38,6 +38,7 @@ class APEXINFINITE_API AApexRoad : public AActor
     GENERATED_BODY()
 public:
     AApexRoad();
+    static constexpr int32 RetainingSection = 7;
     virtual void BeginPlay() override;
     /** Arc-length road API (S = station in cm, Lat = signed lateral offset in cm, +right). */
     static FVector RoadPointAt(double S, double Lat = 0.0);

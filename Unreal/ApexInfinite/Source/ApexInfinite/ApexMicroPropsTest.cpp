@@ -246,7 +246,7 @@ bool FApexMicroPropsTest::RunTest(const FString&)
             { TEXT("FirewoodPile"), 1 }, { TEXT("RopeBarrier"), 2 }, { TEXT("ViewingBinoculars"), 1 },
             { TEXT("LanternString"), 1 }, { TEXT("BuntingLine"), 1 }
         };
-        CheckScene(TEXT("GroupC_RestArea"), 159800.0, C, UE_ARRAY_COUNT(C));
+        CheckScene(TEXT("GroupC_RestArea"), 143300.0, C, UE_ARRAY_COUNT(C));
     }
     // Group D: Red Mesa desert outpost.
     {
@@ -268,8 +268,8 @@ bool FApexMicroPropsTest::RunTest(const FString&)
     };
     const FRepeat Repeats[] = {
         { TEXT("ShrineSign"), 100000.0 }, { TEXT("ShrineSteps"), 110800.0 },
-        { TEXT("Delineator"), 132000.0 }, { TEXT("RouteMapBoard"), 159800.0 },
-        { TEXT("LanternString"), 159800.0 }, { TEXT("FencePostWire"), 525000.0 }
+        { TEXT("Delineator"), 132000.0 }, { TEXT("RouteMapBoard"), 143300.0 },
+        { TEXT("LanternString"), 143300.0 }, { TEXT("FencePostWire"), 525000.0 }
     };
     const FVector Shift = ApexPath::PointAt(ApexPath::CycleLengthCm) - ApexPath::PointAt(0.0);
     for (const FRepeat& Repeat : Repeats)
@@ -395,16 +395,16 @@ bool FApexMicroPropsTest::RunTest(const FString&)
         }
 
         // Group C: summit rest-area lawn, route map board face-on, lodge porch hanging lines.
-        Car->ResetAtStation(159800.0);
-        Road->Stream(159800.0);
+        Car->ResetAtStation(143300.0);
+        Road->Stream(143300.0);
         Props->RefreshNow();
         {
-            const FVector CamRest = AApexRoad::RoadPointAt(158500.0, 280.0) + FVector(0, 0, 205.0);
-            const FVector LookRest = AApexRoad::RoadPointAt(159600.0, 1460.0) + FVector(0, 0, 110.0);
-            const FVector CamLodge = AApexRoad::RoadPointAt(158850.0, 480.0) + FVector(0, 0, 235.0);
-            const FVector LookLodge = AApexRoad::RoadPointAt(160500.0, 1580.0) + FVector(0, 0, 160.0);
-            Shots.Add({ TEXT("microprops-restarea.png"), 159800.0, CamRest, LookRest, 60.f });
-            Shots.Add({ TEXT("microprops-restarea-lodge.png"), 159800.0, CamLodge, LookLodge, 58.f });
+            const FVector CamRest = AApexRoad::RoadPointAt(142000.0, 280.0) + FVector(0, 0, 205.0);
+            const FVector LookRest = AApexRoad::RoadPointAt(143100.0, 1460.0) + FVector(0, 0, 110.0);
+            const FVector CamLodge = AApexRoad::RoadPointAt(142350.0, 480.0) + FVector(0, 0, 235.0);
+            const FVector LookLodge = AApexRoad::RoadPointAt(144000.0, 1580.0) + FVector(0, 0, 160.0);
+            Shots.Add({ TEXT("microprops-restarea.png"), 143300.0, CamRest, LookRest, 60.f });
+            Shots.Add({ TEXT("microprops-restarea-lodge.png"), 143300.0, CamLodge, LookLodge, 58.f });
             TArray<FTransform> MapT;
             Props->GetInstances(TEXT("RouteMapBoard"), MapT);
             if (MapT.Num() > 0)
@@ -412,7 +412,7 @@ bool FApexMicroPropsTest::RunTest(const FString&)
                 const double Yaw = MapT[0].Rotator().Yaw;
                 const FVector Front(-FMath::Sin(FMath::DegreesToRadians(Yaw)), FMath::Cos(FMath::DegreesToRadians(Yaw)), 0.0);
                 const FVector Pos = MapT[0].GetLocation();
-                Shots.Add({ TEXT("microprops-map-close.png"), 159800.0,
+                Shots.Add({ TEXT("microprops-map-close.png"), 143300.0,
                     Pos + Front * 390.0 + FVector(0, 0, 118.0), Pos + FVector(0, 0, 116.0), 44.f });
             }
         }
@@ -434,9 +434,9 @@ bool FApexMicroPropsTest::RunTest(const FString&)
         // one 9 km cycle later.
         {
             const double NextCycle = ApexPath::CycleLengthCm;
-            const FVector CamRestNext = AApexRoad::RoadPointAt(158500.0 + NextCycle, 280.0) + FVector(0, 0, 205.0);
-            const FVector LookRestNext = AApexRoad::RoadPointAt(159600.0 + NextCycle, 1460.0) + FVector(0, 0, 110.0);
-            Shots.Add({ TEXT("microprops-cycle1-restarea.png"), 159800.0 + NextCycle, CamRestNext, LookRestNext, 60.f });
+            const FVector CamRestNext = AApexRoad::RoadPointAt(142000.0 + NextCycle, 280.0) + FVector(0, 0, 205.0);
+            const FVector LookRestNext = AApexRoad::RoadPointAt(143100.0 + NextCycle, 1460.0) + FVector(0, 0, 110.0);
+            Shots.Add({ TEXT("microprops-cycle1-restarea.png"), 143300.0 + NextCycle, CamRestNext, LookRestNext, 60.f });
         }
 
         for (const FMicroShot& Shot : Shots)

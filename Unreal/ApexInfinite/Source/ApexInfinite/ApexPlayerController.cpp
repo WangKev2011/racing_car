@@ -198,7 +198,13 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
     }
     else if (PlayState == EApexPlayState::Driving)
     {
-        if (const AApexCar* Car = GetActiveCar()) UpdateDriftRumble(.40f * Car->DriftFeedback());
+        if (const AApexCar* Car = GetActiveCar())
+        {
+            // AutoDrive is bound on the pawn. Only switch capture when its state
+            // changes, so clicks and camera keys keep reaching the viewport.
+            if (bShowMouseCursor != Car->IsAssisted()) ApplyDrivingInputMode();
+            UpdateDriftRumble(.40f * Car->DriftFeedback());
+        }
     }
 }
 
@@ -761,10 +767,20 @@ void AApexPlayerController::ApplyUIInputMode()
 
 void AApexPlayerController::ApplyDrivingInputMode()
 {
-    FInputModeGameOnly Mode;
-    SetInputMode(Mode);
-    bShowMouseCursor = false;
-    bEnableClickEvents = false;
+    const bool bPilot = IsSmartDriveEnabled();
+    if (bPilot)
+    {
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen);
+        Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+    }
+    else
+    {
+        SetInputMode(FInputModeGameOnly());
+    }
+    bShowMouseCursor = bPilot;
+    bEnableClickEvents = bPilot;
     bEnableMouseOverEvents = false;
     if (FSlateApplication::IsInitialized())
     {

@@ -5,6 +5,7 @@
 #include "ApexPlayerController.h"
 #include "ApexRoad.h"
 #include "CanvasItem.h"
+#include "Engine/Font.h"
 #include "GlobalRenderResources.h"
 #include "Containers/StaticArray.h"
 #include "Engine/Canvas.h"
@@ -12,6 +13,108 @@
 #include "GameFramework/PlayerController.h"
 
 #include "ApexRouteMap.h"
+
+namespace
+{
+const FName PilotSwitch(TEXT("PilotSwitch"));
+const FName PilotCluster(TEXT("PilotCluster"));
+
+FLinearColor PilotAccent(const AApexCar* Car)
+{
+    return Car->IsSportPilot() ? FLinearColor(1.f,.46f,.08f) : FLinearColor(.24f,.94f,.65f);
+}
+
+FLinearColor TurnAccent(const ApexRouteMap::FTurn& Turn,double Speed)
+{
+    using ApexRouteMap::ETurnShape;
+    if(!Turn.IsNear(Speed)) return FLinearColor(.76f,.88f,1.f);
+    if(Turn.Shape==ETurnShape::Hairpin) return FLinearColor(1.f,.30f,.14f);
+    if(Turn.Shape==ETurnShape::Tight) return FLinearColor(1.f,.66f,.13f);
+    return FLinearColor(.27f,.96f,1.f);
+}
+
+FString DistanceToTurn(const ApexRouteMap::FTurn& Turn)
+{
+    return Turn.Metres>0 ? FString::Printf(TEXT("%d m"),Turn.Metres) : FString(TEXT("弯中"));
+}
+
+// The runtime face is shared with the instruments so the glyph atlas is
+// rasterised at the display size even on a bright high-DPI snow stage.
+void DialText(UCanvas* Canvas, const AApexCar* Car, const FString& Value,
+              FVector2D Center, float Size, FLinearColor Color, FName Face=TEXT("Bold"))
+{
+    UFont* Font=Car->DriverFont();
+    if(!Font) return;
+    FCanvasTextItem Item(Center,FText::FromString(Value),FSlateFontInfo(Font,FMath::Max(8.f,Size),Face),Color);
+    Item.bCentreX=Item.bCentreY=true;
+    Canvas->DrawItem(Item);
+}
+
+void DrawGaugeShade(UCanvas* Canvas, FVector2D Center, float Scale)
+{
+    // Two rings in a single submission. Preserve peripheral vision while
+    // providing enough contrast under the speed and the unlit tach ticks.
+    using V=FVector2D;
+    FCanvasTriangleItem Dial(V::ZeroVector,V::ZeroVector,V::ZeroVector,GWhiteTexture);
+    Dial.BlendMode=SE_BLEND_Translucent;
+    constexpr int32 Slices=60;
+    Dial.TriangleList.Reset(Slices*3);
+    const FLinearColor Core(.006f,.013f,.025f,.89f);
+    const FLinearColor Edge(.009f,.019f,.033f,.75f);
+    const FLinearColor Clear(.009f,.019f,.033f,0.f);
+    auto Add=[&](V A,V B,V C,FLinearColor CA,FLinearColor CB,FLinearColor CC)
+    {
+        auto& T=Dial.TriangleList.AddDefaulted_GetRef();
+        T.V0_Pos=A; T.V1_Pos=B; T.V2_Pos=C;
+        T.V0_UV=T.V1_UV=T.V2_UV=V::ZeroVector;
+        T.V0_Color=CA; T.V1_Color=CB; T.V2_Color=CC;
+    };
+    V Inner=Center+V(82.*Scale,0.), Outer=Center+V(93.*Scale,0.);
+    for(int32 I=1; I<=Slices; ++I)
+    {
+        const double A=I*(2.*UE_DOUBLE_PI/Slices);
+        const V Dir=V(FMath::Cos(A),FMath::Sin(A))*Scale;
+        const V B=Center+Dir*82., C=Center+Dir*93.;
+        Add(Center,Inner,B,Core,Edge,Edge);
+        Add(Inner,Outer,C,Edge,Clear,Clear);
+        Add(Inner,C,B,Edge,Clear,Edge);
+        Inner=B; Outer=C;
+    }
+    Canvas->DrawItem(Dial);
+}
+
+void DrawDriftReadout(UCanvas* Canvas, const AApexCar* Car, float S)
+{
+    const double Seconds=Car->DriftSeconds();
+    const bool bSliding=Seconds>0.;
+    if(!bSliding && Car->DriftAward()<=0) return;
+    const float X=Canvas->ClipX-118.f*S;
+    const float Y=Canvas->ClipY-(Car->CurrentCameraIndex()==1 ? 68.f : 232.f)*S;
+    const int32 Pending=Car->PendingDriftPoints();
+    const FLinearColor Accent=Pending || !bSliding ? FLinearColor(.27f,.98f,.76f) : FLinearColor(1.f,.66f,.20f);
+    auto Strip=[&](float Left,float Top,float Width,float Height,FLinearColor Color)
+    {
+        Canvas->K2_DrawTexture(nullptr,{X+Left*S,Y+Top*S},{Width*S,Height*S},{0.,0.},{1.,1.},Color,BLEND_Translucent,0.f,{0.,0.});
+    };
+    Strip(-90,-26,180,52,FLinearColor(.005f,.014f,.028f,.87f));
+    Strip(-90,-26,3,52,Accent);
+    if(bSliding)
+    {
+        const float Fraction=FMath::Clamp(float(Seconds/AApexCar::ScoreThreshold),0.f,1.f);
+        Strip(-77,14,154,2,FLinearColor(.28f,.34f,.42f,.5f));
+        Strip(-77,14,154*Fraction,2,Accent);
+        DialText(Canvas,Car,FString::Printf(TEXT("%.1f s"),FMath::FloorToDouble(Seconds*10.+1.e-5)*.1),{X-53*S,Y-5*S},14*S,FLinearColor::White);
+        DialText(Canvas,Car,FString::Printf(TEXT("%.0f°"),Car->DriftDegrees()),{X-1*S,Y-5*S},14*S,FLinearColor::White);
+        DialText(Canvas,Car,Pending ? FString::Printf(TEXT("预计 %d"),Pending) : TEXT("漂移"),
+            {X+50*S,Y-5*S},(Pending ? 11 : 14)*S,Accent);
+    }
+    else
+    {
+        DialText(Canvas,Car,FString::Printf(TEXT("+%d"),Car->DriftAward()),{X-48*S,Y},19*S,Accent,TEXT("BoldItalic"));
+        DialText(Canvas,Car,FString::Printf(TEXT("总分 %d"),Car->DriftScore()),{X+34*S,Y},12*S,FLinearColor::White);
+    }
+}
+}
 
 void AApexHUD::DrawHUD()
 {
@@ -25,21 +128,87 @@ void AApexHUD::DrawHUD()
     const EApexPlayState State = ApexPC ? ApexPC->GetPlayState() : EApexPlayState::Driving;
 
     if (State != EApexPlayState::Driving) return;
+    const float Scale = FMath::Clamp(Canvas->ClipY / 820.f, 0.65f, 1.35f);
     if (Car->CurrentCameraIndex() == 1)
     {
         DrawWindshield(Car);
-        return;
     }
-    const float Scale = FMath::Clamp(Canvas->ClipY / 820.f, 0.65f, 1.35f);
-    DrawRouteMinimap(Car, Scale);
-    DrawOdometer(Car, Scale);
-    DrawRightGauge(Car, ApexPC, Scale);
+    else
+    {
+        DrawRouteMinimap(Car, Scale);
+        DrawRightGauge(Car, ApexPC, Scale);
+    }
+    if (Car->IsAssisted()) DrawPilotSwitch(Car, Scale);
+    else DrawDriftReadout(Canvas, Car, Scale);
+}
+
+void AApexHUD::NotifyHitBoxClick(FName BoxName)
+{
+    Super::NotifyHitBoxClick(BoxName);
+    if (!bShowHUD || bShowDebugInfo || (BoxName!=PilotSwitch && BoxName!=PilotCluster)) return;
+    const AApexPlayerController* PC=Cast<AApexPlayerController>(GetOwningPlayerController());
+    if (!PC || PC->GetPlayState()!=EApexPlayState::Driving || PC->IsPaused()) return;
+    AApexCar* Car=PC->GetActiveCar();
+    if (Car && Car->IsAssisted() && (BoxName!=PilotCluster || Car->CurrentCameraIndex()==1))
+        Car->ToggleSportPilot();
+}
+
+void AApexHUD::DrawPilotSwitch(const AApexCar* Car, float S)
+{
+    // The physical cluster is animated with the car. Pick the projected AI
+    // glyph itself, even on a banked road or during a camera transition.
+    FVector LabelPosition;
+    if (Car->PilotLabelWorldPosition(LabelPosition))
+    {
+        const FVector P=Project(LabelPosition);
+        if (P.Z>0. && P.X>0. && P.X<Canvas->ClipX && P.Y>0. && P.Y<Canvas->ClipY)
+            AddHitBox({P.X-23.*S,P.Y-17.*S},{46.*S,34.*S},PilotCluster,true);
+    }
+
+    // Keep the full mode name at the same position in every camera, including
+    // cars where the steering wheel can pass in front of the small AI glyph.
+    UFont* Font=GEngine ? GEngine->GetSmallFont() : nullptr;
+    if (!Font) return;
+    const float X=Canvas->ClipX-118.f*S, Y=Canvas->ClipY-52.f*S;
+    const float Left=X-66.f*S, Top=Y-16.f*S;
+    AddHitBox({Left,Top},{132.f*S,32.f*S},PilotSwitch,true);
+    const bool bHover=HitBoxesOver.Contains(PilotSwitch) || HitBoxesOver.Contains(PilotCluster);
+    const FLinearColor Accent=PilotAccent(Car);
+    const FLinearColor Ink(.012f,.022f,.037f,.94f);
+    DrawRect(Ink,Left,Top,132.f*S,32.f*S);
+    DrawRect(Accent,Left,Top,39.f*S,32.f*S);
+    if (bHover)
+    {
+        DrawRect(Accent.CopyWithNewOpacity(.16f),Left+39.f*S,Top,93.f*S,32.f*S);
+        DrawRect(Accent,Left,Top+30.f*S,132.f*S,2.f*S);
+    }
+    auto Label=[&](const FString& Value,float Offset,float Width,FLinearColor Color)
+    {
+        float W=0.f,H=0.f;
+        GetTextSize(Value,W,H,Font,S);
+        const float Fit=FMath::Min(1.f,Width*S/FMath::Max(W,1.f));
+        DrawText(Value,Color,X+Offset*S-W*Fit*.5f,Y-H*Fit*.5f,Font,S*Fit);
+    };
+    Label(TEXT("AI"),-46.5f,33.f,Ink);
+    Label(Car->IsSportPilot() ? TEXT("高速漂移") : TEXT("巡航"),9.f,62.f,FLinearColor::White);
+    const auto* Prefs=GetDefault<UApexPreferences>();
+    const FString Action=bHover ? (Car->IsSportPilot() ? TEXT("点击切回巡航") : TEXT("点击高速漂移"))
+        : Prefs->KeyLabel("AutoDrive")+TEXT(" 接管");
+    DrawRect(Ink,Left,Top+32.f*S,132.f*S,21.f*S);
+    DialText(Canvas,Car,Action,{X,Y+26.f*S},10.f*S,FLinearColor::White);
+    // Opposing arrows make the mode switch discoverable without a permanent hint.
+    for (float Side : {-1.f,1.f})
+    {
+        const float TipX=X+(52.f+6.f*Side)*S, TipY=Y-3.f*Side*S;
+        DrawLine(TipX-12.f*Side*S,TipY,TipX,TipY,Accent,1.6f*S);
+        DrawLine(TipX-4.f*Side*S,TipY-4.f*Side*S,TipX,TipY,Accent,1.6f*S);
+    }
 }
 
 void AApexHUD::DrawPanel(float X, float Y, float W, float H, float Scale)
 {
     const FLinearColor Border(1.f, 1.f, 1.f, .18f);
-    DrawRect(FLinearColor(.02f, .03f, .05f, .44f), X, Y, W, H);
+    DrawRect(FLinearColor(.012f,.024f,.041f,.78f), X, Y, W, H);
     DrawLine(X, Y, X+W, Y, Border, Scale);
     DrawLine(X+W, Y, X+W, Y+H, Border, Scale);
     DrawLine(X+W, Y+H, X, Y+H, Border, Scale);
@@ -59,7 +228,7 @@ void AApexHUD::DrawRightGauge(const AApexCar* Car, const AApexPlayerController* 
     const float CY = Canvas->ClipY - 104.f * Scale;
     const float RpmFrac = FMath::Clamp(Car->RPM() / Car->RedlineRPM(), 0.f, 1.f);
 
-    // Subtle translucent ring arc guide (no opaque backing box).
+    DrawGaugeShade(Canvas,{CX,CY},Scale);
     constexpr int32 ArcSegs = 40;
     constexpr float StartDeg = 140.f;
     constexpr float SweepDeg = 246.f;
@@ -110,65 +279,21 @@ void AApexHUD::DrawRightGauge(const AApexCar* Car, const AApexPlayerController* 
             FLinearColor(1.0f, 0.24f, 0.16f, 0.98f), 3.0f * Scale);
     }
 
-    // Centered bold digital speed readout with subtle shadow for bright-sky legibility.
-    const FString SpeedStr = FString::FromInt(FMath::RoundToInt32(Car->SpeedKmh()));
-    float W = 0.f, H = 0.f;
-    UFont* LargeFont = GEngine ? GEngine->GetLargeFont() : nullptr;
-    UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
-
-    if (LargeFont)
+    // The click target remains fixed below the unit, even at three digits.
+    DialText(Canvas,Car,FString::FromInt(FMath::RoundToInt32(Car->SpeedKmh())),
+        {CX-2.f*Scale,CY-8.f*Scale},34.f*Scale,FLinearColor::White,TEXT("BoldItalic"));
+    const bool bPilot=Car->IsAssisted();
+    const FString Gear=bPilot ? FString::Printf(TEXT("D%d"),Car->Gear()) : Car->GearLabel();
+    DialText(Canvas,Car,Gear+TEXT("   KM/H"),
+        {CX,CY+21.f*Scale},10.5f*Scale,bPilot ? PilotAccent(Car) : FLinearColor(.78f,.91f,1.f));
+    if(!bPilot)
     {
-        GetTextSize(SpeedStr, W, H, LargeFont, 2.05f * Scale);
-        DrawText(SpeedStr, FLinearColor(0.f, 0.f, 0.f, 0.55f), CX - W * 0.5f + 1.5f, CY - H * 0.55f + 1.5f, LargeFont, 2.05f * Scale);
-        DrawText(SpeedStr, FLinearColor(0.98f, 0.99f, 1.f, 0.96f), CX - W * 0.5f, CY - H * 0.55f, LargeFont, 2.05f * Scale);
+        const auto* Prefs=GetDefault<UApexPreferences>();
+        const FString Hint=Prefs->KeyLabel("AutoDrive")+TEXT(" 智驾  ·  ")+Prefs->KeyLabel("PauseMenu");
+        DialText(Canvas,Car,Hint,{CX,CY+52.f*Scale},9.5f*Scale,FLinearColor(.86f,.92f,1.f));
     }
-
-    if (SmallFont)
-    {
-        const FString GearUnit = Car->GearLabel()+TEXT("  KM/H");
-        if(Car->DriftAward()>0)
-        {
-            const FString Award=FString::Printf(TEXT("漂移 +%d    总分 %d"),Car->DriftAward(),Car->DriftScore());
-            GetTextSize(Award,W,H,SmallFont,Scale);
-            DrawText(Award,FLinearColor(1.f,.84f,.48f),CX-W*.5f,CY-107.f*Scale,SmallFont,Scale);
-        }
-        GetTextSize(GearUnit, W, H, SmallFont, 0.95f * Scale);
-        const FLinearColor GearCol = Car->IsAssisted()
-            ? FLinearColor(0.35f, 0.92f, 0.65f, 0.95f)
-            : FLinearColor(0.92f, 0.94f, 0.98f, 0.88f);
-        DrawText(GearUnit, FLinearColor(0.f, 0.f, 0.f, 0.55f), CX - W * 0.5f + 1.f, CY + 23.f * Scale + 1.f, SmallFont, 0.95f * Scale);
-        DrawText(GearUnit, GearCol, CX - W * 0.5f, CY + 23.f * Scale, SmallFont, 0.95f * Scale);
-
-        // Ultra-subtle micro hint below gauge.
-        const bool bMuted = PC && PC->IsAudioMuted();
-        const FString Hint = FString(bMuted?TEXT("MUTED  |  "):TEXT(""))+GetDefault<UApexPreferences>()->KeyLabel("PauseMenu");
-        GetTextSize(Hint, W, H, SmallFont, 0.72f * Scale);
-        DrawText(Hint, FLinearColor(0.84f, 0.88f, 0.94f, 0.50f), CX - W * 0.5f, CY + 57.f * Scale, SmallFont, 0.72f * Scale);
-    }
-}
-
-void AApexHUD::DrawOdometer(const AApexCar* Car, float Scale)
-{
-    const float OdoX = 200.f * Scale, OdoY = 20.f * Scale;
-    const float OdoH = 72.f * Scale;
-    DrawPanel(OdoX, OdoY, 152.f * Scale, OdoH, Scale);
-    DrawCorner(OdoX, OdoY+OdoH, 10.f, -10.f, Scale);
-
-    UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
-    UFont* LargeFont = GEngine ? GEngine->GetLargeFont() : nullptr;
-
-    if (SmallFont)
-    {
-        const FString Label = TEXT("TOTAL  \u603B\u91CC\u7A0B");
-        DrawText(Label, FLinearColor(0.88f, 0.92f, 0.97f, 0.78f), OdoX + 9.f * Scale, OdoY + 6.f * Scale, SmallFont, 0.72f * Scale);
-    }
-
-    const FString OdoStr = FString::Printf(TEXT("%.2f KM"), Car->TotalKm());
-    if (LargeFont)
-    {
-        DrawText(OdoStr, FLinearColor(0.f, 0.f, 0.f, 0.55f), OdoX + 9.f * Scale + 1.5f, OdoY + 25.f * Scale + 1.5f, LargeFont, 1.25f * Scale);
-        DrawText(OdoStr, FLinearColor(1.0f, 0.64f, 0.18f, 0.98f), OdoX + 9.f * Scale, OdoY + 25.f * Scale, LargeFont, 1.25f * Scale);
-    }
+    if(PC && PC->IsAudioMuted())
+        DialText(Canvas,Car,TEXT("静音"),{CX+86.f*Scale,CY+54.f*Scale},10.f*Scale,FLinearColor::White);
 }
 
 void AApexHUD::DrawWindshield(const AApexCar* Car)
@@ -183,9 +308,8 @@ void AApexHUD::DrawWindshield(const AApexCar* Car)
     const V Eye(EyeX,EyeY);
     const FLinearColor Cyan(.12f,.91f,1.f,.94f), Ice(.86f,1.f,1.f,.98f);
     const FLinearColor Shade(.002f,.018f,.041f,.78f);
-    const FLinearColor Amber(1.f,.64f,.13f,.99f);
     const auto Turn=ApexRouteMap::UpcomingTurn(Car->RoadStation());
-    const bool bClose=Turn.Direction!=0 && Turn.Metres<60;
+    const bool bShowTurn=Turn.Direction && Car->Gear()>=0;
 
     // A single translucent mesh allows real alpha on the canvas. Thick debug
     // lines would ignore alpha and leave opaque streaks on the windshield.
@@ -278,40 +402,35 @@ void AApexHUD::DrawWindshield(const AApexCar* Car)
         Tri({0.,-12.},{Side*9.,8.},{0.,4.},Ice,Tip,Tip);
     }
     // The upcoming bend stays readable even when it is beyond the projection.
-    const FLinearColor Cue=bClose ? Amber : Ice;
-    const double D=Turn.Direction;
-    const V Arrow(109.,-75.);
-    for (int32 Pass=0;Pass<2;++Pass)
+    const FLinearColor Cue=TurnAccent(Turn,Car->SpeedKmh());
+    // Keep the readout on the combiner, above the turning wheel spokes.
+    const FLinearColor Back(.003f,.013f,.025f,.72f);
+    const V TL(61.,-100.),TR(216.,-100.),BL(61.,8.),BR(216.,8.);
+    Tri(TL,TR,BR,Back,Back,Back);
+    Tri(TL,BR,BL,Back,Back,Back);
+    const V Arrow(82.,-81.);
+    for (int32 Pass=0;Pass<2 && bShowTurn;++Pass)
     {
         const FLinearColor Color=Pass ? Cue : Shade;
-        const float Width=Pass ? 4.f : 7.f;
-        const V Tip=Arrow+V(D*12.,-10.);
-        const V Elbow=Arrow+V(-D*8.,-10.);
-        Stroke(Elbow,Arrow+V(-D*8.,10.),Width,Color);
-        if (D!=0.) Stroke(Elbow,Tip,Width,Color);
-        for (double Side : {-1.,1.})
-            Stroke(Tip,Tip+(D==0. ? V(Side*8.,8.) : V(-D*8.,Side*8.)),Width,Color);
+        ApexRouteMap::TurnGlyph(Turn,[&](V A,V B)
+        {
+            Stroke(Arrow+A,Arrow+B,Pass ? 3.8f : 7.f,Color);
+        });
     }
     Canvas->DrawItem(Glass);
 
-    if (!GEngine) return;
-    auto Label=[&](const FString& Value,float Y,UFont* Font,float Size,FLinearColor Color)
+    if (bShowTurn)
     {
-        if (!Font) return;
-        float W=0.f,H=0.f;
-        GetTextSize(Value,W,H,Font,Size*S);
-        const float X=EyeX+109.f*S-W*.5f, Top=EyeY+Y*S-H*.5f;
-        for (V Offset : {V(-1.,0.),V(1.,0.),V(0.,-1.),V(0.,1.5)})
-            DrawText(Value,Shade,X+float(Offset.X)*S,Top+float(Offset.Y)*S,Font,Size*S);
-        DrawText(Value,Color,X,Top,Font,Size*S);
-    };
-    const FString Instruction=Turn.Direction==0 ? TEXT("直行") : Turn.Metres==0 ?
-        (Turn.Direction<0 ? TEXT("左弯") : TEXT("右弯")) : FString::Printf(TEXT("%d m"),Turn.Metres);
-    Label(Instruction,-47.f,GEngine->GetLargeFont(),1.45f,Cue);
+        DialText(Canvas,Car,Turn.Name(),Eye+V(125.,-81.)*S,13.f*S,FLinearColor::White);
+        DialText(Canvas,Car,DistanceToTurn(Turn),Eye+V(182.,-81.)*S,13.f*S,Cue);
+    }
+    else DialText(Canvas,Car,Car->Gear()<0 ? TEXT("倒车") : TEXT("直行"),Eye+V(138.,-81.)*S,13.f*S,Ice);
+    DialText(Canvas,Car,FString::FromInt(FMath::RoundToInt32(Car->SpeedKmh())),
+        Eye+V(110.,-46.)*S,25.f*S,Ice,TEXT("BoldItalic"));
+    DialText(Canvas,Car,TEXT("km/h"),Eye+V(173.,-42.)*S,12.f*S,Cyan);
     const double Station=AApexPlayerController::DisplayStationCm(Car->RoadStation());
-    const int32 Region=ApexRegions::Index(Station);
-    Label(FString::Printf(TEXT("%02d  %s"),Region+1,ApexRegions::Name(Region)),-21.f,GEngine->GetSmallFont(),1.06f,Cyan);
-    Label(FString::Printf(TEXT("%.2f KM"),Station*.00001),-3.f,GEngine->GetSmallFont(),.95f,Ice);
+    const FString Position=FString::Printf(TEXT("%s    %.2f km"),ApexRegions::Name(ApexRegions::Index(Station)),Station*.00001);
+    DialText(Canvas,Car,Position,Eye+V(138.,-12.)*S,11.f*S,Ice);
 }
 
 void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
@@ -325,18 +444,37 @@ void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
     DrawCorner(MapX, MapY, 10.f, 10.f, Scale);
     DrawCorner(MapX+MapW, MapY+MapH, -10.f, -10.f, Scale);
 
-    // Minimal header strip inside top of minimap card.
-    UFont* SmallFont = GEngine ? GEngine->GetSmallFont() : nullptr;
-    if (SmallFont)
+    const double StationCm=AApexPlayerController::DisplayStationCm(Car->RoadStation());
+    const int32 Region=ApexRegions::Index(StationCm);
+    const FString Header=FString::Printf(TEXT("%02d  %s"),Region+1,ApexRegions::Name(Region));
+    DialText(Canvas,Car,Header,{MapX+MapW*.5f,MapY+14.f*Scale},11.5f*Scale,FLinearColor::White);
+
+    // Keep route position and the actual distance driven clearly distinct.
+    const float Below=MapY+MapH;
+    DrawRect(FLinearColor(.005f,.014f,.028f,.84f),MapX,Below,MapW,48.f*Scale);
+    auto DistanceRow=[&](float Y,const TCHAR* Name,double Km,FLinearColor Color)
     {
-        const double Station = AApexPlayerController::DisplayStationCm(Car->RoadStation());
-        const int32 Region = ApexRegions::Index(Station);
-        const FString Header = FString::Printf(TEXT("%02d  %s"), Region + 1, ApexRegions::Name(Region));
-        const FString Distance = FString::Printf(TEXT("%.2f KM"), Station * .00001);
-        float W = 0.f, H = 0.f;
-        GetTextSize(Distance, W, H, SmallFont, .80f * Scale);
-        DrawText(Header, FLinearColor::White, MapX + 9.f * Scale, MapY + 5.f * Scale, SmallFont, .84f * Scale);
-        DrawText(Distance, FLinearColor(1.f, .72f, .36f), MapX + MapW - W - 9.f * Scale, MapY + 5.f * Scale, SmallFont, .80f * Scale);
+        DialText(Canvas,Car,Name,{MapX+38.f*Scale,Below+Y*Scale},10.5f*Scale,FLinearColor(.84f,.90f,1.f));
+        DialText(Canvas,Car,FString::Printf(TEXT("%.2f km"),Km),{MapX+115.f*Scale,Below+Y*Scale},11.5f*Scale,Color);
+    };
+    DistanceRow(13.f,TEXT("环线位置"),StationCm*.00001,FLinearColor(.37f,.90f,1.f));
+    DistanceRow(34.f,TEXT("行驶里程"),Car->TotalKm(),FLinearColor(1.f,.73f,.31f));
+
+    // Hold the next instruction above the road, never on the horizon.
+    const auto Turn=ApexRouteMap::UpcomingTurn(Car->RoadStation());
+    if (Car->Gear()>=0 && Turn.Direction!=0)
+    {
+        const float X=Canvas->ClipX*.5f-97.f*Scale, Y=MapY;
+        const FLinearColor Accent=TurnAccent(Turn,Car->SpeedKmh());
+        DrawRect(FLinearColor(.005f,.014f,.028f,.85f),X,Y,194.f*Scale,47.f*Scale);
+        DrawRect(Accent,X,Y,3.f*Scale,47.f*Scale);
+        ApexRouteMap::TurnGlyph(Turn,[&](FVector2D A,FVector2D B)
+        {
+            DrawLine(X+(27.f+A.X)*Scale,Y+(23.f+A.Y)*Scale,
+                X+(27.f+B.X)*Scale,Y+(23.f+B.Y)*Scale,Accent,3.3f*Scale);
+        });
+        DialText(Canvas,Car,Turn.Name(),{X+80.f*Scale,Y+23.f*Scale},15.f*Scale,FLinearColor::White);
+        DialText(Canvas,Car,DistanceToTurn(Turn),{X+154.f*Scale,Y+23.f*Scale},15.f*Scale,Accent);
     }
 
     // Sample by distance along the route so both legs of a hairpin are visible.
@@ -392,14 +530,6 @@ void AApexHUD::DrawRouteMinimap(const AApexCar* Car, float Scale)
     DrawLine(LeftWing.X, LeftWing.Y, Tail.X, Tail.Y, FLinearColor(0.98f, 0.99f, 1.f, 0.95f), 1.8f * Scale);
     DrawLine(RightWing.X, RightWing.Y, Tail.X, Tail.Y, FLinearColor(0.98f, 0.99f, 1.f, 0.95f), 1.8f * Scale);
 
-    if (SmallFont)
-    {
-        const FString Caption = Car->ModelName().ToUpper();
-        DrawText(Caption, FLinearColor(0.f, 0.f, 0.f, 0.55f), MapX + 3.f * Scale, MapY + MapH + 7.f * Scale, SmallFont, 0.78f * Scale);
-        DrawText(Caption, FLinearColor(0.92f, 0.95f, 0.99f, 0.78f), MapX + 2.f * Scale, MapY + MapH + 6.f * Scale, SmallFont, 0.78f * Scale);
-        if (Car->IsFallback())
-        {
-            DrawText(TEXT("Vehicle mesh missing"), FLinearColor::Yellow, MapX + 2.f * Scale, MapY + MapH + 22.f * Scale, SmallFont, 0.80f * Scale);
-        }
-    }
+    if(Car->IsFallback())
+        DialText(Canvas,Car,TEXT("模型加载失败"),{MapX+MapW*.5f,Below+65.f*Scale},11.f*Scale,FLinearColor::Yellow);
 }

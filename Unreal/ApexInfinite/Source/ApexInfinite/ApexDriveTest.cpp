@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "ApexCar.h"
+#include "ApexAmbientScenery.h"
+#include "EngineUtils.h"
 #include "ApexRegions.h"
 #include "ApexRoad.h"
 #include "ApexPlayerController.h"
@@ -8,6 +10,7 @@
 #include "ApexTireTrail.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/Material.h"
@@ -32,6 +35,35 @@
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FApexDriveTest,"ApexInfinite.Drive",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// A misplaced endpoint stretches the whole cross-section (including centre
+// paint) back through the rainforest. Check both sides, including reverse travel.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FApexRoadJoinTest,"ApexInfinite.RoadJoin",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FApexRoadJoinTest::RunTest(const FString& Parameters)
+{
+    double MaxGap = 0.;
+    int32 WorstLap = 0;
+    for (int32 Lap = -4; Lap <= 64; ++Lap)
+    {
+        const double S = Lap * ApexPath::CycleLengthCm;
+        const FApexRoadFrame Join = ApexPath::FrameAt(S);
+        for (double Delta : {-1000., -1., -1.e-11, 1.e-11, 1., 1000.})
+        {
+            const FApexRoadFrame Next = ApexPath::FrameAt(S + Delta);
+            for (double Lateral : {-ApexRegions::PavedHalfWidthCm, 0., ApexRegions::PavedHalfWidthCm})
+            {
+                const double Gap = FVector::Distance(Next.Point(Lateral), Join.Point(Lateral)) - FMath::Abs(Delta);
+                if (Gap > MaxGap) { MaxGap = Gap; WorstLap = Lap; }
+            }
+        }
+    }
+    AddInfo(FString::Printf(TEXT("Lap join max excess %.6f cm (lap %d), first join %s, before %s"),
+        MaxGap, WorstLap, *ApexPath::CenterAt(900000.).ToString(), *ApexPath::CenterAt(899999.).ToString()));
+    TestTrue(TEXT("All repeated road sections stay continuous across the lap join"), MaxGap < .01);
+    return true;
+}
 
 // Inspect the triangles submitted for rendering, including terrain belonging to the
 // opposite leg of a switchback. Sampling the height formula alone misses folded faces.
@@ -145,6 +177,33 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
             TestTrue(TEXT("Off-road stage stays level"),FMath::IsNearlyEqual(ApexPath::ElevationAt(S),Flat,.01));
     }
     Car->Road->Stream(0.);
+    // The road must actually wrap around one peak rather than simply
+    // accumulate yaw at the hairpins. Sample bearing about the summit.
+    double SummitArc=0., Near=DBL_MAX, Far=0., MaxGrade=0.;
+    double Up=0., Down=0.;
+    FVector2D PreviousRadial=FVector2D::ZeroVector;
+    for (int32 M=0; M<=2600; ++M)
+    {
+        const FVector Center=ApexPath::CenterAt(M*100.);
+        if (M>0)
+        {
+            const double Delta=Center.Z-ApexPath::CenterAt((M-1)*100.).Z;
+            MaxGrade=FMath::Max(MaxGrade,FMath::Abs(Delta));
+            if (M<=1280) Up+=Delta;
+            else if (M<=2270) Down-=Delta;
+        }
+        if (M<400 || M>2400) continue;
+        const FVector2D Radial=FVector2D(Center)-ApexPath::AkinaSummitCm;
+        Near=FMath::Min(Near,Radial.Size()*.01);
+        Far=FMath::Max(Far,Radial.Size()*.01);
+        if(M>400) SummitArc+=FMath::Atan2(PreviousRadial^Radial, PreviousRadial|Radial);
+        PreviousRadial=Radial;
+    }
+    SummitArc=FMath::RadiansToDegrees(SummitArc);
+    AddInfo(FString::Printf(TEXT("Akina: %.1f deg around summit, radii %.1f-%.1f m, gain %.1f m, descent %.1f m, max grade %.2f%%"),
+        SummitArc,Near,Far,Up*.01,Down*.01,MaxGrade));
+    TestTrue(TEXT("Akina circles the same ridge with a varying radius"), SummitArc>300. && Near>120. && Far-Near>100.);
+    TestTrue(TEXT("A sustained ascent and descent with a driveable crest"), Up>9000. && Down>9000. && MaxGrade<13.);
     double SweptAngle=0.;
     bool HasRightAngle=false,HasWideTurn=false,HasHairpin=false;
     for(double S=0.;S<=900000.;S+=100.)
@@ -171,7 +230,7 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("Rendered terrain clears lanes near %.0f m (max offset %.1f cm)"),Station*.01,Highest),Highest<2.);
     }
     Car->Road->Stream(Car->RoadStation());
-    Car->ResetAtStation(75000.);
+    Car->ResetAtStation(49000.);
     Car->SetThrottle(1);
     Advance(210);
     TestTrue(TEXT("Launch lies between the two previous tunes"),Car->SpeedKmh()>51 && Car->SpeedKmh()<74);
@@ -307,6 +366,8 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetRight(1);
         for(int32 I=0;I<Frames+65 && Car->SlideTime+1.e-6<Frames/90.;++I) Advance(1);
         TestEqual(TEXT("Score held until exit"),Car->DriftScore(),Before);
+        TestTrue(TEXT("Live drift feedback uses the same qualification threshold as settlement"),
+            Car->DriftSeconds()>0. && ((Frames>=63)==(Car->PendingDriftPoints()>0)));
         Car->SetRight(0);Car->SetLeft(1); // countersteer with brake still down
         const double EndSpeed=Car->Speed;
         Car->SetThrottle(0);
@@ -315,6 +376,7 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetHandbrake(0);
         for(int32 I=0;I<90 && Car->Slide!=AApexCar::ESlide::Grip;++I) Advance(1);
         const int32 Settled=Car->DriftScore();
+        TestTrue(TEXT("The pending score clears on settlement"),Car->PendingDriftPoints()==0 && Car->DriftSeconds()==0.);
         TestTrue(TEXT("Only qualifying drifts earn points"),Frames<63?Settled==Before:Settled>Before);
         Advance(30);
         TestEqual(TEXT("One settlement per handbrake hold"),Car->DriftScore(),Settled);
@@ -325,21 +387,69 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("High-speed throttle has no visual flame"),Car->IsHighSpeedActive() &&
         (!Car->MovingParts.Contains(TEXT("Flame0")) || !Car->MovingParts[TEXT("Flame0")]->IsVisible()));
     Car->SetBoost(0);
-    auto SeedStraight=[&](double Kmh,double Station=75000.)
+    auto SeedStraight=[&](double Kmh,double Station=49000.)
     {
         Car->SetHandbrake(0);Car->SetLeft(0);Car->SetRight(0);Car->SetThrottle(1);
         Car->ResetAtStation(Station);
         Car->Speed=Kmh/.036;Car->Velocity=Car->GetActorForwardVector().GetSafeNormal2D()*Car->Speed;
     };
+    auto CoastGrade=[&](double S)
+    {
+        Car->Road->Stream(S);
+        SeedStraight(72.,S);
+        Car->SetThrottle(0.);
+        Advance(90);
+        return Car->SpeedKmh();
+    };
+    const double ClimbKmh=CoastGrade(49000.);
+    const double DescentKmh=CoastGrade(194000.);
+    AddInfo(FString::Printf(TEXT("Akina one second coasting at 72 km/h: uphill %.2f, downhill %.2f km/h"),ClimbKmh,DescentKmh));
+    TestTrue(TEXT("The descent carries more speed without throttle"),DescentKmh>ClimbKmh+4. && DescentKmh<74.);
+    Car->Road->Stream(49000.);
     auto MeasureAngle=[&](double Kmh)
     {
         SeedStraight(Kmh);
         Car->SetRight(1);Car->SetHandbrake(1);Advance(90);
         return FMath::Abs(Car->DriftAngle);
     };
+    // Replay the rendered drive's input on both turns of the mountain pass.
+    // Releasing just before the exit used to steer the car into the inside rail.
+    for(int32 Side : {1,-1})
+    for(int32 Hold : {132,144,156})
+    {
+        const double Start = 99700.+(Side<0 ? 13026.548 : 0.);
+        Car->Road->Stream(Start);
+        SeedStraight(0.,Start);
+        Advance(270);
+        Car->SetLeft(Side<0); Car->SetRight(Side>0); Car->SetHandbrake(1);
+        Advance(Hold);
+        auto Offset=[&]()
+        {
+            const auto Frame=ApexPath::FrameAt(Car->RoadStation());
+            return Side*FVector::DotProduct(Car->GetActorLocation()-Frame.Center,Frame.Right);
+        };
+        auto Yaw=[&]()
+        {
+            return Side*FMath::FindDeltaAngleDegrees(ApexPath::HeadingDeg(Car->RoadStation()),Car->TravelYaw);
+        };
+        const double Release=Car->RoadStation(), ReleaseOffset=Offset(), Initial=Yaw();
+        Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
+        double MaxOffset=0., Impact=0.;
+        for(int32 I=0; I<144; ++I)
+        {
+            Advance(1);
+            MaxOffset=FMath::Max(MaxOffset,FMath::Abs(Offset()));
+            Impact=FMath::Max(Impact,FMath::Abs(Car->YawVelocity));
+        }
+        AddInfo(FString::Printf(TEXT("Pass release side %d hold %d at %.2f m (lat %.2f m, yaw %.1f deg): peak %.2f m, end %.2f m, yaw %.1f, impulse %.1f"),
+            Side,Hold,Release*.01,ReleaseOffset*.01,Initial,MaxOffset*.01,Offset()*.01,Yaw(),Impact));
+        TestTrue(TEXT("Lifting near the apex clears both guardrails"),MaxOffset<475. && Impact<.01 && FMath::Abs(Yaw())<6.);
+    }
+    // Test handbrake timing away from the downhill shoulder at the start.
+    constexpr double VillageStraight = 53500.;
     for(int32 HoldFrames : {8,72,135})
     {
-        SeedStraight(75.,0.);
+        SeedStraight(75.,VillageStraight);
         Car->SetRight(1); Car->SetHandbrake(1);
         double Peak=0.;
         for(int32 J=0;J<HoldFrames;++J)
@@ -451,10 +561,10 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
             const double Inward=FVector::DotProduct(Car->GetActorLocation()-Entry,Inside)*.01;
             const double Nose=Side*FMath::FindDeltaAngleDegrees(EntryYaw,Car->GetActorRotation().Yaw);
             AddInfo(FString::Printf(TEXT("Gentle sweep side %+.0f at 1 s: inward %.2f m, nose %.1f deg, peak slip %.1f deg"),Side,Inward,Nose,Peak));
-            TestTrue(TEXT("Gentle drift carries inward while keeping the nose shallow"),
-                Inward>2.6 && Inward<4.5 && Nose>19. && Nose<31. && Peak<10.);
-            TestTrue(TEXT("Sweep engagement is progressive and saves momentum"),
-                EntrySlip<1.85 && Peak>EntrySlip+3. && Car->SpeedKmh()>74.3 && Car->SpeedKmh()<=Kmh);
+            TestTrue(TEXT("HW nose turns in while the car continues to slide across its heading"),
+                Inward>2.6 && Inward<4.5 && Nose>19. && Nose<34. && Peak>7. && Peak<14.);
+            TestTrue(TEXT("HW engagement is progressive and saves momentum"),
+                EntrySlip<3. && Peak>EntrySlip+5. && Car->SpeedKmh()>74.3 && Car->SpeedKmh()<=Kmh);
         }
         Car->SetHandbrake(0);Car->SetRight(0);Car->SetLeft(0);
         return Peak;
@@ -462,11 +572,16 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     // Sample actual rendered smoke geometry at equal slip, independent of
     // how much steering the physics model needs for a particular turn.
     Car->TireTrail->ClearTrail();
+    double PatchX = 0.;
+    const FTransform PlumeView(FVector(-1000.,0.,180.));
     auto SmokeAfter=[&](int32 Frames)
     {
         for(int32 I=0;I<Frames;++I)
-            Car->TireTrail->Render(1.f/60.f,FVector(0.,-80.,0.),FVector(0.,80.,0.),
-                FTransform::Identity,.48f,2300.f,false,0);
+        {
+            PatchX += 2300./60.;
+            Car->TireTrail->Render(1.f/60.f,FVector(PatchX,-80.,0.),FVector(PatchX,80.,0.),
+                PlumeView,.48f,2300.f,false,0);
+        }
         const auto* Section=Car->TireTrail->GetProcMeshSection(0);
         int32 Live=0;
         if(Section) for(int32 I=0; I<Section->ProcVertexBuffer.Num(); I+=4)
@@ -477,6 +592,19 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     AddInfo(FString::Printf(TEXT("Same slip smoke: 0.4 s %d, 2.8 s %d live puffs"),BriefPuffs,HeldPuffs));
     TestTrue(TEXT("Both tires build a denser plume during a sustained slide"),
         BriefPuffs>0 && HeldPuffs>BriefPuffs*2);
+    if (const auto* Section=Car->TireTrail->GetProcMeshSection(0))
+    {
+        FBox Visible(ForceInit);
+        for(int32 I=0; I<Section->ProcVertexBuffer.Num(); I+=4)
+        {
+            const auto& V=Section->ProcVertexBuffer;
+            if(V[I+2].Color.A>45 && !V[I].Position.Equals(V[I+2].Position))
+                Visible += (V[I].Position+V[I+2].Position)*.5;
+        }
+        AddInfo(FString::Printf(TEXT("Held slide smoke centres: %s cm"),*Visible.GetSize().ToString()));
+        TestTrue(TEXT("Both wakes fan out, lift and linger behind the moving car"),
+            Visible.IsValid && Visible.GetSize().Y>260. && Visible.Max.Z>100. && Visible.GetSize().X>1800.);
+    }
     for(int32 I=0;I<135;++I) Car->TireTrail->Render(1.f/60.f,FVector::ZeroVector,
         FVector::ZeroVector,FTransform::Identity,0.f,2300.f,false,0);
     TestFalse(TEXT("Tire smoke dissipates after regrip"),Car->TireTrail->IsVisible());
@@ -498,7 +626,8 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
 
     for(int32 Side:{-1,1})
     {
-        SeedStraight(55.);
+        // Keep both directions on the same flat run-in before the start.
+        SeedStraight(55.,-5000.);
         Car->SetLeft(Side<0);Car->SetRight(Side>0);Car->SetHandbrake(1);
         Advance(15);
         const double InitialSlip=Side*Car->DriftAngle;
@@ -557,6 +686,151 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
             Released && Centered && Car->RoadStation()>=Start+LengthCm+1000. && WorstOffset<440. && FMath::Abs(Car->DriftAngle)<3.);
     }
 
+    // Measure the motion on the ground independently of DriftAngle, camera
+    // yaw and the slip target. A car simply following a curved line with its
+    // nose tangent to the path has no sideways motion in its own frame.
+    struct FHWTrace
+    {
+        double MinKmh=DBL_MAX, LastSlip=0., MaxSlipStep=0.;
+        double SlipSum=0., OutwardMetres=0.;
+        int32 Samples=0;
+
+        void Sample(const FVector& Delta, double Yaw, int32 Side, double Progress)
+        {
+            const FVector Local=FRotator(0.,Yaw,0.).UnrotateVector(Delta);
+            const double Outward=-Side*Local.Y;
+            const double Slip=FMath::RadiansToDegrees(FMath::Atan2(Outward,Local.X));
+            MinKmh=FMath::Min(MinKmh,Local.Size2D()*90.*.036);
+            MaxSlipStep=FMath::Max(MaxSlipStep,FMath::Abs(Slip-LastSlip));
+            LastSlip=Slip;
+            // Exclude steering buildup and regrip from the steady slide.
+            if(Progress>=.25 && Progress<.75)
+            {
+                SlipSum+=Slip;
+                OutwardMetres+=Outward*.01;
+                ++Samples;
+            }
+        }
+        double MeanSlip() const { return Samples ? SlipSum/Samples : 0.; }
+        double MeanOutwardMps() const { return Samples ? OutwardMetres*90./Samples : 0.; }
+    };
+
+    // A short arc ends before a long slide has fully developed. Check the
+    // actual road position after lifting so a late catch cannot throw us off.
+    for (int32 Side : {1,-1})
+    {
+        const double Length=8000.*FMath::DegreesToRadians(17.)+1000.;
+        const double First=5000.+7000.*FMath::DegreesToRadians(30.)+1100.+1200.;
+        const double Start=First+(Side<0 ? Length+850. : 0.);
+        SeedStraight(110.,Start);
+        Car->Road->Stream(Start);
+        double Worst=0.;
+        for(int32 I=0;I<210 && Car->RoadStation()<Start+Length+800.;++I)
+        {
+            const bool Engage=Car->RoadStation()<Start+Length-1000.;
+            Car->SetLeft(Engage && Side<0);
+            Car->SetRight(Engage && Side>0);
+            Car->SetHandbrake(Engage);
+            Advance(1);
+            Worst=FMath::Max(Worst,FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation())));
+        }
+        AddInfo(FString::Printf(TEXT("Short HW 17 deg side %d: peak offset %.2f m, exit slip %.2f deg"),Side,Worst*.01,Car->DriftAngle));
+        TestTrue(TEXT("Short HW release keeps a clear margin to the next bend"),
+            Car->RoadStation()>=Start+Length+800. && Worst<300. && FMath::Abs(Car->DriftAngle)<4.);
+    }
+
+    // Hold a single powered slide through each contour bend, then release
+    // both steering and brake at the start of the exit transition.
+    for(double ContourKmh : {75.,110.})
+    for(int32 Side : {1,-1})
+    {
+        const double Length = 9000.*FMath::DegreesToRadians(52.)+1500.;
+        const double Start = Side>0 ? 77300.5 : 88768.6;
+        SeedStraight(ContourKmh,Start);
+        Car->Road->Stream(Start);
+        Car->SetLeft(Side<0);
+        Car->SetRight(Side>0);
+        Car->SetHandbrake(1);
+        double PeakSlip=0., PeakOffset=0., PeakYawRate=0.;
+        FHWTrace Trace;
+        int32 SlidingFrames=0;
+        for(int32 Frame=0;Frame<600 && Car->RoadStation()<Start+Length+1400.;++Frame)
+        {
+            if(Car->RoadStation()>=Start+Length-1500.)
+            {
+                Car->SetLeft(0);
+                Car->SetRight(0);
+                Car->SetHandbrake(0);
+            }
+            const double Yaw=Car->GetActorRotation().Yaw;
+            const FVector Before=Car->GetActorLocation();
+            Advance(1);
+            Trace.Sample(Car->GetActorLocation()-Before,Car->GetActorRotation().Yaw,Side,(Car->RoadStation()-Start)/Length);
+            const double Offset=FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation()));
+            PeakOffset=FMath::Max(PeakOffset,Offset);
+            PeakYawRate=FMath::Max(PeakYawRate,90.*FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw,Car->GetActorRotation().Yaw)));
+            PeakSlip=FMath::Max(PeakSlip,FMath::Abs(Car->DriftAngle));
+            if(Car->Slide==AApexCar::ESlide::Sliding && Side*Car->DriftAngle>2.) ++SlidingFrames;
+        }
+        AddInfo(FString::Printf(TEXT("Contour %.0f km/h side %d: %.2f m traveled, peak offset %.2f m, yaw rate %.1f deg/s, slip %.2f deg, sliding %.2f s, exit %.1f km/h, %.2f deg"),
+            ContourKmh,Side,(Car->RoadStation()-Start)*.01,PeakOffset*.01,PeakYawRate,PeakSlip,SlidingFrames/90.,Car->SpeedKmh(),Car->DriftAngle));
+        AddInfo(FString::Printf(TEXT("HW %.0f km/h side %d: mid-arc mean slip %.2f deg, sideways %.2f m/s, integrated %.2f m, minimum %.1f km/h, max slip step %.2f deg"),
+            ContourKmh,Side,Trace.MeanSlip(),Trace.MeanOutwardMps(),Trace.OutwardMetres,Trace.MinKmh,Trace.MaxSlipStep));
+        TestTrue(TEXT("HW maintains outward motion relative to the body throughout the powered arc"),
+            Trace.MeanSlip()>=8. && Trace.MeanOutwardMps()>2.5 && Trace.OutwardMetres>5.);
+        TestTrue(TEXT("HW carries speed and changes slip smoothly during both transitions"),
+            Trace.MinKmh>ContourKmh*.93 && Trace.MaxSlipStep<.85);
+        TestTrue(TEXT("One sustained slide clears the contour and settles on the exit"),
+            Car->RoadStation()>=Start+Length+1400. && PeakOffset<310. && PeakSlip<19. && PeakYawRate<32. &&
+            SlidingFrames>135 && Car->DriftAward()>0 && Car->SpeedKmh()>ContourKmh-10. && FMath::Abs(Car->DriftAngle)<3.);
+    }
+
+    // Track actual body and camera turn rates through engagement and release.
+    struct FSweepCase { double Start, End; int32 Side; };
+    for(const FSweepCase& Arc : {FSweepCase{77300.,86968.,1}, FSweepCase{88769.,98437.,-1}, FSweepCase{324227.,330453.,-1},
+        FSweepCase{510000.,519079.,1}, FSweepCase{816000.,823426.,-1}})
+    for(double SpeedIn : {145.,185.,220.})
+    for(double Lead : {0.,-750.})
+    {
+        SeedStraight(SpeedIn,Arc.Start+Lead);
+        Car->Road->Stream(Car->RoadStation());
+        Car->SetCameraView(0);
+        // The first Akina bend has just 18 m to the opposite turn. Elsewhere
+        // continue past the full regrip so a late yaw snap would fail the test.
+        const double Finish=Arc.End+(Arc.Start==77300. ? 1400. : 3600.);
+        FHWTrace Trace;
+        double LastRate=0., MaxRateJump=0., MaxRate=0., MaxDist=0., MaxCameraRate=0., PeakSkid=0.;
+        for(int32 Frame=0; Frame<350 && Car->RoadStation()<Finish; ++Frame)
+        {
+            const bool bHolding=Car->RoadStation()<(Lead<0. ? Arc.End : Arc.End-1300.);
+            Car->SetRight(bHolding && Arc.Side>0);
+            Car->SetLeft(bHolding && Arc.Side<0);
+            Car->SetHandbrake(bHolding);
+            const double Prev=Car->GetActorRotation().Yaw, CamBefore=Car->ChaseYaw;
+            const FVector Before=Car->GetActorLocation();
+            Advance(1);
+            Trace.Sample(Car->GetActorLocation()-Before,Car->GetActorRotation().Yaw,Arc.Side,
+                (Car->RoadStation()-Arc.Start)/(Arc.End-Arc.Start));
+            Car->Animate(1.f/90.f);
+            const double Rate=90.*FMath::FindDeltaAngleDegrees(Prev,Car->GetActorRotation().Yaw);
+            MaxRateJump=FMath::Max(MaxRateJump,FMath::Abs(Rate-LastRate));
+            MaxRate=FMath::Max(MaxRate,FMath::Abs(Rate));
+            PeakSkid=FMath::Max(PeakSkid,FMath::Abs(Car->DriftAngle));
+            MaxCameraRate=FMath::Max(MaxCameraRate,90.*FMath::Abs(FMath::FindDeltaAngleDegrees(CamBefore,Car->ChaseYaw)));
+            LastRate=Rate;
+            MaxDist=FMath::Max(MaxDist,FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation())));
+        }
+        TestTrue(TEXT("Fast sweep limits yaw changes and clears both transitions"),
+            MaxRateJump<8. && MaxRate<60. && MaxCameraRate<55. && MaxDist<300. &&
+            Car->RoadStation()>=Finish && PeakSkid>2. && PeakSkid<15.);
+        TestTrue(TEXT("Fast HW still slides sideways without a speed dip or sudden slip reversal"),
+            Trace.MeanSlip()>=4. && Trace.MeanOutwardMps()>2. && Trace.MinKmh>SpeedIn*.90 && Trace.MaxSlipStep<.85);
+        AddInfo(FString::Printf(TEXT("Fast arc at %.0f m %.0f lead %.0f: jump %.1f rate %.1f camera %.1f dist %.2f skid %.1f end %.1f yaw %.2f speed %.1f HW mean %.2f deg, %.2f m/s, min %.1f km/h, step %.2f deg"),
+            Arc.Start*.01,SpeedIn,Lead,MaxRateJump,MaxRate,MaxCameraRate,MaxDist*.01,PeakSkid,Car->RoadStation()*.01,
+            FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(Car->RoadStation()),Car->GetActorRotation().Yaw),Car->SpeedKmh(),
+            Trace.MeanSlip(),Trace.MeanOutwardMps(),Trace.MinKmh,Trace.MaxSlipStep));
+    }
+
     // Two players enter the same right-hander on parallel lines. Sample where their
     // paths cross the same station, independently of their distance travelled.
     double ApexOffsets[2]={};
@@ -596,6 +870,25 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         AddInfo(FString::Printf(TEXT("Mountain 90-degree bend at %.0f: %.1f m station, %.1f km/h exit, %.2f m max center offset"),EntryKmh,Car->RoadStation()*.01,Car->SpeedKmh(),MaxCornerOffset*.01));
         TestTrue(TEXT("Powered slide follows an entire mountain right-hander"),Car->RoadStation()>=109027. && MaxCornerOffset<490. && Car->SpeedKmh()>65. && Car->DriftAngle>15.);
     }
+    auto CheckExit=[&](double Entry, double End)
+    {
+        const double Offset=FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation()))*.01;
+        const double YawOut=FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(Car->RoadStation()),Car->TravelYaw);
+        Car->SetHandbrake(0);
+        Car->SetLeft(0);
+        Car->SetRight(0);
+        double Worst=Offset;
+        for(int32 T=0;T<90 && Car->RoadStation()<End+3600.;++T)
+        {
+            Advance(1);
+            Worst=FMath::Max(Worst,FVector::Dist2D(Car->GetActorLocation(),AApexRoad::RoadPointAt(Car->RoadStation()))*.01);
+        }
+        TestTrue(TEXT("Switchback unwinds into the straight without touching the barrier"),
+            Worst<4.9 && Car->SpeedKmh()>Entry*.76 &&
+            FMath::Abs(FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(Car->RoadStation()),Car->GetActorRotation().Yaw))<2.);
+        AddInfo(FString::Printf(TEXT("Align %.0f entry %.0f: start %.2f yaw %.1f worst %.2f end yaw %.2f speed %.1f"),End*.01,Entry,Offset,YawOut,Worst,
+            FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(Car->RoadStation()),Car->GetActorRotation().Yaw),Car->SpeedKmh()));
+    };
     for (const auto& Bend : {FVector(103000.,109027.,1.), FVector(116027.,122053.,-1.),
                              FVector(132053.,138917.,1.), FVector(182593.,190405.,-1.)})
     {
@@ -612,7 +905,22 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
             AddInfo(FString::Printf(TEXT("Fast switchback %.0f m at %.0f km/h: exit %.1f km/h, max offset %.2f m"),Bend.X*.01,Entry,Car->SpeedKmh(),WorstOffset*.01));
             TestTrue(TEXT("Held throttle and inside steering complete high-speed switchback on pavement"),Car->RoadStation()>=Bend.Y
                 && WorstOffset<490. && Car->Slide==AApexCar::ESlide::Sliding && Car->SpeedKmh()>Entry*.76 && Bend.Z*Car->DriftAngle>12.);
+            CheckExit(Entry,Bend.Y);
         }
+    }
+    // Releasing and then steering again or countersteering cancels the brief exit assist.
+    for(const bool bReverseLock : {false,true})
+    {
+        SeedStraight(140.,103000.);
+        Car->Road->Stream(103000.);
+        Car->SetRight(1);Car->SetHandbrake(1);
+        for(int32 I=0;I<260 && Car->RoadStation()<109027.;++I) Advance(1);
+        Car->SetHandbrake(0);Car->SetRight(0);
+        Advance(6);
+        TestTrue(TEXT("Sharp bend exit recovery begins as the car leaves the curve"),Car->ExitRemaining>0.);
+        Car->SetRight(!bReverseLock);Car->SetLeft(bReverseLock);
+        Advance(2);
+        TestTrue(TEXT("Fresh driver input takes over either way"),Car->ExitRemaining==0.);
     }
     SeedStraight(90.,103000.);Car->Road->Stream(103000.);
     const double ApproachYaw=Car->TravelYaw;
@@ -626,13 +934,16 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     }
     AddInfo(FString::Printf(TEXT("Steering away from the bend: peak wrong-way yaw %.1f deg, lateral miss %.2f m, remaining speed %.1f km/h"),WrongWayYaw,WrongWayOffset*.01,Car->SpeedKmh()));
     TestTrue(TEXT("Wrong-way steering can still miss the right-hander"),WrongWayYaw<-8. && WrongWayOffset>400. && Car->SpeedKmh()<75.);
-    SeedStraight(0.);Car->SetThrottle(0);
+    // The desert straight runs from 5831 to 6060 m, clear of the new Akina turns.
+    SeedStraight(0.,583200.);
+    Car->Road->Stream(Car->RoadStation());
+    Car->SetThrottle(0);
     Car->SetBoost(1);
     int32 BoostTicks=0;
     while(Car->SpeedKmh()<100. && BoostTicks<800){Advance(1);++BoostTicks;}
     AddInfo(FString::Printf(TEXT("Shift-assisted 0-100 km/h: %.2f s"),BoostTicks/90.));
     TestTrue(TEXT("High-speed throttle improves launch over the previous 3.06 s tune"),BoostTicks<255 && BoostTicks>190);
-    Advance(630);
+    Advance(600-BoostTicks);
     TestTrue(TEXT("Shift alone still drives after the old six-second limit"),Car->IsHighSpeedActive() && Car->SpeedKmh()>150.);
     Car->SetBoost(0);
     const double LiftSpeed=Car->Speed;
@@ -710,6 +1021,8 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Mountain test site has a measurable slope"),Steepest>.10);
     Hill.Z=TerrainAboveLane(Car->Road,Hill)+2.;
+    AddInfo(FString::Printf(TEXT("Mountain site %s, initial ground sample minus terrain %.1f cm"),
+        *Hill.ToString(),Car->Road->WheelGroundZ(Hill,HillStation)-(Hill.Z-2.)));
     for(int32 Direction : {0,45,90,180})
     {
         Car->ResetAtStation(HillStation);
@@ -720,6 +1033,8 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         AddInfo(FString::Printf(TEXT("Mountain tire contact at %d degrees to ascent: pitch %.1f roll %.1f"),Direction,Pose.Pitch,Pose.Roll));
         TestTrue(TEXT("Grounded chassis reacts to uphill, traverse and downhill orientation"),
             Direction==0?Pose.Pitch>5. : Direction==180?Pose.Pitch<-5. : Pose.Roll>5. && (Direction!=45 || Pose.Pitch>5.));
+        AddInfo(FString::Printf(TEXT("Ground pivot delta %.1f cm, slope %.2f, XY movement %.1f cm, on shoulder %d"),
+            Car->GetActorLocation().Z-Hill.Z,Steepest,FVector::Dist2D(Car->GetActorLocation(),Hill),int32(Car->bOnShoulder)));
         TestTrue(TEXT("Ground pivot follows visible hillside"),FMath::Abs(Car->GetActorLocation().Z-Hill.Z)<25.);
     }
     // Approach the pavement from the unguarded shoulder at an angle.
@@ -775,7 +1090,7 @@ bool FApexNewCarsDriveTest::RunTest(const FString&)
             Car->FrontAxleX()>50. && Car->RearAxleX()<-50. &&
             Car->FrontHalfTrack()>60. && Car->RearHalfTrack()>60. && Car->WheelRadius()>20.f);
         TestTrue(TEXT("Supplied car body paint is editable"),Car->PaintMaterials.Num()>0);
-        Car->ResetAtStation(75000.);
+        Car->ResetAtStation(49000.);
         TestEqual(TEXT("Every car uses the original paved width"),Car->TrackHalfWidthCm()*2.,1160.);
         Car->SetThrottle(1);Car->SetBrake(0);Car->SetBoost(0);Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
         int32 LaunchTicks=0;
@@ -784,7 +1099,7 @@ bool FApexNewCarsDriveTest::RunTest(const FString&)
         TestTrue(TEXT("Supplied car launches to 100 km/h in a plausible time"),LaunchTicks>=240 && LaunchTicks<560);
 
         Car->SetThrottle(0);Car->SetBrake(1);
-        Car->ResetAtStation(75000.);
+        Car->ResetAtStation(49000.);
         Car->Speed=100./.036;Car->Velocity=Car->GetActorForwardVector().GetSafeNormal2D()*Car->Speed;
         const double StartStation=Car->RoadStation();
         int32 BrakeTicks=0;
@@ -892,6 +1207,24 @@ public:
             if(Context.World() && Context.World()->IsGameWorld())
                 PC=Cast<AApexPlayerController>(Context.World()->GetFirstPlayerController());
         if(!PC || !PC->GetActiveCar()) return false;
+        if(HoodCamera.IsValid() && (Stage==24 || Stage==26 || Stage==54 || Stage==56))
+        {
+            PC->SetViewTarget(PC->GetActiveCar());
+            HoodCamera->Destroy();
+            HoodCamera.Reset();
+        }
+        auto CheckWeather=[&](bool bGarage, int32 Limit, bool bAllPanels=false)
+        {
+            TActorIterator<AApexAmbientScenery> Weather(PC->GetWorld());
+            if (!Test->TestTrue(TEXT("Weather actor exists"),bool(Weather))) return;
+            const int32 Count=Weather->LandingCount();
+            Test->AddInfo(FString::Printf(TEXT("Body weather: garage=%d contacts=%d bands=%d"),
+                bGarage,Count,Weather->OccupiedBands()));
+            Test->TestTrue(TEXT("Clean showroom or sparse driving precipitation"),
+                bGarage ? Weather->IsWeatherClear() : Count<=Limit);
+            if (bAllPanels)
+                Test->TestEqual(TEXT("Front, upper body and rear each received a landing"),Weather->OccupiedBands(),7);
+        };
         const TCHAR* File=nullptr;
         switch(Stage++)
         {
@@ -910,11 +1243,11 @@ public:
                 }
                 break;
             }
-            case 1: File=TEXT("garage.png"); break;
+            case 1: CheckWeather(true,0); File=TEXT("garage.png"); break;
             case 2:
                 if (!bOpenedTuning)
                 {
-                    ClickLabel(TEXT("开始驾驶"));
+                    ClickLabel(TEXT("出发前调校"));
                     Test->TestTrue(TEXT("Click start opens pre-drive tuning"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
                     bOpenedTuning=true;
                     --Stage;
@@ -923,6 +1256,7 @@ public:
                 }
                 if (!bCapturedTuning)
                 {
+                    CheckWeather(true,0);
                     File=TEXT("pre-drive.png");
                     bCapturedTuning=true;
                     --Stage;
@@ -956,8 +1290,28 @@ public:
                 }
                 break;
             case 14: PC->SetCameraView(0); PC->GetActiveCar()->ResetAtStation(410000);break;
-            case 15: File=TEXT("winter-switchback.png");break;
+            case 15:
+                File=TEXT("winter-switchback.png");
+                if(FParse::Param(FCommandLine::Get(),TEXT("ApexSightProbe"))) Stage=60;
+                break;
+            case 60:
+                PC->GetActiveCar()->ResetAtStation(398000.);
+                PC->SetCameraView(1);
+                PC->SetSmartDrive(true);
+                PC->GetActiveCar()->ToggleSportPilot();
+                break;
+            case 61:
+            {
+                auto* Car=PC->GetActiveCar();
+                Test->AddInfo(FString::Printf(TEXT("Snow cockpit at %.1f m, %.1f km/h"),Car->RoadStation()*.01,Car->SpeedKmh()));
+                Test->TestTrue(TEXT("Snow cockpit probe is moving in sport mode"),Car->CurrentCameraIndex()==1 &&
+                    Car->IsSportPilot() && Car->SpeedKmh()>60.);
+                File=TEXT("winter-cockpit.png");
+                Stage=16;
+                break;
+            }
             case 16:
+                PC->SetCameraView(0);
                 PC->SetSmartDrive(false);PC->GetActiveCar()->ResetAtStation(99700.);
                 Key(PC,EKeys::W,IE_Pressed);break;
             case 17:
@@ -974,13 +1328,109 @@ public:
             case 21:
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordSlide")))
                     UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(PC,EAudioRecordingExportType::WavFile,TEXT("drift-audio"),Dir);
-                Key(PC,EKeys::W,IE_Released);PC->HandlePauseOrBack();break;
+                Key(PC,EKeys::W,IE_Released);
+                if(FParse::Param(FCommandLine::Get(),TEXT("ApexWeatherProbe")))
+                {
+                    PC->EnterGarage(false);
+                    PC->SelectCar(6);
+                    Stage=50;
+                    break;
+                }
+                if(!FParse::Param(FCommandLine::Get(),TEXT("ApexContourProbe")))
+                {
+                    PC->HandlePauseOrBack();
+                    Stage=40;
+                }
+                break;
+            case 22: case 24:
+            {
+                const bool Snow=Stage==25;
+                auto* Car=PC->GetActiveCar();
+                Car->SelectCar(Snow ? 3 : 0);
+                Car->ResetAtStation(Snow ? 390000. : 80500.);
+                const FTransform Pose=Car->GetActorTransform();
+                const FVector Eye=Pose.TransformPosition(FVector(293.,117.,173.));
+                const FVector Aim=Pose.TransformPosition(FVector(132.,0.,69.));
+                HoodCamera=Car->GetWorld()->SpawnActor<ACameraActor>(Eye,(Aim-Eye).Rotation());
+                if(!Test->TestNotNull(TEXT("Hood camera"),HoodCamera.Get())) return true;
+                HoodCamera->GetCameraComponent()->SetFieldOfView(44.f);
+                PC->SetViewTarget(HoodCamera.Get());
+                break;
+            }
+            case 23: File=TEXT("petals.png");break;
+            case 25: File=TEXT("flakes.png");break;
+            case 26:
+                PC->GetActiveCar()->SelectCar(0);
+                PC->GetActiveCar()->ResetAtStation(81000.);
+                PC->SetCameraView(0);
+                break;
+            case 27: File=TEXT("contour-right.png");break;
+            case 28: PC->GetActiveCar()->ResetAtStation(91900.);break;
+            case 29: File=TEXT("contour-left.png");break;
+            case 30: case 34:
+                PC->GetActiveCar()->ResetAtStation(Stage==31 ? 392000. : 711200.);
+                Key(PC,EKeys::W,IE_Pressed);
+                break;
+            case 31: case 35:
+                Key(PC,EKeys::D,IE_Pressed);
+                Key(PC,EKeys::SpaceBar,IE_Pressed);
+                break;
+            case 32: case 36:
+                Test->TestTrue(TEXT("Powered slide under way"),PC->GetActiveCar()->DriftFeedback()>.1f);
+                File=Stage==33 ? TEXT("snow-slide.png") : TEXT("rainforest-slide.png");
+                break;
+            case 33: case 37:
+                Key(PC,EKeys::SpaceBar,IE_Released);
+                Key(PC,EKeys::D,IE_Released);
+                Key(PC,EKeys::W,IE_Released);
+                if(Stage==38) PC->HandlePauseOrBack();
+                break;
+            case 50:
+                CheckWeather(true,0);
+                File=TEXT("laferrari-garage.png");
+                break;
+            case 51: case 54:
+            {
+                const bool bSnow=Stage==55;
+                if (!bSnow) PC->StartDriving();
+                auto* Car=PC->GetActiveCar();
+                if(bSnow) Car->SelectCar(3);
+                Car->ResetAtStation(bSnow?390000.:80500.);
+                const FTransform Pose=Car->GetActorTransform();
+                const FVector Eye=Pose.TransformPosition(FVector(274.,192.,570.));
+                const FVector Aim=Pose.TransformPosition(FVector(0.,0.,74.));
+                HoodCamera=Car->GetWorld()->SpawnActor<ACameraActor>(Eye,(Aim-Eye).Rotation());
+                if(!Test->TestNotNull(TEXT("Body camera"),HoodCamera.Get())) return true;
+                HoodCamera->GetCameraComponent()->SetFieldOfView(58.f);
+                PC->SetViewTarget(HoodCamera.Get());
+                break;
+            }
+            case 52: CheckWeather(false,0); File=TEXT("laferrari-start.png"); break;
+            case 53: case 55:
+                CheckWeather(false,Stage==54?6:15,true);
+                File=Stage==54?TEXT("laferrari-petals.png"):TEXT("porsche-snow.png");
+                break;
+            case 56:
+                PC->EnterGarage(false);
+                break;
+            case 57: CheckWeather(true,0); File=TEXT("return-garage.png"); break;
+            case 58: return true;
             default: ClickLabel(TEXT("返回车库"));Test->TestTrue(TEXT("Click return opens garage"),PC->GetPlayState()==EApexPlayState::Garage);return true;
         }
         if(File) FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir,File),true,false);
         WaitUntil=FPlatformTime::Seconds()+(Stage==13?10.:(File?.25:3.));
+        if(Stage==61) WaitUntil=Now+4.6;
+        if(Stage==52) WaitUntil=Now+.22;
+        if(Stage==53 || Stage==55) WaitUntil=Now+6.8;
         if(Stage==18) WaitUntil=Now+1.35;
         if(Stage==20) WaitUntil=Now+.8;
+        if(Stage>=22 && Stage<=38)
+        {
+            WaitUntil=Now+(File?.25:1.5);
+            if(Stage==31) WaitUntil=Now+3.;
+            if(Stage==35) WaitUntil=Now+2.85;
+            if(Stage==32 || Stage==36) WaitUntil=Now+.74;
+        }
         return false;
     }
 private:
@@ -1023,6 +1473,7 @@ private:
     FAutomationTestBase* Test;
     TArray<double> FrameTimes;
     double LastFrameTime=0;
+    TWeakObjectPtr<ACameraActor> HoodCamera;
     bool bOpenedTuning=false, bCapturedTuning=false;
     int32 Stage=0;
     double WaitUntil=0;

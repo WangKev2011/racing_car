@@ -21,6 +21,16 @@ bool FApexStructureCollisionTest::RunTest(const FString&)
     if(!Roads || !Cars) { AddError(TEXT("Expected a road and driver")); return false; }
     AApexRoad& Road=**Roads;
     const double SavedStation=Cars->RoadStation();
+    Road.Stream(8000.);
+    {
+        const FVector Start=AApexRoad::RoadPointAt(8000.,-800.);
+        FVector End=AApexRoad::RoadPointAt(8000.,-945.);
+        const FVector Axis=(End-Start).GetSafeNormal2D();
+        FVector Velocity=Axis*8100.;
+        double Spin=0.;
+        const double Hit=ApexStructureCollision::Resolve(Road,Start,End,Axis.Rotation().Yaw,460.,Velocity,Spin);
+        TestTrue(TEXT("Akina cut retaining wall blocks a car leaving the road"),Hit>8000. && (Velocity|Axis)<0.);
+    }
     struct FCase { double S; const TCHAR* Name; double WallX,Y; bool Passage; };
     const FCase Cases[]={
         {13000.,TEXT("Chapel"),-1124.,0.,false},
