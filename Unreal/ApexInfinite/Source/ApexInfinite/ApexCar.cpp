@@ -393,11 +393,32 @@ void AApexCar::ClearSlide()
 {
     Slide=ESlide::Grip;
     bHandbrakeSpent=Handbrake>.1f;
-    SlideHeld=DirectionGap=SlideSide=SlideTime=RearSlip=BodySlipTarget=AwardNotice=0.;
+    SlideHeld=DirectionGap=SlideSide=RearSlip=BodySlipTarget=AwardNotice=0.;
+    Attempt = {};
     SlideEntryKmh=BendAssistRate=SweepLoad=0.;
     SweepTurnRate=SweepBodyRate=ExitRemaining=ExitSlip=0.;
     bExitReleased=bUnwindInBend=false;
     LastAward=0;
+}
+
+FApexDriftRating AApexCar::LiveDriftRating() const
+{
+    if (DriftSeconds() <= 0.) return {};
+    const double Error = FMath::FindDeltaAngleDegrees(AApexRoad::HeadingAt(StationCm), TravelYaw);
+    return Attempt.Finish(SpeedKmh(), Error, ScoreThreshold);
+}
+
+void AApexCar::FinishDrift(bool bImpact)
+{
+    if (bImpact && Slide == ESlide::Sliding) Slide = ESlide::Recovering;
+    if (DriftSeconds() <= 0.) return;
+    LastAward = bImpact ? 0 : PendingDriftPoints();
+    SessionDriftScore += LastAward;
+    LastRating = bImpact ? FApexDriftRating{0, TEXT("碰撞中断")} : LiveDriftRating();
+    bNewBest = SessionBest != INDEX_NONE && LastRating.Percent > SessionBest;
+    SessionBest = FMath::Max(SessionBest, LastRating.Percent);
+    AwardNotice = RatingLifetime;
+    Attempt = {};
 }
 
 void AApexCar::SetBrake(float V)
@@ -428,7 +449,8 @@ void AApexCar::UpdateSlide(double H,double Direction)
     const bool bTurning=FMath::Abs(Direction)>.1;
     if(Slide!=ESlide::Sliding && Held && !bHandbrakeSpent && !bAssist && Kmh>=18. && bTurning)
     {
-        if(Slide==ESlide::Grip) SlideTime=0.;
+        if (Attempt.Seconds == 0.) Attempt.EntryKmh = Kmh;
+        AwardNotice = 0.;
         // A new handbrake slide now owns the existing slip. Cancel the
         // independent handoff ease, or a sweep adds the old angle twice.
         if(HandoffTime>0.)
@@ -467,21 +489,16 @@ void AApexCar::UpdateSlide(double H,double Direction)
                 SweepLoad=SweepTurnRate=SweepBodyRate=BendAssistRate=0.;
                 SlideSide=FMath::Sign(Direction);
             }
-            if(FMath::Abs(DriftAngle)>=8.-5.5*SweepLoad) SlideTime+=H;
+            if (FMath::Abs(DriftAngle) >= 8. - 5.5 * SweepLoad)
+                Attempt.Sample(H, FMath::Abs(DriftAngle), SweepLoad, bOnShoulder);
         }
     }
     // Fixed rates per second make recovery independent of the render frame rate.
     RearSlip=FMath::FInterpConstantTo(RearSlip,Slide==ESlide::Sliding?1.:0.,H,Slide==ESlide::Sliding?8.:2.8);
     if(Slide==ESlide::Recovering && RearSlip==0. && FMath::Abs(DriftAngle)<4.-3.65*SweepLoad)
     {
-        if(const int32 Points=PendingDriftPoints())
-        {
-            LastAward=Points;
-            SessionDriftScore+=LastAward;
-            AwardNotice=2.2;
-        }
+        FinishDrift(false);
         Slide=ESlide::Grip;
-        SlideTime=0.;
     }
 }
 
@@ -898,8 +915,7 @@ void AApexCar::MoveOnGround(double H,double PreviousYaw,double BodyYaw)
     ResolveRailContacts(Previous,P,PreviousYaw,BodyYaw);
     if(Road && ApexStructureCollision::Resolve(*Road,Previous,P,BodyYaw,LengthCm[CarIndex],Velocity,YawVelocity)>300.)
     {
-        SlideTime=0.;
-        if(Slide==ESlide::Sliding) Slide=ESlide::Recovering;
+        FinishDrift(true);
     }
     Speed=Velocity.Size2D();
     if(bReversing) TravelYaw=BodyYaw;
@@ -976,7 +992,7 @@ void AApexCar::ResolveRailContacts(const FVector& Previous,FVector& Position,dou
             Position+=Normal*(Penetration+.15);
             const double Inward=-FVector::DotProduct(Velocity,Normal);
             if(Inward<=0.) continue;
-            if(Inward>300.) { SlideTime=0.; if(Slide==ESlide::Sliding) Slide=ESlide::Recovering; }
+            if(Inward>300.) FinishDrift(true);
             const FVector TangentVelocity=Velocity+Normal*Inward;
             const double Scrub=FMath::Max(0.,TangentVelocity.Size2D()-.24*Inward);
             Velocity=TangentVelocity.GetSafeNormal2D()*Scrub+Normal*(Inward*.16);
@@ -1044,6 +1060,9 @@ void AApexCar::SetDrivingEnabled(bool bEnabled)
         Motor->Stop();
         bSportPilot=false;
         SessionDriftScore=0;
+        LastRating = {};
+        SessionBest = INDEX_NONE;
+        bNewBest = false;
         ResetToRoad();
         for(auto* Flame:Rig.Flames) if(Flame) Flame->SetVisibility(false);
     }

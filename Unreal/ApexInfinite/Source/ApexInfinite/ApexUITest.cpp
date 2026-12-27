@@ -49,6 +49,11 @@ public:
             return false;
         }
 
+        if (FParse::Param(FCommandLine::Get(), TEXT("ApexBookmarkProbe")) && CheckFavorite(PC))
+        {
+            WaitUntil = Now + .40;
+            return false;
+        }
         if (FParse::Param(FCommandLine::Get(), TEXT("ApexRegionProbe")) && CheckRegions(PC))
         {
             WaitUntil = Now + .70;
@@ -572,6 +577,94 @@ private:
             IFileManager::Get().MakeDirectory(*Dir, true);
             FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir, Name), true, false);
         }
+    }
+
+    int32 FavoriteStep = 0;
+    double SavedFavorite = -1.;
+    bool CheckFavorite(AApexPlayerController* PC)
+    {
+        if (FavoriteStep > 12) return false;
+        if (FScreenshotRequest::IsScreenshotRequested()) return true;
+        constexpr double Spot = 412345.5;
+        auto* Car = PC->GetActiveCar();
+        auto* Prefs = GetMutableDefault<UApexPreferences>();
+        const double Distance = Car->TotalKm();
+        switch (FavoriteStep++)
+        {
+        case 0:
+        {
+            FString UserDir;
+            if (!FParse::Value(FCommandLine::Get(), TEXT("UserDir="), UserDir) || UserDir.IsEmpty())
+            {
+                Test->AddError(TEXT("Run ApexBookmarkProbe with an isolated -UserDir."));
+                FavoriteStep = 13;
+                return false;
+            }
+            SavedFavorite = Prefs->FavoriteStationCm;
+            Prefs->FavoriteStationCm = ApexPath::CycleLengthCm;
+            Test->TestFalse(TEXT("Invalid favorite is ignored"), PC->HasFavorite());
+            PC->EnterGarage(false);
+            PC->ClearFavorite();
+            PC->StartDriving();
+            PC->SetSmartDrive(false);
+            Car->ResetAtStation(Spot + ApexPath::CycleLengthCm);
+            PC->PauseDriving();
+            break;
+        }
+        case 1:
+            ClickExactLabel(TEXT("收藏这里   雪路 · 4.12 km"));
+            Test->TestTrue(TEXT("Save wraps the lap but keeps sub-meter precision and pause"),
+                PC->IsPaused() && PC->IsAtFavorite() && FMath::IsNearlyEqual(Prefs->FavoriteStationCm,Spot,.01));
+            break;
+        case 2:
+            Prefs->FavoriteStationCm = -1.;
+            Prefs->ReloadConfig();
+            Test->TestTrue(TEXT("Favorite survives a settings reload"), PC->IsAtFavorite());
+            ClickExactLabel(ApexRegions::Name(ApexRegions::Rainforest));
+            break;
+        case 3: PC->PauseDriving(); break;
+        case 4: Capture(TEXT("favorite-pause.png")); break;
+        case 5:
+            ClickExactLabel(TEXT("回到收藏   雪路 · 4.12 km"));
+            Test->TestTrue(TEXT("Favorite resumes on the road without adding mileage"),!PC->IsPaused()
+                && PC->IsAtFavorite() && Distance==Car->TotalKm() && Car->SpeedKmh()<.01);
+            break;
+        case 6:
+            PC->EnterGarage(false);
+            PC->SelectCar(3);
+            PC->SelectRegion(ApexRegions::Akina);
+            Test->TestEqual(TEXT("Garage clears the personal best"),Car->BestDriftRating(),INDEX_NONE);
+            break;
+        case 7:
+            ClickExactLabel(TEXT("收藏起点   雪路 · 4.12 km"));
+            Test->TestTrue(TEXT("Garage previews the saved road with a different car"),PC->IsAtFavorite()
+                && PC->GetPlayState()==EApexPlayState::Garage && Car->CurrentCarIndex()==3 && Distance==Car->TotalKm());
+            break;
+        case 8: Capture(TEXT("favorite-garage.png")); break;
+        case 9:
+            PC->SelectRegion(ApexRegions::Rainforest);
+            PC->StartDriving();
+            PC->PauseDriving();
+            break;
+        case 10:
+            ClickExactLabel(TEXT("替换收藏"));
+            Test->TestTrue(TEXT("Replacing the single favorite keeps the game paused"),
+                PC->IsPaused() && PC->IsAtFavorite() && Prefs->FavoriteStationCm==PC->RegionEntryCm(ApexRegions::Rainforest));
+            PC->EnterGarage(false);
+            break;
+        case 11:
+            ClickExactLabel(TEXT("取消收藏"));
+            Test->TestTrue(TEXT("Removal preserves the current location"),
+                !PC->HasFavorite() && FMath::IsNearlyEqual(Car->RoadStation(), PC->RegionEntryCm(ApexRegions::Rainforest), .1));
+            break;
+        case 12:
+            Prefs->FavoriteStationCm = SavedFavorite;
+            Prefs->SaveConfig();
+            PC->SelectRegion(ApexRegions::Akina);
+            PC->ResetShowcase();
+            break;
+        }
+        return true;
     }
 
     bool CheckRegions(AApexPlayerController* PC)

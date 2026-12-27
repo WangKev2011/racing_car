@@ -100,6 +100,30 @@ static double TerrainAboveLane(AApexRoad* Road,const FVector& Point)
     return Highest;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FApexRatingTest,"ApexInfinite.DriftRating",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FApexRatingTest::RunTest(const FString&)
+{
+    auto Grade = [](double Slip, double Sweep, double Exit, double Kmh, bool bShoulder, int32 Hz=90)
+    {
+        FApexDriftAttempt Run;
+        Run.EntryKmh = 100.;
+        for (int32 I=0; I<Hz; ++I) Run.Sample(1./Hz, Slip, Sweep, bShoulder);
+        return Run.Finish(Kmh, Exit, AApexCar::ScoreThreshold).Percent;
+    };
+    TestEqual(TEXT("A clean fast HW can earn 100"), Grade(10.,1.,2.,93.,false),100);
+    TestEqual(TEXT("JW can earn the same without penalizing a large angle"), Grade(45.,0.,-2.,90.,false),100);
+    TestTrue(TEXT("Extra rotation hurts on a gentle arc"),Grade(30.,1.,0.,90.,false)<80);
+    TestEqual(TEXT("Running wide costs line credit"),Grade(10.,1.,0.,90.,true),75);
+    TestEqual(TEXT("An angled exit loses alignment credit"),Grade(10.,1.,25.,90.,false),80);
+    TestEqual(TEXT("Losing speed costs speed credit"),Grade(10.,1.,0.,30.,false),85);
+    TestEqual(TEXT("Time-weighted rating is independent of sample rate"),
+        Grade(6.,1.,-10.,62.,false,144),Grade(6.,1.,10.,62.,false,30));
+    TestEqual(TEXT("A straight pull has no rating"),FApexDriftAttempt{}.Finish(90.,0.,.7).Percent,INDEX_NONE);
+    return true;
+}
+
 bool FApexDriveTest::RunTest(const FString& Parameters)
 {
     AApexCar* Car=nullptr;
@@ -395,9 +419,13 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetHandbrake(1);Advance(1);
         TestTrue(TEXT("Handbrake alone cannot start a scored slide"),Car->Slide==AApexCar::ESlide::Grip);
         const int32 Before=Car->DriftScore();
+        const int32 PreviousBest=Car->BestDriftRating();
         Car->SetRight(1);
-        for(int32 I=0;I<Frames+65 && Car->SlideTime+1.e-6<Frames/90.;++I) Advance(1);
+        for(int32 I=0;I<Frames+65 && Car->DriftSeconds()+1.e-6<Frames/90.;++I) Advance(1);
         TestEqual(TEXT("Score held until exit"),Car->DriftScore(),Before);
+        const int32 Live = Car->LiveDriftRating().Percent;
+        TestTrue(TEXT("Real-time score stays in range even before banking"),Live>=0 && Live<=100);
+        TestEqual(TEXT("Preview cannot grant a record"),Car->BestDriftRating(),PreviousBest);
         TestTrue(TEXT("Live drift feedback uses the same qualification threshold as settlement"),
             Car->DriftSeconds()>0. && ((Frames>=63)==(Car->PendingDriftPoints()>0)));
         Car->SetRight(0);Car->SetLeft(1); // countersteer with brake still down
@@ -408,6 +436,12 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetHandbrake(0);
         for(int32 I=0;I<90 && Car->Slide!=AApexCar::ESlide::Grip;++I) Advance(1);
         const int32 Settled=Car->DriftScore();
+        const int32 Final = Car->LastDriftRating().Percent;
+        AddInfo(FString::Printf(TEXT("Drift rating %d ticks: live %d, final %d, banked %d, best %d"),
+            Frames,Live,Final,Settled-Before,Car->BestDriftRating()));
+        TestTrue(TEXT("Each slide gets a timed result, including short slides"),Car->RatingTimeLeft()>0. && Final>=0 && Final<=100);
+        TestEqual(TEXT("Best is a maximum, not a cumulative score"),Car->BestDriftRating(),FMath::Max(PreviousBest,Final));
+        TestEqual(TEXT("Record animation only for a strict improvement"),Car->IsNewDriftBest(),PreviousBest>=0 && Final>PreviousBest);
         TestTrue(TEXT("The pending score clears on settlement"),Car->PendingDriftPoints()==0 && Car->DriftSeconds()==0.);
         TestTrue(TEXT("Only qualifying drifts earn points"),Frames<63?Settled==Before:Settled>Before);
         Advance(30);
@@ -415,6 +449,12 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("A completed drift cannot accelerate a coasting car"),Car->Speed<=EndSpeed);
         Car->SetLeft(0); Car->SetHandbrake(0);Car->SetThrottle(1);Advance(1);
     }
+    const int32 Banked=Car->DriftScore();
+    Car->Attempt.Sample(.9,12.,1.,false);
+    Car->FinishDrift(true);
+    Car->FinishDrift(false);
+    TestTrue(TEXT("Impact cancels exactly once"),Car->LastDriftRating().Percent==0 &&
+        Car->DriftAward()==0 && Car->DriftScore()==Banked && Car->DriftSeconds()==0.);
     Car->SetBoost(1);Advance(5);Car->Animate(.016f);
     TestTrue(TEXT("High-speed throttle has no visual flame"),Car->IsHighSpeedActive() &&
         (!Car->MovingParts.Contains(TEXT("Flame0")) || !Car->MovingParts[TEXT("Flame0")]->IsVisible()));
@@ -1352,19 +1392,39 @@ public:
                 break;
             }
             case 16:
-                PC->SetCameraView(0);
+                PC->SetCameraView(FParse::Param(FCommandLine::Get(),TEXT("ApexCockpitRatingProbe")) ? 1 : 0);
                 PC->SetSmartDrive(false);PC->GetActiveCar()->ResetAtStation(99700.);
                 Key(PC,EKeys::W,IE_Pressed);break;
             case 17:
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordSlide"))) UAudioMixerBlueprintLibrary::StartRecordingOutput(PC,5);
-                Key(PC,EKeys::D,IE_Pressed);Key(PC,EKeys::SpaceBar,IE_Pressed);break;
+                Key(PC,EKeys::D,IE_Pressed);Key(PC,EKeys::SpaceBar,IE_Pressed);
+                if (FParse::Param(FCommandLine::Get(), TEXT("ApexRatingProbe")))
+                {
+                    Stage=62;
+                    WaitUntil=Now+.66;
+                    return false;
+                }
+                break;
+            case 62:
+                Test->AddInfo(FString::Printf(TEXT("HUD early %.2f s, rating %d/100"),
+                    PC->GetActiveCar()->DriftSeconds(),PC->GetActiveCar()->LiveDriftRating().Percent));
+                Test->TestTrue(TEXT("Early preview before 0.7 seconds"), PC->GetActiveCar()->DriftSeconds()>0.
+                    && PC->GetActiveCar()->PendingDriftPoints()==0);
+                File=TEXT("drift-entry.png");
+                Stage=18;
+                break;
             case 18:
                 Test->TestTrue(TEXT("Keyboard drift produces tire feedback"),PC->GetActiveCar()->DriftFeedback()>.12);
+                Test->TestTrue(TEXT("Keyboard drift shows a live grade"), PC->GetActiveCar()->LiveDriftRating().Percent>0);
+                Test->AddInfo(FString::Printf(TEXT("HUD mid %.2f s, rating %d/100"),
+                    PC->GetActiveCar()->DriftSeconds(),PC->GetActiveCar()->LiveDriftRating().Percent));
                 File=TEXT("drift.png");break;
             case 19:
                 Key(PC,EKeys::SpaceBar,IE_Released);Key(PC,EKeys::D,IE_Released);break;
             case 20:
                 Test->TestTrue(TEXT("Keyboard drift banks points on exit"),PC->GetActiveCar()->DriftAward()>0);
+                Test->AddInfo(FString::Printf(TEXT("HUD exit rating %d/100, points %d"),
+                    PC->GetActiveCar()->LastDriftRating().Percent,PC->GetActiveCar()->DriftAward()));
                 File=TEXT("drift-exit.png");break;
             case 21:
                 if(FParse::Param(FCommandLine::Get(),TEXT("ApexRecordSlide")))
@@ -1380,7 +1440,7 @@ public:
                 if(!FParse::Param(FCommandLine::Get(),TEXT("ApexContourProbe")))
                 {
                     PC->HandlePauseOrBack();
-                    Stage=40;
+                    Stage=FParse::Param(FCommandLine::Get(),TEXT("ApexRatingProbe")) ? 63 : 40;
                 }
                 break;
             case 22: case 24:
@@ -1456,6 +1516,7 @@ public:
                 break;
             case 57: CheckWeather(true,0); File=TEXT("return-garage.png"); break;
             case 58: return true;
+            case 63: File=TEXT("drift-pause.png"); Stage=40; break;
             default: ClickLabel(TEXT("返回车库"));Test->TestTrue(TEXT("Click return opens garage"),PC->GetPlayState()==EApexPlayState::Garage);return true;
         }
         if(File) FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir,File),true,false);
@@ -1463,7 +1524,8 @@ public:
         if(Stage==61) WaitUntil=Now+4.6;
         if(Stage==52) WaitUntil=Now+.22;
         if(Stage==53 || Stage==55) WaitUntil=Now+6.8;
-        if(Stage==18) WaitUntil=Now+1.35;
+        if(Stage==18) WaitUntil=Now+(File?.69:1.35);
+        if(Stage==63) WaitUntil=Now+.30;
         if(Stage==20) WaitUntil=Now+.8;
         if(Stage>=22 && Stage<=38)
         {

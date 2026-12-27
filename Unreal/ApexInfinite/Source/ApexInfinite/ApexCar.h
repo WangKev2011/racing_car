@@ -3,6 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "Components/StaticMeshComponent.h"
 #include "ApexTuning.h"
+#include "ApexDriftRating.h"
 #include "ApexCar.generated.h"
 
 class UCameraComponent;
@@ -73,18 +74,29 @@ public:
     float DriftFeedback() const { return FMath::Min(1.,FMath::Abs(DriftAngle)/32.)*RearSlip; }
     UFont* DriverFont() const { return InstrumentFont.Get(); }
     static constexpr double ScoreThreshold=.70;
-    double DriftSeconds() const { return bAssist ? 0. : SlideTime; }
+    double DriftSeconds() const { return bAssist ? 0. : Attempt.Seconds; }
     double DriftDegrees() const { return FMath::Abs(DriftAngle); }
     int32 PendingDriftPoints() const
     {
-        return DriftSeconds()+1.e-6>=ScoreThreshold && SpeedKmh()>=12. ? FMath::RoundToInt(100.*SlideTime) : 0;
+        return DriftSeconds()+1.e-6>=ScoreThreshold && SpeedKmh()>=12. ? FMath::RoundToInt(100.*Attempt.Seconds) : 0;
     }
     int32 DriftScore() const { return SessionDriftScore; }
     int32 DriftAward() const { return AwardNotice>0 ? LastAward : 0; }
+    static constexpr double RatingLifetime = 2.8;
+    FApexDriftRating LiveDriftRating() const;
+    FApexDriftRating LastDriftRating() const { return LastRating; }
+    int32 BestDriftRating() const { return SessionBest; }
+    double RatingTimeLeft() const { return AwardNotice; }
+    bool IsNewDriftBest() const { return bNewBest; }
 private:
     enum class ESlide { Grip, Sliding, Recovering };
     ESlide Slide=ESlide::Grip;
-    double SlideSide=0,SlideTime=0,AwardNotice=0;
+    double SlideSide=0,AwardNotice=0;
+    FApexDriftAttempt Attempt;
+    FApexDriftRating LastRating;
+    int32 SessionBest = INDEX_NONE;
+    bool bNewBest = false;
+    void FinishDrift(bool bImpact);
     double DirectionGap=0,SlideHeld=0,ChaseYaw=0,ChaseYawVelocity=0;
     double SlideEntryKmh=0,BendAssistRate=0,SweepLoad=0;
     double SweepTurnRate=0., SweepBodyRate=0., ExitRemaining=0., ExitSlip=0.;

@@ -59,16 +59,24 @@ Press **C** for the cockpit view. The instruments show speed, RPM, gear and shif
 | **Shift+Enter / Enter** | 车库直接上路 / 出发前调校 | Drive now / open pre-drive setup in the garage |
 | **Tab / Shift+Tab** | 车库下一辆 / 上一辆 | Next / previous car in the garage |
 | **R** | 回到路面 | Reset to the road |
-| **Esc** | 暂停、换路段或返回车库 | Pause, change region or return to the garage |
+| **Esc** | 暂停、收藏位置、换路段或返回车库 | Pause, save a spot, change region or return to the garage |
 | **M** | 静音或恢复声音 | Toggle sound |
 
 **手柄**　左摇杆转向，松杆后回正。右扳机给油，左扳机制动。下方、左方、上方的面键分别为手刹、智驾、换视角。十字键上切换智驾模式，下隐藏或恢复界面。菜单键暂停。车库里按 Enter 或确认键会优先选择当前聚焦的按钮。
 
 **Gamepad**　Steer with the left stick and release to center. Use the right trigger for throttle and the left for braking. The bottom, left and top face buttons control the handbrake, assisted driving and camera respectively. D-pad up changes AI mode, down toggles the overlay. Menu pauses. In the garage, Enter or confirm activates the focused button first.
 
-**智能驾驶时踩刹车**会立即接管。按住 **S** 可刹停并保持静止，松开再按才会倒车。自己漂移时，持续有效侧滑满 0.70 秒开始显示预计积分，收稳后结算。智能驾驶不计分。
+**智能驾驶时踩刹车**会立即接管。按住 **S** 可刹停并保持静止，松开再按才会倒车。
 
-**Braking takes over from either AI mode.** Hold **S** to stop and stay still, then release and press it again to reverse. A manual drift shows estimated points after 0.70 seconds of sustained slip. Points are awarded when the car settles. AI drifts earn no points.
+**Braking takes over from either AI mode.** Hold **S** to stop and stay still, then release and press it again to reverse.
+
+### 练一个弯 · Practice a corner
+
+1. 在入弯前留一段加速距离，按 **Esc → 收藏这里**。想再试一次，选「回到收藏」。也可以在车库选「收藏起点」，换辆车再出发。只保存一个位置，暂停时可替换，回车库可取消。
+2. 手动漂移时，右下角的**完美度**按角度、路线、回正和保速实时打分，满分 100。缓弯不用大甩尾。收稳后显示提示，暂停可看上一次和本次驾驶最佳。累计积分另算，有效侧滑满 0.70 秒才起分。智能驾驶不参与评分。
+
+1. Leave room to accelerate before the bend. Press **Esc** and choose **收藏这里** (Save this spot). Use **回到收藏** to try again, or choose **收藏起点** in the garage to practice with another car. You can replace the single saved spot while paused or remove it in the garage.
+2. During a manual drift, the lower-right dial rates angle control, road position, exit alignment and speed retention out of 100. A gentle bend rewards a smaller angle. Pause to compare your last drift with your best this drive. Cumulative points start at 0.70 seconds of sustained slip. AI drifts earn neither ratings nor points.
 
 ## 四区环线 · The 9 km loop
 

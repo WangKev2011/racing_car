@@ -498,12 +498,53 @@ double AApexPlayerController::RegionEntryCm(int32 Region)
 
 void AApexPlayerController::SelectRegion(int32 Region)
 {
-    if (Region < 0 || Region >= ApexRegions::Count || ActiveModal != EApexMenuModal::None ||
+    if (Region >= 0 && Region < ApexRegions::Count) SelectStation(RegionEntryCm(Region));
+}
+
+bool AApexPlayerController::HasFavorite() const
+{
+    const double Station = GetDefault<UApexPreferences>()->FavoriteStationCm;
+    return Station >= 0. && Station < ApexPath::CycleLengthCm;
+}
+
+bool AApexPlayerController::IsAtFavorite() const
+{
+    const AApexCar* Car = GetActiveCar();
+    if (!Car || !HasFavorite()) return false;
+    const double Delta = FMath::Abs(ApexPath::NormalizeStation(Car->RoadStation()) - GetDefault<UApexPreferences>()->FavoriteStationCm);
+    return FMath::Min(Delta, ApexPath::CycleLengthCm - Delta) < 1.;
+}
+
+void AApexPlayerController::SaveFavorite()
+{
+    const AApexCar* Car = GetActiveCar();
+    if (!Car || PlayState != EApexPlayState::Paused || ActiveModal != EApexMenuModal::None) return;
+    auto* Prefs = GetMutableDefault<UApexPreferences>();
+    Prefs->FavoriteStationCm = ApexPath::NormalizeStation(Car->RoadStation());
+    Prefs->SaveConfig();
+}
+
+void AApexPlayerController::ClearFavorite()
+{
+    if (ActiveModal != EApexMenuModal::None || PlayState == EApexPlayState::Driving) return;
+    auto* Prefs = GetMutableDefault<UApexPreferences>();
+    Prefs->FavoriteStationCm = -1.;
+    Prefs->SaveConfig();
+}
+
+void AApexPlayerController::VisitFavorite()
+{
+    if (HasFavorite()) SelectStation(GetDefault<UApexPreferences>()->FavoriteStationCm);
+}
+
+void AApexPlayerController::SelectStation(double StationCm)
+{
+    if (ActiveModal != EApexMenuModal::None ||
         (PlayState != EApexPlayState::Garage && PlayState != EApexPlayState::Paused)) return;
     AApexCar* Car = GetActiveCar();
     if (!Car) return;
 
-    Car->ResetAtStation(RegionEntryCm(Region));
+    Car->ResetAtStation(StationCm);
     // Do not reproject the old landscape across a multi-kilometre teleport.
     if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
     if (PlayState == EApexPlayState::Paused) ResumeDriving();
