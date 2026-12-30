@@ -100,7 +100,6 @@ private:
     double DirectionGap=0,SlideHeld=0,ChaseYaw=0,ChaseYawVelocity=0;
     double SlideEntryKmh=0,BendAssistRate=0,SweepLoad=0;
     double SweepTurnRate=0., SweepBodyRate=0., ExitRemaining=0., ExitSlip=0.;
-    bool bExitReleased=false, bUnwindInBend=false;
     bool bHandbrakeSpent=false;
     int32 SessionDriftScore=0,LastAward=0;
     float Stick=0,BaseFov=86;
@@ -155,14 +154,13 @@ private:
     double Speed=0;
     // Axle center X and half track width in pawn coordinates (cm).
     FVector2D FrontContact{136.,88.}, RearContact{-136.,86.};
-    bool bReversing=false, bPilotBrakeHeld=false;
+    bool bReversing=false;
     double TravelYaw=0;
     FVector Velocity=FVector::ZeroVector;
     double StationCm=0, RearSlip=0, TotalDistanceCm=0.;
     TArray<TPair<FVector,FVector>> NearbyRails;
     void ResolveRailContacts(const FVector& Previous,FVector& Position,double PreviousYaw,double BodyYaw);
     double Steering=0, ReleasedSteeringTarget=0;
-    bool bLastSteerFromStick=false;
     double TorqueScale=1., BrakeDeceleration=1650., SteeringResponse=1., RetainedSteering=.86;
     double DriftAngle=0, BodySlipTarget=0;
     int32 CarIndex=0;
@@ -187,11 +185,10 @@ private:
     void UpdateBrakeLights();
     void ToggleAssist();
     void SetThrottle(float V) { Throttle=V; }
-    void SetBrake(float V);
+    void SetBrake(float V) { Brake=V; }
     void SetLeft(float V) { Left=V; }
     void SetRight(float V) { Right=V; }
-    // Gamepad_LeftX already has a scaled dead zone in DefaultInput.ini.
-    void SetStick(float V) { Stick=FMath::Clamp(V,-1.f,1.f); }
+    void SetStick(float V) { Stick=FMath::Abs(V)>.12f ? V : 0.f; }
     void SetHandbrake(float V);
     void SetBoost(float V) { Boost=V; }
 };

@@ -176,7 +176,6 @@ void AApexPlayerController::SetupInputComponent()
 
     FInputActionBinding& PauseBinding = InputComponent->BindAction(TEXT("PauseMenu"), IE_Pressed, this, &AApexPlayerController::HandlePauseOrBack);
     PauseBinding.bExecuteWhenPaused = true;
-    InputComponent->BindAction(TEXT("ScenicView"), IE_Pressed, this, &AApexPlayerController::ToggleScenicView);
 
     FInputActionBinding& MuteBinding = InputComponent->BindAction(TEXT("ToggleMute"), IE_Pressed, this, &AApexPlayerController::ToggleMute);
     MuteBinding.bExecuteWhenPaused = true;
@@ -203,9 +202,7 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
         {
             // AutoDrive is bound on the pawn. Only switch capture when its state
             // changes, so clicks and camera keys keep reaching the viewport.
-            // Show the controls again whenever the driver hands over or takes back control.
-            if (bScenicView && bScenicWasAssisted != Car->IsAssisted()) bScenicView = false;
-            if (bShowMouseCursor != (Car->IsAssisted() && !bScenicView)) ApplyDrivingInputMode();
+            if (bShowMouseCursor != Car->IsAssisted()) ApplyDrivingInputMode();
             UpdateDriftRumble(.40f * Car->DriftFeedback());
         }
     }
@@ -325,7 +322,6 @@ void AApexPlayerController::EnterGarage(bool bBlendCamera)
     UpdateDriftRumble(0.f);
     ActiveModal = EApexMenuModal::None;
     PlayState = EApexPlayState::Garage;
-    bScenicView = false;
     ResetShowcase();
     SetPause(false);
 
@@ -498,53 +494,12 @@ double AApexPlayerController::RegionEntryCm(int32 Region)
 
 void AApexPlayerController::SelectRegion(int32 Region)
 {
-    if (Region >= 0 && Region < ApexRegions::Count) SelectStation(RegionEntryCm(Region));
-}
-
-bool AApexPlayerController::HasFavorite() const
-{
-    const double Station = GetDefault<UApexPreferences>()->FavoriteStationCm;
-    return Station >= 0. && Station < ApexPath::CycleLengthCm;
-}
-
-bool AApexPlayerController::IsAtFavorite() const
-{
-    const AApexCar* Car = GetActiveCar();
-    if (!Car || !HasFavorite()) return false;
-    const double Delta = FMath::Abs(ApexPath::NormalizeStation(Car->RoadStation()) - GetDefault<UApexPreferences>()->FavoriteStationCm);
-    return FMath::Min(Delta, ApexPath::CycleLengthCm - Delta) < 1.;
-}
-
-void AApexPlayerController::SaveFavorite()
-{
-    const AApexCar* Car = GetActiveCar();
-    if (!Car || PlayState != EApexPlayState::Paused || ActiveModal != EApexMenuModal::None) return;
-    auto* Prefs = GetMutableDefault<UApexPreferences>();
-    Prefs->FavoriteStationCm = ApexPath::NormalizeStation(Car->RoadStation());
-    Prefs->SaveConfig();
-}
-
-void AApexPlayerController::ClearFavorite()
-{
-    if (ActiveModal != EApexMenuModal::None || PlayState == EApexPlayState::Driving) return;
-    auto* Prefs = GetMutableDefault<UApexPreferences>();
-    Prefs->FavoriteStationCm = -1.;
-    Prefs->SaveConfig();
-}
-
-void AApexPlayerController::VisitFavorite()
-{
-    if (HasFavorite()) SelectStation(GetDefault<UApexPreferences>()->FavoriteStationCm);
-}
-
-void AApexPlayerController::SelectStation(double StationCm)
-{
-    if (ActiveModal != EApexMenuModal::None ||
+    if (Region < 0 || Region >= ApexRegions::Count || ActiveModal != EApexMenuModal::None ||
         (PlayState != EApexPlayState::Garage && PlayState != EApexPlayState::Paused)) return;
     AApexCar* Car = GetActiveCar();
     if (!Car) return;
 
-    Car->ResetAtStation(StationCm);
+    Car->ResetAtStation(RegionEntryCm(Region));
     // Do not reproject the old landscape across a multi-kilometre teleport.
     if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
     if (PlayState == EApexPlayState::Paused) ResumeDriving();
@@ -810,17 +765,9 @@ void AApexPlayerController::ApplyUIInputMode()
     bEnableMouseOverEvents = true;
 }
 
-void AApexPlayerController::ToggleScenicView()
-{
-    if (PlayState != EApexPlayState::Driving) return;
-    bScenicView = !bScenicView;
-    bScenicWasAssisted = IsSmartDriveEnabled();
-    if (bScenicWasAssisted) ApplyDrivingInputMode();
-}
-
 void AApexPlayerController::ApplyDrivingInputMode()
 {
-    const bool bPilot = IsSmartDriveEnabled() && !bScenicView;
+    const bool bPilot = IsSmartDriveEnabled();
     if (bPilot)
     {
         FInputModeGameAndUI Mode;

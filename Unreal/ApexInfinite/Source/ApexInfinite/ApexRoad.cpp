@@ -1289,11 +1289,8 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
                 float(FMath::Clamp(Wear + Dust * 0.38, 0.55, 1.0)),
                 1.f);
             const FVector P = Rows[r].Frame.Point(Lat * 100.0);
-            // Denser snow on the verge, a darker packed driving corridor.
-            // Reuse the existing snow blend, with no extra layer or draw call.
-            const double Packed=FMath::Lerp(.71,1.,SmoothStep(3.3,5.6,FMath::Abs(Lat)));
             Asphalt.AddVertexEx(P,N,FVector2D((Lat+5.8)/4.8, S/480. - BaseV),Col,
-                FVector2D(SnowWeight*Packed,MudWeight), Phase,
+                FVector2D(SnowWeight,MudWeight), Phase,
                 FVector2D(Rows[r].Blend.Weight(ApexRegions::Akina), (S-StartS)*.01));
         }
     }
@@ -1356,10 +1353,7 @@ void BuildRoadGeometry(FStrip& Asphalt, FStrip& RoadDetail, FStrip& Paint, const
     for(double S=StartS; S<EndS-.5; S+=1000.)
     {
         if(ApexRegions::Index(S)==ApexRegions::Akina || ApexRegions::Weight(ApexRegions::Rainforest,S)>.22) continue;
-        const double Snow=ApexRegions::Weight(ApexRegions::Snow,S+500.);
-        const double HalfStripe=7.+4.*Snow;
-        AddSegments(Paint,S+250.,S+720.+140.*Snow,3,-HalfStripe,HalfStripe,2.,
-            LerpColor(Centre,Hex(0xffac24),Snow));
+        AddSegments(Paint,S+250.,S+720.,3,-7.,7.,2.,Centre);
     }
 
     // Asphalt surface details: dark repair patches, transverse tar seams and
@@ -1704,7 +1698,7 @@ struct FSite
 constexpr FSite Sites[] = {
     {32, 9.5, EFeature::Right}, {130, 23.5, EFeature::Chapel}, {288, -10, EFeature::Viewpoint},
     {1012, 9.5, EFeature::Right}, {1140, 9.5, EFeature::Left}, {1628, -10, EFeature::Viewpoint},
-    {2010, 9.5, EFeature::Right}, {2380, -23.5, EFeature::Chapel}, {2680, -10, EFeature::Viewpoint},
+    {2060, 9.5, EFeature::Left}, {2380, -23.5, EFeature::Chapel}, {2680, -10, EFeature::Viewpoint},
     {3040, 9.5, EFeature::Right}, {3220, -9.5, EFeature::Left}, {3685, 10, EFeature::Viewpoint},
     {4015, 9.5, EFeature::Left}, {4160, -9.5, EFeature::Right}, {4610, 10, EFeature::Viewpoint},
     {5080, 9.5, EFeature::Right}, {5348, -9.5, EFeature::Left}, {5740, -10, EFeature::Viewpoint},
@@ -2821,11 +2815,6 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 const FLinearColor Col = TintFromHue(ColPick < 0.5 ? C.Bush : ColPick < 0.78 ? C.LeafC : C.ConiferB, Jit);
                 Batches[PropSlot::Bush].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale * (0.9 + Rng.Next() * 0.3), Scale, Scale * (0.9 + Rng.Next() * 0.3))), Col);
             });
-        // Wide, flat clumps can project beyond the skyline on steep Akina banks.
-        const auto AboveVerge = [&](double Station, const FVector& Point)
-        {
-            return Region==ApexRegions::Akina && Point.Z>ApexPath::ElevationAt(Station)+250.;
-        };
         // Grass tufts and flowers.
         Scatter(FMath::RoundToInt(Frac[0] * 300.0 + Frac[1] * 140.0 + Frac[2] * 34.0), 4106, 7.05, 2.2, 32.0,
             [&](FApexRng& Rng, double Station, double LatM)
@@ -2855,7 +2844,6 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 const FLinearColor Col = TintFromHue(bFlower ? (SubPick < 0.55 ? C.FlowerA : C.FlowerB)
                     : LerpColor(C.Grass, SubPick < 0.5 ? C.GroundB : C.GroundC, 0.5), Jit, bFlower ? 0.64 : 0.62);
                 const FTransform Xf(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.85 + Rng.Next() * 0.35), Scale));
-                if (AboveVerge(Station, P)) return;
                 Batches[Slot].Add(Xf, Col);
             });
         // Woodland ferns and lakeside / mountain tall grass & reeds.
@@ -2884,10 +2872,8 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 if (!Place(Station, LatM, 4.5 * Scale, P)) return;
                 const FLinearColor Col = TintFromHue(bFlower ? (SubPick < 0.55 ? C.FlowerA : C.FlowerB)
                     : LerpColor(C.Grass, SubPick < 0.5 ? C.GroundB : C.GroundC, 0.5), Jit, bFlower ? 0.64 : 0.62);
-                const double Width=Scale * (0.85 + Rng.Next() * 0.35);
-                if (AboveVerge(Station, P)) return;
                 Batches[Slot].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P,
-                    FVector(Scale, Width, Scale)), Col);
+                    FVector(Scale, Scale * (0.85 + Rng.Next() * 0.35), Scale)), Col);
             });
         Scatter(FMath::RoundToInt(Frac[1] * 20.0 + Frac[0] * 7.0), 4110, 8.6, 1.55, 44.0,
             [&](FApexRng& Rng, double Station, double LatM)
@@ -2917,9 +2903,7 @@ void BuildProps(double StartS, double EndS, int32 Season,
                 if (!Place(Station, LatM, 4.0 * Scale, P)) return;
                 const FLook& C = LookAt(PaletteIndex(Z));
                 const FLinearColor Col = TintFromHue(ColPick < 0.5 ? C.Grass : LerpColor(C.GroundB, C.GroundC, 0.5), Jit, 0.6);
-                const double Width=Scale * (0.9 + Rng.Next() * 0.35);
-                if (AboveVerge(Station, P)) return;
-                Batches[PropSlot::GrassB].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Width, Scale)), Col);
+                Batches[PropSlot::GrassB].Add(FTransform(FRotator(0.0, FMath::RadiansToDegrees(Rot), 0.0), P, FVector(Scale, Scale * (0.9 + Rng.Next() * 0.35), Scale)), Col);
             });
         // Dense reed belts along the lake shore inside the spring lakeside zone.
         Scatter(FMath::RoundToInt(Frac[0] * 34.0), 4112, 13.0, 1.2, 16.0,

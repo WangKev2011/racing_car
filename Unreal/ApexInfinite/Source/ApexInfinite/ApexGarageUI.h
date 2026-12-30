@@ -40,7 +40,6 @@ private:
     TSharedRef<SWidget> BuildGarageLayer();
     TSharedRef<SWidget> BuildCarSelector();
     TSharedRef<SWidget> BuildRegionSelector(bool bPauseRail);
-    TSharedRef<SWidget> BuildFavoriteRow(bool bPauseRail);
     TSharedRef<SWidget> BuildPaintSwatches();
     TSharedRef<SWidget> BuildHoverKeyGuide();
     TSharedRef<SWidget> BuildPauseLayer();
