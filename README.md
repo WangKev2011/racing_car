@@ -17,7 +17,7 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 1. 下载并完整解压工程，安装 **Unreal Engine 5.9.0**。如果从 GitHub 下载源码，还需要 Visual Studio 2022 的「使用 C++ 的游戏开发」工作负载和 Windows SDK。
 2. 源码版请右键 [ApexInfinite.uproject](Unreal/ApexInfinite/ApexInfinite.uproject) 生成 Visual Studio 项目文件，编译 `ApexInfiniteEditor Win64 Development`。已有匹配的编辑器模块时可跳过这一步。
 3. 双击 `.uproject`，在默认的 **Entry** 关卡点击「播放」。道路和车辆会在游戏启动时生成。首次打开可能需要等待着色器编译。
-4. 在车库拖动鼠标环绕看车，点击车型卡片换车。选好右上角的「出发地」，点「开始驾驶」或按 **Enter** 打开出发前调校，确认后点「进入驾驶」。
+4. 在车库拖动鼠标环绕看车，点击车型卡片或用 **WASD / 方向键** 换车。选好右上角的「出发地」，点「开始驾驶」或按 **Enter** 打开出发前调校，确认后点「进入驾驶」。
 
 **想先看雪山？** 选「雪路」，车会停在 2.85 公里处，正对远处的山峰。驾驶中按 **Esc** 也能换路段，保留当前车型。
 
@@ -32,7 +32,7 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 1. Extract the entire project and install **Unreal Engine 5.9.0**. To build from GitHub, install Visual Studio 2022 with the **Game development with C++** workload and the Windows SDK.
 2. For a source build, right-click [ApexInfinite.uproject](Unreal/ApexInfinite/ApexInfinite.uproject), generate Visual Studio project files, and build `ApexInfiniteEditor Win64 Development`. Skip this step if your copy includes a matching editor module.
 3. Open the `.uproject` and click **Play** in the default **Entry** level. The road and cars appear when the game starts. Shader compilation can take a while on first launch.
-4. Drag in the garage to orbit the car and click a car tile to switch models. Choose a starting point under **出发地** in the upper right, then click **开始驾驶** (Start driving) or press **Enter** to open pre-drive setup and select **进入驾驶** (Drive).
+4. Drag in the garage to orbit the car and click a car tile or use **WASD / Arrow keys** to switch models. Choose a starting point under **出发地** in the upper right, then click **开始驾驶** (Start driving) or press **Enter** to open pre-drive setup and select **进入驾驶** (Drive).
 
 **Looking for the snow peaks?** Choose **雪路** (Snow Pass) to start facing the mountains at km 2.85. Press **Esc** during a drive to jump to another region in the same car.
 

@@ -34,6 +34,63 @@ void DialText(UCanvas* Canvas, const AApexCar* Car, const FString& Value,
     Canvas->DrawItem(Item);
 }
 
+void DrawCapsule(UCanvas* Canvas, FVector2D Center, float HalfW, float Radius,
+                 FLinearColor Fill, FLinearColor Border, float BorderWidth)
+{
+    using V = FVector2D;
+    constexpr int32 Arc = 12;
+    const float Straight = FMath::Max(0.f, HalfW - Radius);
+    TArray<V, TInlineAllocator<(Arc + 1) * 2>> Ring;
+    for (int32 I = 0; I <= Arc; ++I)
+    {
+        const double A = -UE_DOUBLE_HALF_PI + UE_DOUBLE_PI * I / Arc;
+        Ring.Add(Center + V(Straight + Radius * FMath::Cos(A), Radius * FMath::Sin(A)));
+    }
+    for (int32 I = 0; I <= Arc; ++I)
+    {
+        const double A = UE_DOUBLE_HALF_PI + UE_DOUBLE_PI * I / Arc;
+        Ring.Add(Center + V(-Straight + Radius * FMath::Cos(A), Radius * FMath::Sin(A)));
+    }
+    FCanvasTriangleItem Shape(V::ZeroVector, V::ZeroVector, V::ZeroVector, GWhiteTexture);
+    Shape.BlendMode = SE_BLEND_Translucent;
+    const int32 N = Ring.Num();
+    Shape.TriangleList.Reserve(N);
+    for (int32 I = 0; I < N; ++I)
+    {
+        auto& T = Shape.TriangleList.AddDefaulted_GetRef();
+        T.V0_Pos = Center; T.V1_Pos = Ring[I]; T.V2_Pos = Ring[(I + 1) % N];
+        T.V0_UV = T.V1_UV = T.V2_UV = V::ZeroVector;
+        T.V0_Color = T.V1_Color = T.V2_Color = Fill;
+    }
+    Canvas->DrawItem(Shape);
+    if (Border.A > 0.f && BorderWidth > 0.f)
+    {
+        for (int32 I = 0; I < N; ++I)
+            Canvas->K2_DrawLine(Ring[I], Ring[(I + 1) % N], BorderWidth, Border);
+    }
+}
+
+void DrawDot(UCanvas* Canvas, FVector2D Center, float Radius, FLinearColor Color)
+{
+    using V = FVector2D;
+    constexpr int32 Slices = 14;
+    FCanvasTriangleItem Disc(V::ZeroVector, V::ZeroVector, V::ZeroVector, GWhiteTexture);
+    Disc.BlendMode = SE_BLEND_Translucent;
+    Disc.TriangleList.Reserve(Slices);
+    V Prev = Center + V(Radius, 0.);
+    for (int32 I = 1; I <= Slices; ++I)
+    {
+        const double A = 2. * UE_DOUBLE_PI * I / Slices;
+        const V Next = Center + V(Radius * FMath::Cos(A), Radius * FMath::Sin(A));
+        auto& T = Disc.TriangleList.AddDefaulted_GetRef();
+        T.V0_Pos = Center; T.V1_Pos = Prev; T.V2_Pos = Next;
+        T.V0_UV = T.V1_UV = T.V2_UV = V::ZeroVector;
+        T.V0_Color = T.V1_Color = T.V2_Color = Color;
+        Prev = Next;
+    }
+    Canvas->DrawItem(Disc);
+}
+
 void DrawRatingArc(UCanvas* Canvas, FVector2D Center, float S, int32 Percent, FLinearColor Accent, float Pulse)
 {
     // A single expanding crest marks settlement without shaking the camera.
@@ -60,12 +117,93 @@ void DrawDriftReadout(UCanvas* Canvas, const AApexCar* Car, float S)
     const double Age = AApexCar::RatingLifetime - Left;
     const float Pulse = !bSliding && Age < .42 ? float(FMath::Sin(UE_DOUBLE_PI * Age / .42)) : 0.f;
     const float Reveal = bSliding ? float(FMath::SmoothStep(0., .14, Seconds)) : float(FMath::SmoothStep(0., .22, Left));
-    const float X = Canvas->ClipX - 226.f*S + (1.f-Reveal)*228.f*S;
-    const float Y = Canvas->ClipY - (Car->CurrentCameraIndex()==1 ? 76.f : 245.f)*S;
     const bool bCelebrate = !bSliding && (Rating.Percent >= 95 || Car->IsNewDriftBest());
     const FLinearColor Accent = bCelebrate ? FLinearColor(1.f,.74f,.22f)
         : FMath::Lerp(FLinearColor(1.f,.58f,.11f), FLinearColor(.20f,.98f,.76f),
             FMath::SmoothStep(50.f, 90.f, float(Rating.Percent)));
+
+    if (Car->CurrentCameraIndex() == 1)
+    {
+        // Cockpit AR windshield HUD: projected onto the upper-left glass above
+        // the steering wheel and road horizon, leaving the road and right-side
+        // navigation completely unobstructed.
+        const float WS = FMath::Min(Canvas->ClipX / 1600.f, Canvas->ClipY / 900.f);
+        if (WS <= 0.f) return;
+        const float Alpha = Reveal;
+        const float X = Canvas->ClipX * .5f - 175.f * WS;
+        const float Y = Canvas->ClipY * .5f - 176.f * WS - (1.f - Reveal) * 14.f * WS;
+        const FLinearColor HudAccent = Accent.CopyWithNewOpacity(Alpha * .96f);
+        const FLinearColor HudWhite(0.90f, 0.99f, 1.f, Alpha * .96f);
+        const FLinearColor HudSub(0.68f, 0.92f, 1.f, Alpha * .84f);
+        const FLinearColor Shade(.002f, .016f, .034f, Alpha * .62f);
+
+        // Soft feathered radial combiner backdrop (no hard opaque box on glass).
+        using V = FVector2D;
+        constexpr int32 Slices = 24;
+        const V Mid(X + 94. * WS, Y);
+        V Prev = Mid + V(112. * WS, 0.);
+        FCanvasTriangleItem Glass(V::ZeroVector, V::ZeroVector, V::ZeroVector, GWhiteTexture);
+        Glass.BlendMode = SE_BLEND_Translucent;
+        Glass.TriangleList.Reserve(Slices);
+        const FLinearColor Ink(.002f, .014f, .028f, Alpha * .50f), Edge(.002f, .014f, .028f, 0.f);
+        for (int32 I = 1; I <= Slices; ++I)
+        {
+            const double A = 2. * UE_DOUBLE_PI * I / Slices;
+            const V Next = Mid + V(112. * WS * FMath::Cos(A), 42. * WS * FMath::Sin(A));
+            auto& T = Glass.TriangleList.AddDefaulted_GetRef();
+            T.V0_Pos = Mid; T.V1_Pos = Prev; T.V2_Pos = Next;
+            T.V0_UV = T.V1_UV = T.V2_UV = V::ZeroVector;
+            T.V0_Color = Ink; T.V1_Color = Edge; T.V2_Color = Edge;
+            Prev = Next;
+        }
+        Canvas->DrawItem(Glass);
+
+        // Subtle holographic hairline underline.
+        Canvas->K2_DrawLine({X + 66.f*WS, Y + 25.f*WS}, {X + 184.f*WS, Y + 25.f*WS}, 1.2f*WS, HudAccent.CopyWithNewOpacity(Alpha * .38f));
+
+        const FVector2D DialCenter(X + 34.f * WS, Y);
+        if (bCelebrate && Age < .56)
+        {
+            const double T = Age / .56;
+            for (int32 I = 0; I < 9; ++I)
+            {
+                const double A = FMath::DegreesToRadians(148. + I * 18.);
+                const FVector2D D = FVector2D(FMath::Cos(A), FMath::Sin(A)) * WS;
+                const double R = 30. + T * (2. - T) * (I % 2 ? 15. : 26.);
+                Canvas->K2_DrawLine(DialCenter + D*R, DialCenter + D*(R + 10.*(1. - T)), 1.6f*WS, HudAccent);
+            }
+        }
+        DrawRatingArc(Canvas, DialCenter, WS * .88f, Rating.Percent, HudAccent, Pulse);
+        auto HudText = [&](const FString& Label, float Dx, float Dy, float Size, FLinearColor Color, FName Face = TEXT("Bold"))
+        {
+            DialText(Canvas, Car, Label, {X + Dx*WS + 1.f*WS, Y + Dy*WS + 1.f*WS}, Size*WS, Shade, Face);
+            DialText(Canvas, Car, Label, {X + Dx*WS, Y + Dy*WS}, Size*WS, Color, Face);
+        };
+        HudText(FString::FromInt(Rating.Percent), 34.f, -2.f, 15.f + Pulse*1.4f, HudWhite, TEXT("BoldItalic"));
+        HudText(TEXT("/100"), 34.f, 15.f, 7.5f, HudAccent);
+        HudText(TEXT("完美度"), 94.f, -18.f, 9.5f, HudSub);
+        HudText(bSliding ? TEXT("实时") : Car->IsNewDriftBest() ? TEXT("新最佳") : TEXT("结算"), 154.f, -18.f, 9.5f, HudAccent);
+        if (bSliding)
+        {
+            const float Fraction = FMath::Clamp(float(Seconds / AApexCar::ScoreThreshold), 0.f, 1.f);
+            Canvas->K2_DrawLine({X + 70.f*WS, Y + 25.f*WS}, {X + (70.f + 112.f*Fraction)*WS, Y + 25.f*WS}, 2.2f*WS, HudAccent);
+            HudText(FString::Printf(TEXT("%.1f s"), FMath::FloorToDouble(Seconds*10. + 1.e-5)*.1), 94.f, 0.f, 12.f, HudWhite);
+            HudText(FString::Printf(TEXT("%.0f°"), Car->DriftDegrees()), 154.f, 0.f, 12.f, HudWhite);
+            const int32 Pending = Car->PendingDriftPoints();
+            HudText(Pending ? FString::Printf(TEXT("预计积分 +%d"), Pending)
+                : FString::Printf(TEXT("%.1f s 起分"), AApexCar::ScoreThreshold), 124.f, 15.f, 9.2f, HudAccent);
+        }
+        else
+        {
+            HudText(Rating.Tip, 124.f, 0.f, 12.f, HudAccent);
+            HudText(FString::Printf(TEXT("+%d   总分 %d"), Car->DriftAward(), Car->DriftScore()), 124.f, 16.f,
+                Car->DriftScore() >= 10000 ? 8.5f : 9.2f, HudWhite);
+        }
+        return;
+    }
+
+    const float X = Canvas->ClipX - 226.f*S + (1.f-Reveal)*228.f*S;
+    const float Y = Canvas->ClipY - 245.f*S;
     auto Strip=[&](float Offset,float Top,float Width,float Height,FLinearColor Color)
     {
         Canvas->K2_DrawTexture(nullptr,{X+Offset*S,Y+Top*S},{Width*S,Height*S},{0.,0.},{1.,1.},Color,BLEND_Translucent,0.f,{0.,0.});
@@ -166,38 +304,48 @@ void AApexHUD::DrawPilotSwitch(const AApexCar* Car, float S)
             AddHitBox({P.X-23.*S,P.Y-17.*S},{46.*S,34.*S},PilotCluster,true);
     }
 
-    UFont* Font=GEngine ? GEngine->GetSmallFont() : nullptr;
-    if (!Font) return;
-    const bool bCockpit=Car->CurrentCameraIndex()==1;
-    const float X=Canvas->ClipX-118.f*S;
-    const float Y=Canvas->ClipY-(bCockpit ? 40.f : 63.f)*S;
-    const float Left=X-66.f*S, Top=Y-16.f*S;
-    AddHitBox({Left,Top},{132.f*S,32.f*S},PilotSwitch,true);
-    const bool bHover=HitBoxesOver.Contains(PilotSwitch) || HitBoxesOver.Contains(PilotCluster);
-    const FLinearColor Accent=PilotAccent(Car);
-    const FLinearColor Ink(.012f,.022f,.037f,.94f);
-    DrawRect(Ink,Left,Top,132.f*S,32.f*S);
-    DrawRect(Accent,Left,Top,39.f*S,32.f*S);
+    const bool bCockpit = Car->CurrentCameraIndex() == 1;
+    const float X = Canvas->ClipX - (bCockpit ? 96.f : 118.f) * S;
+    const float Y = Canvas->ClipY - (bCockpit ? 40.f : 48.f) * S;
+    const float HalfW = (bCockpit ? 58.f : 60.f) * S;
+    const float Radius = 12.f * S;
+    AddHitBox({X - HalfW, Y - Radius}, {HalfW * 2.f, Radius * 2.f}, PilotSwitch, true);
+
+    const bool bHover = HitBoxesOver.Contains(PilotSwitch) || HitBoxesOver.Contains(PilotCluster);
+    const FLinearColor Accent = PilotAccent(Car);
+    const FLinearColor Glass = bHover
+        ? FLinearColor(.018f, .032f, .052f, .88f)
+        : FLinearColor(.008f, .016f, .030f, .74f);
+    const FLinearColor Rim = Accent.CopyWithNewOpacity(bHover ? .92f : .52f);
+    DrawCapsule(Canvas, {X, Y}, HalfW, Radius, Glass, Rim, (bHover ? 1.5f : 1.1f) * S);
     if (bHover)
+        DrawCapsule(Canvas, {X, Y}, HalfW - 2.f*S, Radius - 2.f*S, Accent.CopyWithNewOpacity(.11f), FLinearColor::Transparent, 0.f);
+
+    // Soft glowing status beacon on the left endcap.
+    const FVector2D DotPos(X - (HalfW - 11.5f*S), Y);
+    DrawDot(Canvas, DotPos, 5.2f * S, Accent.CopyWithNewOpacity(.24f));
+    DrawDot(Canvas, DotPos, 2.7f * S, Accent);
+
+    // Crisp vector typography matching the rest of the HUD.
+    const FString Tag = bCockpit ? FString(TEXT("AI")) : Car->GearLabel();
+    const float TagX = X - (bCockpit ? 31.f : 28.f) * S;
+    DialText(Canvas, Car, Tag, {TagX, Y}, 9.2f * S, Accent, TEXT("Bold"));
+
+    const float DivX = X - (bCockpit ? 18.f : 12.f) * S;
+    DrawLine(DivX, Y - 5.5f*S, DivX, Y + 5.5f*S, FLinearColor(1.f, 1.f, 1.f, .18f), 1.f * S);
+
+    const float ModeX = X + (bCockpit ? 10.f : 14.f) * S;
+    DialText(Canvas, Car, Car->IsSportPilot() ? TEXT("高速漂移") : TEXT("巡航"),
+        {ModeX, Y}, 9.4f * S, FLinearColor(.95f, .97f, 1.f, .96f), TEXT("Bold"));
+
+    // Delicate swap chevron pair near the right endcap.
+    const FLinearColor ArrowCol = Accent.CopyWithNewOpacity(bHover ? 1.f : .82f);
+    for (float Side : {-1.f, 1.f})
     {
-        DrawRect(Accent.CopyWithNewOpacity(.16f),Left+39.f*S,Top,93.f*S,32.f*S);
-        DrawRect(Accent,Left,Top+30.f*S,132.f*S,2.f*S);
-    }
-    auto Label=[&](const FString& Value,float Offset,float Width,FLinearColor Color)
-    {
-        float W=0.f,H=0.f;
-        GetTextSize(Value,W,H,Font,S);
-        const float Fit=FMath::Min(1.f,Width*S/FMath::Max(W,1.f));
-        DrawText(Value,Color,X+Offset*S-W*Fit*.5f,Y-H*Fit*.5f,Font,S*Fit);
-    };
-    Label(bCockpit ? TEXT("AI") : Car->GearLabel(),-46.5f,33.f,Ink);
-    Label(Car->IsSportPilot() ? TEXT("高速漂移") : TEXT("巡航"),9.f,62.f,FLinearColor::White);
-    // Opposing arrows make the mode switch discoverable without a permanent hint.
-    for (float Side : {-1.f,1.f})
-    {
-        const float TipX=X+(52.f+6.f*Side)*S, TipY=Y-3.f*Side*S;
-        DrawLine(TipX-12.f*Side*S,TipY,TipX,TipY,Accent,1.6f*S);
-        DrawLine(TipX-4.f*Side*S,TipY-4.f*Side*S,TipX,TipY,Accent,1.6f*S);
+        const float TipX = X + (HalfW - 10.5f*S) + 4.f*Side*S;
+        const float TipY = Y - 2.5f*Side*S;
+        DrawLine(TipX - 8.f*Side*S, TipY, TipX, TipY, ArrowCol, 1.3f*S);
+        DrawLine(TipX - 3.f*Side*S, TipY - 2.8f*Side*S, TipX, TipY, ArrowCol, 1.3f*S);
     }
 }
 
@@ -302,7 +450,7 @@ void AApexHUD::DrawRightGauge(const AApexCar* Car, const AApexPlayerController* 
         const bool bMuted = PC && PC->IsAudioMuted();
         const FString Hint = FString(bMuted?TEXT("MUTED  |  "):TEXT(""))+GetDefault<UApexPreferences>()->KeyLabel("PauseMenu");
         GetTextSize(Hint, W, H, SmallFont, 0.72f * Scale);
-        DrawText(Hint, FLinearColor(0.84f, 0.88f, 0.94f, 0.50f), CX - W * 0.5f, CY + (Car->IsAssisted() ? 65.f : 57.f) * Scale, SmallFont, 0.72f * Scale);
+        DrawText(Hint, FLinearColor(0.84f, 0.88f, 0.94f, 0.50f), CX - W * 0.5f, CY + (Car->IsAssisted() ? 74.f : 57.f) * Scale, SmallFont, 0.72f * Scale);
     }
 }
 

@@ -319,6 +319,23 @@ private:
                 FMath::Abs(Angle-(I?0.:180.))<1. && PC->GetSelectedCarIndex()==0);
         }
         PC->ResetShowcase();
+        auto SendKey = [](FKey Key)
+        {
+            FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+        };
+        PC->SelectCar(0);
+        SendKey(EKeys::D);
+        Test->TestEqual(TEXT("Garage D selects next car"), PC->GetSelectedCarIndex(), 1);
+        SendKey(EKeys::S);
+        Test->TestEqual(TEXT("Garage S moves to bottom row"), PC->GetSelectedCarIndex(), 5);
+        SendKey(EKeys::Left);
+        Test->TestEqual(TEXT("Garage Left selects previous car"), PC->GetSelectedCarIndex(), 4);
+        SendKey(EKeys::Up);
+        Test->TestEqual(TEXT("Garage Up moves to top row"), PC->GetSelectedCarIndex(), 0);
+        SendKey(EKeys::A);
+        Test->TestEqual(TEXT("Garage A wraps to last car"), PC->GetSelectedCarIndex(), 7);
+        SendKey(EKeys::Right);
+        Test->TestEqual(TEXT("Garage Right wraps back to first car"), PC->GetSelectedCarIndex(), 0);
     }
 
     void ClickWidget(TSharedRef<SWidget> Node,float Fraction=.5f)

@@ -586,8 +586,26 @@ FReply SApexMenuOverlay::OnPreviewKeyDown(const FGeometry& Geometry,const FKeyEv
             else PC->CloseTuneEditor();
             return FReply::Handled().SetUserFocus(SharedThis(this));
         }
-        if (Key == EKeys::Enter && PC->GetPlayState() == EApexPlayState::Garage
-            && PC->GetActiveModal() == EApexMenuModal::None && !PC->IsTunePromptOpen())
+        const bool bGarage = PC->GetPlayState() == EApexPlayState::Garage
+            && PC->GetActiveModal() == EApexMenuModal::None && !PC->IsTunePromptOpen();
+        if (bGarage && !Event.IsControlDown() && !Event.IsAltDown() && !Event.IsCommandDown())
+        {
+            int32 Step = 0;
+            if (Key == EKeys::A || Key == EKeys::Left) Step = -1;
+            else if (Key == EKeys::D || Key == EKeys::Right) Step = 1;
+            else if (Key == EKeys::W || Key == EKeys::Up) Step = -CarColumns;
+            else if (Key == EKeys::S || Key == EKeys::Down) Step = CarColumns;
+            if (Step != 0)
+            {
+                if (!Event.IsRepeat())
+                {
+                    const int32 Next = (PC->GetSelectedCarIndex() + Step + CarTabCount) % CarTabCount;
+                    PC->SelectCar(Next);
+                }
+                return FReply::Handled().SetUserFocus(SharedThis(this));
+            }
+        }
+        if (Key == EKeys::Enter && bGarage)
         {
             if (!Event.IsRepeat()) PC->RequestDrive();
             return FReply::Handled().SetUserFocus(SharedThis(this));

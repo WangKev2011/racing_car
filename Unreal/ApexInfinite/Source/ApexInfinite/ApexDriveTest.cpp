@@ -1318,7 +1318,7 @@ public:
                 break;
             }
             case 16:
-                PC->SetCameraView(0);
+                PC->SetCameraView(FParse::Param(FCommandLine::Get(), TEXT("ApexCockpitRatingProbe")) ? 1 : 0);
                 PC->SetSmartDrive(false);PC->GetActiveCar()->ResetAtStation(99700.);
                 Key(PC,EKeys::W,IE_Pressed);break;
             case 17:

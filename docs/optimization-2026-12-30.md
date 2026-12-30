@@ -17,6 +17,13 @@
 | 图 1 基线（编辑器游戏模式） | 7 项 | 1,705 | 5.8 ms | 6.8 ms | `qa/ridge-pilot-final.log` |
 | 本次回退 + 漂移评分（编辑器游戏模式） | 7/7 通过 | 1,762 | 5.6 ms | 6.5 ms | `qa/revert-pilot-rating-editor2.log` |
 | 本次回退 + 漂移评分（Win64 独立版） | 7/7 通过 | 1,095 | 8.8 ms | 9.6 ms | `qa/revert-pilot-rating-standalone.log` |
+| 胶囊 HUD + 座舱 AR 评分 + 键盘选车（Win64 独立版） | 7/7 通过 | 1,101 | 8.7 ms | 9.5 ms | `qa/hud-polish-standalone.log` |
+
+## 追加美学与交互优化
+
+- **AI 模式胶囊重绘**：将原直角不透明色块改为圆角半透明玻璃胶囊，加入状态光点、柔和描边和矢量字体，精准嵌入转速表底部开口，不再遮挡表盘刻度。
+- **车库键盘选车**：车库支持 `W / A / S / D` 与方向键在两排四列车型间切换并循环。
+- **座舱前挡风玻璃 AR 漂移评分**：座舱视角将漂移完美度评分移至方向盘正上方前挡风玻璃区域，采用柔和径向半透明光学底衬，不遮挡路面视野与右侧导航。
 
 - 7 项测试：`ApexInfinite.Drive`、`ApexInfinite.DriftRating`、`ApexInfinite.Handling.Skidpad50m`、`ApexInfinite.SportPilot`、`ApexInfinite.SportFleet`、`ApexInfinite.UI`、`ApexInfinite.Capture`（附加 `-ApexPilotProbe -ApexRatingProbe`）。
 - 实机漂移评分探针（独立版）：0.23 s 时实时 30/100，0.83 s 时实时 97/100，出弯结算 85/100（顺弯回正，+99 积分）。
