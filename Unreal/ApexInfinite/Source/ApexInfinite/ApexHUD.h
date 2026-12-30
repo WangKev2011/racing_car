@@ -23,4 +23,5 @@ private:
     void DrawPilotSwitch(const AApexCar* Car, float Scale);
     void DrawRouteMinimap(const AApexCar* Car, float Scale);
     void DrawWindshield(const AApexCar* Car);
+    void DrawOdometer(const AApexCar* Car, float Scale);
 };

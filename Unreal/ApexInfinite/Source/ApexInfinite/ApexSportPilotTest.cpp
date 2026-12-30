@@ -129,59 +129,9 @@ public:
             Key(IE_Released);
             WaitUntil = Now + .1;
             break;
-        case 10:
+        default:
             Test->TestTrue(TEXT("One F press releases control and hides the pilot cursor"),
                 !Car->IsAssisted() && !Car->IsSportPilot() && !PC->bShowMouseCursor);
-            Car->ResetAtStation(144300.);
-            PC->SetCameraView(0);
-            Tap(EKeys::Gamepad_FaceButton_Left);
-            break;
-        case 11:
-            Test->TestTrue(TEXT("Controller starts cruise"),Car->IsAssisted() && !Car->IsSportPilot());
-            Tap(EKeys::G);
-            break;
-        case 12:
-            Test->TestTrue(TEXT("G selects sport without a mouse"),Car->IsSportPilot());
-            Tap(EKeys::Gamepad_DPad_Up);
-            break;
-        case 13:
-            Test->TestTrue(TEXT("Controller returns to cruise"),Car->IsAssisted() && !Car->IsSportPilot());
-            Tap(EKeys::H);
-            WaitUntil=Now+.65;
-            break;
-        case 14:
-        {
-            Test->TestTrue(TEXT("Scenic view hides cursor and disables hit targets"),
-                PC->IsScenicView() && !PC->bShowMouseCursor && !PC->bEnableClickEvents);
-            int32 W=0,H=0;
-            PC->GetViewportSize(W,H);
-            const float Scale=FMath::Clamp(H/820.f,.65f,1.35f);
-            PC->GetHUD()->UpdateAndDispatchHitBoxClickEvents(FVector2D(W-118.*Scale,H-52.*Scale),IE_Pressed);
-            Test->TestTrue(TEXT("Hidden AI target cannot change modes"),Car->IsAssisted() && !Car->IsSportPilot());
-            Capture(TEXT("scenic-pass.png"));
-            break;
-        }
-        case 15:
-            Tap(EKeys::Gamepad_FaceButton_Top);
-            WaitUntil=Now+.5;
-            break;
-        case 16:
-            Test->TestTrue(TEXT("Controller camera change keeps scenic view"),Car->CurrentCameraIndex()==1 && PC->IsScenicView());
-            Capture(TEXT("scenic-cockpit.png"));
-            break;
-        case 17:
-            Tap(EKeys::Gamepad_DPad_Down);
-            break;
-        case 18:
-            Test->TestTrue(TEXT("Controller restores assisted HUD"),!PC->IsScenicView() && PC->bShowMouseCursor);
-            Tap(EKeys::H);
-            break;
-        case 19:
-            Test->TestTrue(TEXT("H can hide again"),PC->IsScenicView());
-            Tap(EKeys::F);
-            break;
-        default:
-            Test->TestTrue(TEXT("Manual takeover restores the HUD"),!PC->IsScenicView() && !Car->IsAssisted());
             return Finish();
         }
         ++Stage;
@@ -189,15 +139,10 @@ public:
     }
 
 private:
-    void Tap(FKey Button)
-    {
-        Key(IE_Pressed, Button);
-        Key(IE_Released, Button);
-    }
-    void Key(EInputEvent Event,FKey Button=EKeys::F)
+    void Key(EInputEvent Event)
     {
         PC->InputKey(FInputKeyEventArgs(GEngine->GameViewport->Viewport, FInputDeviceId::CreateFromInternalId(0),
-            Button, Event, Event == IE_Pressed ? 1.f : 0.f, Button.IsGamepadKey(), FPlatformTime::Cycles64()));
+            EKeys::F, Event, Event == IE_Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
     }
     void Capture(const TCHAR* Name)
     {
@@ -316,52 +261,8 @@ bool FApexSportPilotTest::RunTest(const FString&)
     TestEqual(TEXT("No drift farming on autopilot"), Car->DriftScore(), Score);
     TestEqual(TEXT("Autopilot never sets a personal best"), Car->BestDriftRating(), Best);
 
-    // Deliberate braking in either mode should win over the pilot and any
-    // lingering throttle. The original manual reverse action stays available.
-    for (const bool bSport : {false,true})
-    {
-        Car->ResetAtStation(144300.);
-        Car->Road->Stream(Car->RoadStation());
-        Car->SetAssisted(true);
-        if (bSport) Car->ToggleSportPilot();
-        Car->SetBrake(.08f);
-        for (int32 I=0; I<90; ++I) Car->Step(Dt);
-        TestTrue(TEXT("Brake axis noise keeps pilot active"), Car->IsAssisted() && Car->IsSportPilot()==bSport);
-        const double Entry = Car->SpeedKmh();
-        Car->SetThrottle(1.f);
-        Car->SetBrake(.35f);
-        Car->Step(Dt);
-        TestTrue(TEXT("Foot brake takes control immediately at the commanded pressure"),
-            !Car->IsAssisted() && !Car->IsSportPilot() && Car->EffectiveGas==0.f &&
-            FMath::IsNearlyEqual(Car->EffectiveBrake,.35f) && Car->SpeedKmh()<Entry);
-        Car->SetThrottle(0.f);
-        Car->SetBrake(1.f);
-        Car->SetAssisted(true);
-        TestFalse(TEXT("Cruise cannot override a held brake"),Car->IsAssisted());
-        double MaxLoss=0.;
-        for (int32 I=0; I<26; ++I)
-        {
-            const double Previous=Car->SpeedKmh();
-            Car->Step(Dt);
-            MaxLoss=FMath::Max(MaxLoss,Previous-Car->SpeedKmh());
-        }
-        TestTrue(TEXT("No speed discontinuity on brake takeover"), MaxLoss<.8);
-        const double After = Car->SpeedKmh();
-        for (int32 I=0; I<135; ++I) Car->Step(Dt);
-        AddInfo(FString::Printf(TEXT("Brake takeover from %s: %.1f to %.1f km/h in 0.30 s, held %.1f km/h, gear %d, max loss %.3f km/h per step"),
-            bSport ? TEXT("sport") : TEXT("cruise"),Entry,After,Car->SpeedKmh(),Car->Gear(),MaxLoss));
-        TestTrue(TEXT("Holding the takeover brake stops without selecting reverse"),
-            After<Entry && Car->SpeedKmh()<.01 && Car->Gear()>0);
-        Car->SetBrake(0.f);
-        Car->Step(Dt);
-        Car->SetBrake(1.f);
-        Car->Step(Dt);
-        TestTrue(TEXT("A fresh manual brake press engages reverse after stopping"),Car->Gear()<0 && Car->SpeedKmh()>0.);
-        Car->SetBrake(0.f);
-    }
-
     // Change modes during a real slide on the approach to the first hairpin.
-    for (int32 Exit = 0; Exit < 4; ++Exit)
+    for (int32 Exit = 0; Exit < 3; ++Exit)
     {
         Car->SetHandbrake(0.f);
         Car->SetAssisted(false);
@@ -376,8 +277,7 @@ bool FApexSportPilotTest::RunTest(const FString&)
         const double Station = Car->RoadStation();
         if (Exit == 0) Car->ToggleSportPilot();
         else if (Exit == 1) Car->ToggleAssist();
-        else if (Exit == 2) Car->SetHandbrake(1.f);
-        else Car->SetBrake(1.f);
+        else Car->SetHandbrake(1.f);
         TestTrue(TEXT("Takeover leaves only the requested assist mode"), !Car->IsSportPilot() && Car->IsAssisted() == (Exit == 0));
         double PreviousSlip = Entry, MaxRate = 0., Settle = 0.;
         // After manual takeover there is deliberately no steering input.
@@ -395,7 +295,7 @@ bool FApexSportPilotTest::RunTest(const FString&)
         const FString Recovery = Settle > 0. ? FString::Printf(TEXT("below 2 deg after %.2f s"), Settle) :
             FString::Printf(TEXT("still unwinding after %.2f s"), SampleCount*Dt);
         AddInfo(FString::Printf(TEXT("Sport to %s at %.1f m, entry %.1f deg, final %.1f deg, peak %.1f deg/s, %s"),
-            Exit == 0 ? TEXT("cruise") : Exit == 1 ? TEXT("manual") : Exit == 2 ? TEXT("handbrake") : TEXT("foot brake"),
+            Exit == 0 ? TEXT("cruise") : Exit == 1 ? TEXT("manual") : TEXT("handbrake"),
             Station*.01, Entry, PreviousSlip, MaxRate, *Recovery));
         TestTrue(TEXT("Takeover progressively reduces sideslip without a snap"),
             MaxRate < 105. && FMath::Abs(PreviousSlip) < FMath::Abs(Entry));
@@ -406,7 +306,6 @@ bool FApexSportPilotTest::RunTest(const FString&)
                 FVector::Dist2D(Car->GetActorLocation(), ApexPath::CenterAt(Car->RoadStation())) < 180.);
         }
         TestTrue(TEXT("No drift credit on takeover"), Car->DriftScore() == Score && Car->DriftAward() == 0);
-        Car->SetBrake(0.f);
     }
     // A held direction and a handbrake press take over an existing fast
     // sweep. Do not apply the old pilot slip twice when a new drift begins.

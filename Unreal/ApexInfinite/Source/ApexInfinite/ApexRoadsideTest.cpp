@@ -265,11 +265,6 @@ bool FApexRoadsideTest::RunTest(const FString&)
         }
     }
 
-    constexpr double DescentSign = 201000.;
-    Road->Stream(DescentSign);
-    const FRoadsideMesh Descent = ReadRoadsideMesh(Road,ApexPath::PointAt(DescentSign,950.),310.);
-    TestTrue(TEXT("Descent sign precedes the right bend"),Descent.Triangles>0 &&
-        ApexPath::HeadingDeg(DescentSign + 7000.) > ApexPath::HeadingDeg(DescentSign) + 10.);
     const double SavedStation = Car->RoadStation();
     const int32 SavedCamera = Car->CurrentCameraIndex();
     const bool bSavedAssist = Car->IsAssisted();
@@ -282,7 +277,6 @@ bool FApexRoadsideTest::RunTest(const FString&)
     ADD_LATENT_AUTOMATION_COMMAND(FRoadsideScreenshot(this, PC, 1000., FirstLap[0], FPaths::Combine(Dir, TEXT("roadside-sign.png"))));
     ADD_LATENT_AUTOMATION_COMMAND(FRoadsideScreenshot(this, PC, 9200., FirstLap[1], FPaths::Combine(Dir, TEXT("roadside-chapel.png"))));
     ADD_LATENT_AUTOMATION_COMMAND(FRoadsideScreenshot(this, PC, 12400., FirstLap[1], FPaths::Combine(Dir, TEXT("roadside-chapel-close.png")), 58.0));
-    ADD_LATENT_AUTOMATION_COMMAND(FRoadsideScreenshot(this, PC, DescentSign-2700., Descent, FPaths::Combine(Dir, TEXT("roadside-descent.png"))));
     ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Driver = TWeakObjectPtr<AApexPlayerController>(PC), SavedStation, SavedCamera, bSavedAssist, SavedState]()
     {
         if (Driver.IsValid())

@@ -225,11 +225,6 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildTuneSliders()
 
 TSharedRef<SWidget> SApexMenuOverlay::BuildPaintEditor()
 {
-    const auto UsesFactoryPaint = [this]
-    {
-        const auto* PC = Controller.Get();
-        return !PC || !PC->TuneDraft().bCustomPaint;
-    };
     const auto ReadPaint = [this]
     {
         const auto* PC = Controller.Get();
@@ -246,19 +241,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildPaintEditor()
             SNew(SBox).WidthOverride(58.f).HeightOverride(26.f)
             [
                 SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-                .Padding(0.f).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                .BorderBackgroundColor_Lambda([ReadPaint, UsesFactoryPaint]
-                {
-                    return FSlateColor(UsesFactoryPaint() ? FLinearColor(.045f,.064f,.085f) : ReadPaint());
-                })
-                [
-                    SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
-                    .Text(FText::FromString(TEXT("原厂色")))
-                    .Visibility_Lambda([UsesFactoryPaint]
-                    {
-                        return UsesFactoryPaint() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
-                    })
-                ]
+                .BorderBackgroundColor_Lambda([ReadPaint] { return FSlateColor(ReadPaint()); })
             ]
         ]
     ];
@@ -356,9 +339,8 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildTuneSlots()
             {
                 const auto* PC = Controller.Get();
                 const int32 Slot = PC ? PC->TuneSlot() : INDEX_NONE;
-                if (Slot == INDEX_NONE) return FText::FromString(TEXT("当前槽位：未选择"));
-                if (!PC->TuneSlotFilled(Slot)) return FText::FromString(FString::Printf(TEXT("待保存到槽位 %d"), Slot + 1));
-                return FText::FromString(FString::Printf(TEXT("当前槽位：%d"), Slot + 1));
+                return Slot == INDEX_NONE ? FText::FromString(TEXT("当前槽位：未选择"))
+                    : FText::FromString(FString::Printf(TEXT("当前槽位：%d"), Slot + 1));
             })
         ]
         + SVerticalBox::Slot().AutoHeight() [ Slots ]

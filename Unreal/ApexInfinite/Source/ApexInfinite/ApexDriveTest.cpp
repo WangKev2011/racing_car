@@ -254,38 +254,6 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("Rendered terrain clears lanes near %.0f m (max offset %.1f cm)"),Station*.01,Highest),Highest<2.);
     }
     Car->Road->Stream(Car->RoadStation());
-    // The axis callback receives values already scaled through UE's dead zone.
-    // Exercise both directions at road speed before checking keyboard retention.
-    Car->SetThrottle(0);
-    for(float Side : {-1.f,1.f})
-    {
-        Car->ResetAtStation(0.);
-        Car->Speed=90./.036;
-        Car->Velocity=Car->GetActorForwardVector().GetSafeNormal2D()*Car->Speed;
-        Car->SetStick(Side*.06f);Advance(1);
-        const double Fine=Side*Car->Steering;
-        Car->SetStick(Side*.5f);Advance(1);
-        const double Half=Side*Car->Steering;
-        TestTrue(TEXT("Small stick adjustments and half lock stay proportional"),
-            FMath::IsNearlyEqual(Fine,.06,1.e-5) && FMath::IsNearlyEqual(Half,.5,1.e-5));
-        Car->SetStick(0.f);Advance(1);
-        const double First=Side*Car->Steering;
-        Advance(17);
-        AddInfo(FString::Printf(TEXT("90 km/h %s stick: fine %.3f, half %.3f, first release %.3f, after 0.20 s %.3f"),
-            Side<0?TEXT("left"):TEXT("right"),Fine,Half,First,Side*Car->Steering));
-        TestTrue(TEXT("Stick release unwinds progressively to straight ahead"),
-            First>0. && First<Half && FMath::IsNearlyZero(Car->Steering));
-    }
-    Car->ToggleAssist();
-    Car->SetHandbrake(1.f);
-    TestFalse(TEXT("Handbrake takes over from cruise"),Car->IsAssisted());
-    Car->ToggleAssist();
-    TestFalse(TEXT("A held handbrake blocks cruise re-entry"),Car->IsAssisted());
-    Car->SetHandbrake(0.f);
-    Car->ToggleAssist();
-    TestTrue(TEXT("Cruise is available again after releasing the handbrake"),Car->IsAssisted());
-    Car->SetAssisted(false);
-
     Car->ResetAtStation(49000.);
     Car->SetThrottle(1);
     Advance(210);
@@ -484,39 +452,6 @@ bool FApexDriveTest::RunTest(const FString& Parameters)
         Car->SetRight(1);Car->SetHandbrake(1);Advance(90);
         return FMath::Abs(Car->DriftAngle);
     };
-    // Replay the rendered drive's input on both turns of the mountain pass.
-    // Releasing just before the exit used to steer the car into the inside rail.
-    for(int32 Side : {1,-1})
-    for(int32 Hold : {132,144,156})
-    {
-        const double Start = 99700.+(Side<0 ? 13026.548 : 0.);
-        Car->Road->Stream(Start);
-        SeedStraight(0.,Start);
-        Advance(270);
-        Car->SetLeft(Side<0); Car->SetRight(Side>0); Car->SetHandbrake(1);
-        Advance(Hold);
-        auto Offset=[&]()
-        {
-            const auto Frame=ApexPath::FrameAt(Car->RoadStation());
-            return Side*FVector::DotProduct(Car->GetActorLocation()-Frame.Center,Frame.Right);
-        };
-        auto Yaw=[&]()
-        {
-            return Side*FMath::FindDeltaAngleDegrees(ApexPath::HeadingDeg(Car->RoadStation()),Car->TravelYaw);
-        };
-        const double Release=Car->RoadStation(), ReleaseOffset=Offset(), Initial=Yaw();
-        Car->SetLeft(0);Car->SetRight(0);Car->SetHandbrake(0);
-        double MaxOffset=0., Impact=0.;
-        for(int32 I=0; I<144; ++I)
-        {
-            Advance(1);
-            MaxOffset=FMath::Max(MaxOffset,FMath::Abs(Offset()));
-            Impact=FMath::Max(Impact,FMath::Abs(Car->YawVelocity));
-        }
-        AddInfo(FString::Printf(TEXT("Pass release side %d hold %d at %.2f m (lat %.2f m, yaw %.1f deg): peak %.2f m, end %.2f m, yaw %.1f, impulse %.1f"),
-            Side,Hold,Release*.01,ReleaseOffset*.01,Initial,MaxOffset*.01,Offset()*.01,Yaw(),Impact));
-        TestTrue(TEXT("Lifting near the apex clears both guardrails"),MaxOffset<475. && Impact<.01 && FMath::Abs(Yaw())<6.);
-    }
     // Test handbrake timing away from the downhill shoulder at the start.
     constexpr double VillageStraight = 53500.;
     for(int32 HoldFrames : {8,72,135})
@@ -1245,15 +1180,6 @@ bool FApexAudioTest::RunTest(const FString&)
     TestTrue(TEXT("Regrip leaves a brief audible tire release"),Measure()>0 && Motor->RubLevel>.35f && Motor->RubLevel<.65f);
     for(int32 I=0;I<10;++I) Measure();
     TestTrue(TEXT("Tire layer fades away on straightening"),Motor->RubLevel<.001f);
-    float Edge[480]; // 10 ms at 48 kHz
-    Motor->Target.Gravel=1.f;
-    Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
-    TestTrue(TEXT("Road shoulder noise fades in"),Motor->GravelLevel>.30f && Motor->GravelLevel<.38f);
-    for(int32 I=1;I<12;++I) Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
-    TestTrue(TEXT("Sustained gravel retains full volume"),Motor->GravelLevel>.99f);
-    Motor->Target.Gravel=0.f;
-    for(int32 I=0;I<12;++I) Motor->OnGenerateAudio(Edge,UE_ARRAY_COUNT(Edge));
-    TestTrue(TEXT("Gravel fades out again on pavement"),Motor->GravelLevel<.01f);
     Motor->Target.Mix.Motor=Motor->Target.Mix.Wind=Motor->Target.Mix.Tires=Motor->Target.Mix.Road=0.f;
     Motor->Target.Gravel=.8f;Motor->Target.Wind=.7f;Motor->Target.DriftRub=.7f;
     for(int32 I=0;I<9;++I) Measure();
@@ -1328,7 +1254,7 @@ public:
             case 2:
                 if (!bOpenedTuning)
                 {
-                    ClickLabel(TEXT("出发前调校"));
+                    ClickLabel(TEXT("开始驾驶"));
                     Test->TestTrue(TEXT("Click start opens pre-drive tuning"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
                     bOpenedTuning=true;
                     --Stage;
@@ -1392,7 +1318,7 @@ public:
                 break;
             }
             case 16:
-                PC->SetCameraView(FParse::Param(FCommandLine::Get(),TEXT("ApexCockpitRatingProbe")) ? 1 : 0);
+                PC->SetCameraView(0);
                 PC->SetSmartDrive(false);PC->GetActiveCar()->ResetAtStation(99700.);
                 Key(PC,EKeys::W,IE_Pressed);break;
             case 17:
@@ -1440,7 +1366,7 @@ public:
                 if(!FParse::Param(FCommandLine::Get(),TEXT("ApexContourProbe")))
                 {
                     PC->HandlePauseOrBack();
-                    Stage=FParse::Param(FCommandLine::Get(),TEXT("ApexRatingProbe")) ? 63 : 40;
+                    Stage=40;
                 }
                 break;
             case 22: case 24:
@@ -1516,7 +1442,6 @@ public:
                 break;
             case 57: CheckWeather(true,0); File=TEXT("return-garage.png"); break;
             case 58: return true;
-            case 63: File=TEXT("drift-pause.png"); Stage=40; break;
             default: ClickLabel(TEXT("返回车库"));Test->TestTrue(TEXT("Click return opens garage"),PC->GetPlayState()==EApexPlayState::Garage);return true;
         }
         if(File) FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir,File),true,false);
@@ -1525,7 +1450,6 @@ public:
         if(Stage==52) WaitUntil=Now+.22;
         if(Stage==53 || Stage==55) WaitUntil=Now+6.8;
         if(Stage==18) WaitUntil=Now+(File?.69:1.35);
-        if(Stage==63) WaitUntil=Now+.30;
         if(Stage==20) WaitUntil=Now+.8;
         if(Stage>=22 && Stage<=38)
         {

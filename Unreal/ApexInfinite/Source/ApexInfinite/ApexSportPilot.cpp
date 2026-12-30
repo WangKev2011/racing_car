@@ -34,9 +34,7 @@ struct FLine
             const double S=Spacing*I;
             Bend.Add(ApexPath::Curvature(S)*Spacing*Spacing);
             // Allow for a rotated rear overhang and the pursuit error at turn-in.
-            // Leave room for the full 4.82 x 2.40 m envelope, including
-            // the outside corner while the chassis is crossing the line.
-            Room.Add(ApexRegions::HalfWidthCm(S)-305.);
+            Room.Add(ApexRegions::HalfWidthCm(S)-270.);
         }
 
         // Minimise squared curvature in a linearised road frame. At a node

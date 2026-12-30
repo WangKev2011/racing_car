@@ -49,11 +49,6 @@ public:
             return false;
         }
 
-        if (FParse::Param(FCommandLine::Get(), TEXT("ApexBookmarkProbe")) && CheckFavorite(PC))
-        {
-            WaitUntil = Now + .40;
-            return false;
-        }
         if (FParse::Param(FCommandLine::Get(), TEXT("ApexRegionProbe")) && CheckRegions(PC))
         {
             WaitUntil = Now + .70;
@@ -88,52 +83,9 @@ public:
             case 1:
             {
                 VerifyCarSwatchesAndSelector(PC, UI, 0);
-                if (!bGuideCaptured && FParse::Param(FCommandLine::Get(),TEXT("ApexGarageProbe")))
-                {
-                    auto Window=GEngine->GameViewport->GetWindow().ToSharedRef();
-                    if (!bGarageHovered)
-                    {
-                        bGarageHovered=true;
-                        auto Help=FindExactLabel(Window,TEXT("帮助"));
-                        if (!Test->TestNotNull(TEXT("Garage help label"),Help.Get())) return true;
-                        const FVector2D P=Help->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(.5f,.5f));
-                        auto& Slate=FSlateApplication::Get();
-                        const auto Path=Slate.LocateWindowUnderMouse(P,{Window},true);
-                        Slate.RoutePointerMoveEvent(Path,FPointerEvent(0,P,P-FVector2D(2.,0.),{},EKeys::Invalid,0,FModifierKeysState()),false);
-                        WaitUntil=Now+.18;
-                        --Stage;
-                        return false;
-                    }
-                    auto Regions=FindWidget(Window,TEXT("GarageRegions"));
-                    auto Guide=FindWidget(Window,TEXT("GarageGuide"));
-                    if (Test->TestNotNull(TEXT("Visible region selector"),Regions.Get())
-                        && Test->TestNotNull(TEXT("Hover reveals quick controls"),Guide.Get()))
-                    {
-                        const auto Bottom=Regions->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(1.f,1.f));
-                        const auto Top=Guide->GetTickSpaceGeometry().GetAbsolutePosition();
-                        Test->TestTrue(TEXT("Hover guide leaves the entire region selector clear"),Top.Y>Bottom.Y);
-                        auto DriveLabel=FindExactLabel(Window,TEXT("直接上路"));
-                        auto DriveKey=FindExactLabel(Window,TEXT("Shift+Enter"));
-                        if (Test->TestNotNull(TEXT("Drive button label"),DriveLabel.Get()) &&
-                            Test->TestNotNull(TEXT("Drive button shortcut"),DriveKey.Get()))
-                        {
-                            // The slot expands up to the shortcut. Measure the text at its desired width.
-                            const auto Right=DriveLabel->GetTickSpaceGeometry().LocalToAbsolute(
-                                FVector2f(DriveLabel->GetDesiredSize().X,0.f));
-                            Test->TestTrue(TEXT("Drive now and its shortcut have separate columns"),
-                                DriveKey->GetTickSpaceGeometry().GetAbsolutePosition().X>=Right.X+4.f);
-                        }
-                        Capture(TEXT("garage-shortcuts.png"));
-                        bGuideCaptured=true;
-                        --Stage;
-                        return false;
-                    }
-                }
-                if (bGuideCaptured && FScreenshotRequest::IsScreenshotRequested()) { --Stage; return false; }
                 VerifyShowcaseDrag(PC, UI);
                 PC->SelectCar(1);
                 PC->SelectPaint(2);
-                if (bGuideCaptured) Capture(TEXT("garage-switch-first.png"));
                 WaitUntil = Now + 0.06;
                 return false;
             }
@@ -147,14 +99,6 @@ public:
 
             case 3:
                 VerifyCarSwatchesAndSelector(PC, UI, 1);
-                if (bGuideCaptured)
-                {
-                    Capture(TEXT("garage-switch-settled.png"));
-                    bGuideCaptured=false;
-                    --Stage;
-                    WaitUntil=Now+.12;
-                    return false;
-                }
                 PC->SelectCar(2);
                 PC->SelectPaint(4);
                 WaitUntil = Now + 0.60;
@@ -176,13 +120,9 @@ public:
                     WaitUntil = Now + .60;
                     return false;
                 }
-                VerifyGarageShortcuts(PC);
                 // Select Car 1 before starting drive so we can verify vehicle retention on Return to Garage
                 PC->SelectCar(1);
-                ClickExactLabel(TEXT("直接上路"));
-                Test->TestTrue(TEXT("Direct drive button immediately starts the selected car"),
-                    PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveCar()->CurrentCarIndex()==1
-                    && PC->GetActiveModal()==EApexMenuModal::None);
+                PC->StartDriving();
                 WaitUntil = Now + 0.25;
                 return false;
 
@@ -257,40 +197,6 @@ public:
                     PC->GetPlayState() == EApexPlayState::Driving && !PC->IsPaused());
                 PC->HandlePauseOrBack();
                 WaitUntil = Now + 0.25;
-                return false;
-
-            case 13:
-                ClickExactLabel(TEXT("帮助"));
-                Test->TestTrue(TEXT("Help opened from pause"),PC->GetActiveModal()==EApexMenuModal::Help);
-                WaitUntil = Now + .12;
-                return false;
-
-            case 14:
-                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
-                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey(),false,true);
-                Test->TestTrue(TEXT("Holding controller Back closes only Help, leaving pause in focus"),
-                    PC->GetActiveModal()==EApexMenuModal::None && PC->GetPlayState()==EApexPlayState::Paused
-                    && PC->IsPaused() && UI->HasKeyboardFocus());
-                WaitUntil = Now + .12;
-                return false;
-
-            case 15:
-                PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
-                Test->TestTrue(TEXT("Controller Back resumes driving and releases the overlay"),
-                    PC->GetPlayState()==EApexPlayState::Driving && !PC->IsPaused() && !UI->HasKeyboardFocus());
-                // The viewport routes the next key through player input on the next tick.
-                PressMenuKey(EKeys::Gamepad_Special_Right);
-                WaitUntil = Now + .25;
-                return false;
-
-            case 16:
-                Test->TestTrue(TEXT("The controller menu button opens pause from the road"),
-                    PC->GetPlayState()==EApexPlayState::Paused && PC->IsPaused() && UI->HasKeyboardFocus());
-                PressMenuKey(EKeys::Virtual_Gamepad_Accept.GetVirtualKey());
-                Test->TestTrue(TEXT("Controller confirm at the pause root continues the drive"),
-                    PC->GetPlayState()==EApexPlayState::Driving && !PC->IsPaused() && !UI->HasKeyboardFocus());
-                PC->PauseDriving();
-                WaitUntil = Now + .12;
                 return false;
 
             default:
@@ -390,90 +296,6 @@ private:
         }
 
         ClickWidget(Node.ToSharedRef());
-    }
-
-    static void PressMenuKey(FKey Key,bool bShift=false,bool bRepeat=false)
-    {
-        const FModifierKeysState Mods(bShift,false,false,false,false,false,false,false,false);
-        auto& Slate=FSlateApplication::Get();
-        Slate.ProcessKeyDownEvent(FKeyEvent(Key,Mods,0,bRepeat,0,0));
-        Slate.ProcessKeyUpEvent(FKeyEvent(Key,Mods,0,false,0,0));
-    }
-
-    void ConfirmGarageButton(const FString& Label)
-    {
-        auto Button=FindExactLabel(GEngine->GameViewport->GetWindow().ToSharedRef(),Label);
-        while(Button && Button->GetType()!=TEXT("SButton")) Button=Button->GetParentWidget();
-        if(!Test->TestNotNull(*FString::Printf(TEXT("Focusable button for %s"),*Label),Button.Get())) return;
-        FSlateApplication::Get().SetKeyboardFocus(Button,EFocusCause::Navigation);
-        if(Test->TestTrue(TEXT("Navigation reached the requested garage button"),Button->HasKeyboardFocus()))
-            PressMenuKey(EKeys::Enter);
-    }
-
-    void VerifyGarageShortcuts(AApexPlayerController* PC)
-    {
-        // The pawn is disabled in the garage. Route through Slate, with no
-        // change to the player's saved bindings or the live driving map.
-        auto* Prefs=GetMutableDefault<UApexPreferences>();
-        const auto Saved=Prefs->KeyOverrides;
-        Prefs->KeyOverrides.Reset();
-        Prefs->KeyOverrides.Add("Throttle",EKeys::G);
-        Prefs->KeyOverrides.Add("Camera",EKeys::H);
-        Test->TestTrue(TEXT("Older bindings keep priority over new G and H defaults"),
-            Prefs->KeyFor("Throttle")==EKeys::G && Prefs->KeyFor("Camera")==EKeys::H &&
-            !Prefs->KeyFor("PilotMode").IsValid() && !Prefs->KeyFor("ScenicView").IsValid());
-        Prefs->KeyOverrides.Reset();
-        Test->TestTrue(TEXT("Freeing G and H restores shortcuts"),
-            Prefs->KeyFor("PilotMode")==EKeys::G && Prefs->KeyFor("ScenicView")==EKeys::H);
-        PressMenuKey(EKeys::Tab);
-        Test->TestEqual(TEXT("Garage Tab wraps from last car to first"),PC->GetSelectedCarIndex(),0);
-        PressMenuKey(EKeys::Tab,false,true);
-        Test->TestEqual(TEXT("Garage ignores repeat events"),PC->GetSelectedCarIndex(),0);
-        PressMenuKey(EKeys::Tab,true);
-        Test->TestEqual(TEXT("Garage Shift+Tab wraps backwards"),PC->GetSelectedCarIndex(),ApexTune::CarCount-1);
-        FString Reason;
-        Test->TestTrue(TEXT("Alternate garage shortcut is valid"),Prefs->AssignKey(TEXT("NextCar"),EKeys::J,Reason));
-        PressMenuKey(EKeys::J);
-        Test->TestEqual(TEXT("Garage uses the remapped NextCar action"),PC->GetSelectedCarIndex(),0);
-        Prefs->KeyOverrides=Saved;
-
-        const float Torque=PC->TuneDraft().Torque;
-        const int32 Slot=PC->TuneSlot(), Region=PC->GetCurrentRegionIndex();
-        const bool bFilled=PC->TuneSlotFilled(Slot);
-        PressMenuKey(EKeys::Enter);
-        Test->TestTrue(TEXT("Enter still opens pre-drive setup"),PC->GetActiveModal()==EApexMenuModal::PreDrive);
-        PC->SetTuneValue(EApexTuneParam::Torque,Torque>100.f ? 90.f : 110.f);
-        PC->CloseTuneEditor();
-        PressMenuKey(EKeys::Enter,true);
-        Test->TestTrue(TEXT("Quick start cannot bypass unsaved setup"),PC->IsTunePromptOpen()
-            && PC->GetPlayState()==EApexPlayState::Garage);
-        PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
-        Test->TestTrue(TEXT("Controller Back cancels the prompt without discarding the draft"),
-            !PC->IsTunePromptOpen() && PC->GetActiveModal()==EApexMenuModal::PreDrive && PC->TuneDraft().Torque!=Torque);
-        PressMenuKey(EKeys::Virtual_Gamepad_Back.GetVirtualKey());
-        Test->TestTrue(TEXT("Controller Back still asks before leaving unsaved setup"),PC->IsTunePromptOpen());
-        PC->ResolveTunePrompt(1);
-        PC->SelectRegion(ApexRegions::Snow);
-        const FLinearColor Paint=PC->TunePaint();
-        PressMenuKey(EKeys::Enter,true);
-        Test->TestTrue(TEXT("Shift+Enter drives the current setup at the chosen marker without saving"),
-            PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveModal()==EApexMenuModal::None
-            && PC->GetCurrentRegionIndex()==ApexRegions::Snow && PC->GetActiveCar()->CurrentCarIndex()==0
-            && PC->TuneDraft().Torque==Torque && PC->TunePaint().Equals(Paint)
-            && PC->TuneSlot()==Slot && PC->TuneSlotFilled(Slot)==bFilled);
-        PC->EnterGarage(false);
-        PC->SelectRegion(ApexRegions::Akina);
-        ConfirmGarageButton(ApexRegions::Name(ApexRegions::Snow));
-        Test->TestTrue(TEXT("Focused region receives Enter without opening setup"),
-            PC->GetCurrentRegionIndex()==ApexRegions::Snow && PC->GetActiveModal()==EApexMenuModal::None
-            && PC->GetPlayState()==EApexPlayState::Garage);
-        ConfirmGarageButton(TEXT("直接上路"));
-        Test->TestTrue(TEXT("Enter on Drive Now starts at the selected region without opening setup"),
-            PC->GetPlayState()==EApexPlayState::Driving && PC->GetActiveModal()==EApexMenuModal::None
-            && PC->GetCurrentRegionIndex()==ApexRegions::Snow);
-        PC->EnterGarage(false);
-        PC->SelectRegion(Region);
-        PC->ResetShowcase();
     }
 
     void VerifyShowcaseDrag(AApexPlayerController* PC, TSharedPtr<SApexMenuOverlay> UI)
@@ -577,94 +399,6 @@ private:
             IFileManager::Get().MakeDirectory(*Dir, true);
             FScreenshotRequest::RequestScreenshot(FPaths::Combine(Dir, Name), true, false);
         }
-    }
-
-    int32 FavoriteStep = 0;
-    double SavedFavorite = -1.;
-    bool CheckFavorite(AApexPlayerController* PC)
-    {
-        if (FavoriteStep > 12) return false;
-        if (FScreenshotRequest::IsScreenshotRequested()) return true;
-        constexpr double Spot = 412345.5;
-        auto* Car = PC->GetActiveCar();
-        auto* Prefs = GetMutableDefault<UApexPreferences>();
-        const double Distance = Car->TotalKm();
-        switch (FavoriteStep++)
-        {
-        case 0:
-        {
-            FString UserDir;
-            if (!FParse::Value(FCommandLine::Get(), TEXT("UserDir="), UserDir) || UserDir.IsEmpty())
-            {
-                Test->AddError(TEXT("Run ApexBookmarkProbe with an isolated -UserDir."));
-                FavoriteStep = 13;
-                return false;
-            }
-            SavedFavorite = Prefs->FavoriteStationCm;
-            Prefs->FavoriteStationCm = ApexPath::CycleLengthCm;
-            Test->TestFalse(TEXT("Invalid favorite is ignored"), PC->HasFavorite());
-            PC->EnterGarage(false);
-            PC->ClearFavorite();
-            PC->StartDriving();
-            PC->SetSmartDrive(false);
-            Car->ResetAtStation(Spot + ApexPath::CycleLengthCm);
-            PC->PauseDriving();
-            break;
-        }
-        case 1:
-            ClickExactLabel(TEXT("收藏这里   雪路 · 4.12 km"));
-            Test->TestTrue(TEXT("Save wraps the lap but keeps sub-meter precision and pause"),
-                PC->IsPaused() && PC->IsAtFavorite() && FMath::IsNearlyEqual(Prefs->FavoriteStationCm,Spot,.01));
-            break;
-        case 2:
-            Prefs->FavoriteStationCm = -1.;
-            Prefs->ReloadConfig();
-            Test->TestTrue(TEXT("Favorite survives a settings reload"), PC->IsAtFavorite());
-            ClickExactLabel(ApexRegions::Name(ApexRegions::Rainforest));
-            break;
-        case 3: PC->PauseDriving(); break;
-        case 4: Capture(TEXT("favorite-pause.png")); break;
-        case 5:
-            ClickExactLabel(TEXT("回到收藏   雪路 · 4.12 km"));
-            Test->TestTrue(TEXT("Favorite resumes on the road without adding mileage"),!PC->IsPaused()
-                && PC->IsAtFavorite() && Distance==Car->TotalKm() && Car->SpeedKmh()<.01);
-            break;
-        case 6:
-            PC->EnterGarage(false);
-            PC->SelectCar(3);
-            PC->SelectRegion(ApexRegions::Akina);
-            Test->TestEqual(TEXT("Garage clears the personal best"),Car->BestDriftRating(),INDEX_NONE);
-            break;
-        case 7:
-            ClickExactLabel(TEXT("收藏起点   雪路 · 4.12 km"));
-            Test->TestTrue(TEXT("Garage previews the saved road with a different car"),PC->IsAtFavorite()
-                && PC->GetPlayState()==EApexPlayState::Garage && Car->CurrentCarIndex()==3 && Distance==Car->TotalKm());
-            break;
-        case 8: Capture(TEXT("favorite-garage.png")); break;
-        case 9:
-            PC->SelectRegion(ApexRegions::Rainforest);
-            PC->StartDriving();
-            PC->PauseDriving();
-            break;
-        case 10:
-            ClickExactLabel(TEXT("替换收藏"));
-            Test->TestTrue(TEXT("Replacing the single favorite keeps the game paused"),
-                PC->IsPaused() && PC->IsAtFavorite() && Prefs->FavoriteStationCm==PC->RegionEntryCm(ApexRegions::Rainforest));
-            PC->EnterGarage(false);
-            break;
-        case 11:
-            ClickExactLabel(TEXT("取消收藏"));
-            Test->TestTrue(TEXT("Removal preserves the current location"),
-                !PC->HasFavorite() && FMath::IsNearlyEqual(Car->RoadStation(), PC->RegionEntryCm(ApexRegions::Rainforest), .1));
-            break;
-        case 12:
-            Prefs->FavoriteStationCm = SavedFavorite;
-            Prefs->SaveConfig();
-            PC->SelectRegion(ApexRegions::Akina);
-            PC->ResetShowcase();
-            break;
-        }
-        return true;
     }
 
     bool CheckRegions(AApexPlayerController* PC)
@@ -923,7 +657,6 @@ private:
     FAutomationTestBase* Test = nullptr;
     int32 WorkshopStage=-1, SettingsStage=0, RegionStep=-1;
     bool bWorkshopProbeDone = false;
-    bool bGarageHovered = false, bGuideCaptured = false;
     double StartTime = 0.0;
     double WaitUntil = 0.0;
     int32 Stage = 0;
