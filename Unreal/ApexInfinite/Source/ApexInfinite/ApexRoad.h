@@ -13,6 +13,7 @@ class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UStaticMeshComponent;
 class UPostProcessComponent;
+class UVolumetricCloudComponent;
 
 USTRUCT()
 struct FApexRoadTile
@@ -60,6 +61,8 @@ public:
     void Stream(double S);
     FApexGrassPress GrassPress;
     void ConfigureLighting(int32 Quality, bool bShadows, bool bRayLighting);
+    /** Re-applies all lighting preferences and forces the seasonal atmosphere to rebuild. */
+    void RefreshLighting(bool bForce = true);
     /** World transforms of currently streamed chapel landmark instances and their mesh (used by tests). */
     void GetChapelInstances(TArray<FTransform>& OutTransforms, const UStaticMesh*& OutMesh) const;
     /** World transforms of streamed landmark instances for a component/asset name (e.g. "LmTorii" or "SM_ApexOasis"). */
@@ -72,6 +75,7 @@ public:
 private:
     void RebuildWorld(int32 NewCell);
     void UpdateAtmosphere(double FocusX);
+    void ApplyLightingSettings();
     void InitializeLandmarks();
 
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Surface;
@@ -86,10 +90,13 @@ private:
     UPROPERTY() TArray<FApexTerrainGridTile> TerrainTiles;
 
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> Moon;
     UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY() TObjectPtr<USkyLightComponent> SkyLightComp;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
     UPROPERTY() TObjectPtr<UPostProcessComponent> PostProcess;
+    UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Cloud;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
 
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TerrainMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AsphaltMaterial;

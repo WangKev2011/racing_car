@@ -15,11 +15,25 @@ void UApexPreferences::PostInitProperties()
 void UApexPreferences::LoadRayTracingPreference(const FConfigFile& Config)
 {
     const FString Section=GetClass()->GetPathName();
-    bRayReflections=true;
+    // The lighting struct is authoritative once saved. Translate only older profiles.
+    Lighting = FApexLightingPreferences();
+    FString StoredLighting;
+    if (Config.GetString(*Section, TEXT("Lighting"), StoredLighting))
+    {
+        FApexLightingPreferences::StaticStruct()->ImportText(*StoredLighting, &Lighting, this, PPF_None, nullptr, TEXT("Lighting"));
+        bRayReflections = Lighting.ReflectionMethod == 1;
+        bRayLighting = Lighting.GiMethod == 2;
+        return;
+    }
+    bRayReflections=false;
     const bool bHasReflections=Config.GetBool(*Section,TEXT("bRayReflections"),bRayReflections);
-    // Only new profiles default to GI. Never infer GI from a legacy opt-in to reflections.
-    if(!Config.GetBool(*Section,TEXT("bRayLighting"),bRayLighting))
-        bRayLighting=!bHasReflections;
+    bRayLighting=false;
+    const bool bHasLighting=Config.GetBool(*Section,TEXT("bRayLighting"),bRayLighting);
+    if (bHasReflections || bHasLighting)
+    {
+        Lighting.ReflectionMethod = bRayReflections ? 1 : 0;
+        Lighting.GiMethod = bRayReflections && bRayLighting ? 2 : 0;
+    }
 }
 
 TConstArrayView<FApexBinding> UApexPreferences::Bindings()

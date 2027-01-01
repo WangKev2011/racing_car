@@ -639,7 +639,7 @@ private:
                 PC->SetRayTracingMode(0);
             }
             Test->TestTrue(TEXT("Disabling RT retains screen-space reflections"),
-                Post.ReflectionMethod==EReflectionMethod::ScreenSpace && Post.DynamicGlobalIlluminationMethod==EDynamicGlobalIlluminationMethod::None);
+                Post.ReflectionMethod==EReflectionMethod::ScreenSpace && Post.DynamicGlobalIlluminationMethod!=EDynamicGlobalIlluminationMethod::Lumen);
             PC->SetSunShadows(false);
             Test->TestTrue(TEXT("Sun shadows toggle separately from reflections"),!Prefs->bSunShadows && PC->GetRayTracingMode()==0);
             ClickExactLabel(TEXT("音频"));return true;
@@ -667,6 +667,21 @@ private:
             return true;
         }
         case 6: Capture(TEXT("settings-controls.png"));return true;
+        case 7: ClickExactLabel(TEXT("光照"));return true;
+        case 8: Capture(TEXT("settings-lighting-sky.png"));return true;
+        case 9: ClickExactLabel(TEXT("渲染"));return true;
+        case 10:
+            ClickExactLabel(TEXT("SSGI (SM5)"));
+            Test->TestEqual(TEXT("Lighting tab selects screen-space GI independently"),
+                Prefs->Lighting.GiMethod, 1);
+            Capture(TEXT("settings-lighting-render.png"));
+            return true;
+        case 11:
+            ClickExactLabel(TEXT("恢复全部光照默认"));
+            Test->TestTrue(TEXT("Reset restores physical noon sky and screen-space reflection"),
+                Prefs->Lighting.bManualTime && Prefs->Lighting.TimeOfDay==12.f &&
+                Prefs->Lighting.SkyMode==0 && Prefs->Lighting.ReflectionMethod==0);
+            return true;
         default: return false;
         }
     }
@@ -697,17 +712,22 @@ bool FApexSettingsReload::RunTest(const FString&)
     auto* Loaded=NewObject<UApexPreferences>();
     const FString Section=UApexPreferences::StaticClass()->GetPathName();
     Loaded->LoadRayTracingPreference(Profile);
-    TestTrue(TEXT("Fresh profiles prefer full lighting"),Loaded->bRayReflections && Loaded->bRayLighting);
+    TestTrue(TEXT("Fresh profiles use the lighting pack screen-space defaults"),
+        Loaded->Lighting.GiMethod==1 && Loaded->Lighting.ReflectionMethod==0 && !Loaded->bRayReflections);
     Profile.SetBool(*Section,TEXT("bRayReflections"),true);
     Loaded->LoadRayTracingPreference(Profile);
-    TestTrue(TEXT("Legacy opt-in keeps reflections only"),Loaded->bRayReflections && !Loaded->bRayLighting);
+    TestTrue(TEXT("Legacy opt-in keeps reflections only"),Loaded->bRayReflections && !Loaded->bRayLighting && Loaded->Lighting.ReflectionMethod==1 && Loaded->Lighting.GiMethod==0);
     Profile.SetBool(*Section,TEXT("bRayReflections"),false);
     Loaded->LoadRayTracingPreference(Profile);
     TestTrue(TEXT("Legacy opt-out stays off"),!Loaded->bRayReflections && !Loaded->bRayLighting);
     Profile.SetBool(*Section,TEXT("bRayReflections"),true);
     Profile.SetBool(*Section,TEXT("bRayLighting"),true);
     Loaded->LoadRayTracingPreference(Profile);
-    TestTrue(TEXT("Explicit full lighting overrides legacy defaults"),Loaded->bRayReflections && Loaded->bRayLighting);
+    TestTrue(TEXT("Explicit full lighting overrides legacy defaults"),Loaded->bRayReflections && Loaded->bRayLighting && Loaded->Lighting.ReflectionMethod==1 && Loaded->Lighting.GiMethod==2);
+    Profile.SetString(*Section, TEXT("Lighting"), TEXT("(TimeOfDay=17.5,GiMethod=2,ReflectionMethod=2)"));
+    Loaded->LoadRayTracingPreference(Profile);
+    TestTrue(TEXT("Independent lighting settings take precedence over the old preset"),
+        Loaded->Lighting.TimeOfDay==17.5f && Loaded->Lighting.GiMethod==2 && Loaded->Lighting.ReflectionMethod==2);
 
     int32 ExpectedMode;
     if(FParse::Value(FCommandLine::Get(),TEXT("ApexExpectedRT="),ExpectedMode))

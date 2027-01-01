@@ -15,6 +15,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "ApexPreferences.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
@@ -1118,6 +1120,17 @@ struct FStrip
         Colors.Append({Color, Color, Color, Color});
         Indices.Append({I, I + 2, I + 1, I, I + 3, I + 2});
     }
+    // Water surface quad: Up normal, +X tangent, UV in metres of world XY (used by the procedural wave shader).
+    void AddWaterQuad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Color)
+    {
+        const int32 I = Points.Num();
+        Points.Append({A, B, C, D});
+        Normals.Append({FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector});
+        UVs.Append({FVector2D(A.X, A.Y) * 0.01, FVector2D(B.X, B.Y) * 0.01, FVector2D(C.X, C.Y) * 0.01, FVector2D(D.X, D.Y) * 0.01});
+        Colors.Append({Color, Color, Color, Color});
+        Tangents.Append({FProcMeshTangent(1.f, 0.f, 0.f), FProcMeshTangent(1.f, 0.f, 0.f), FProcMeshTangent(1.f, 0.f, 0.f), FProcMeshTangent(1.f, 0.f, 0.f)});
+        Indices.Append({I, I + 2, I + 1, I, I + 3, I + 2});
+    }
     void AddTriangle(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Color)
     {
         const int32 I = Points.Num();
@@ -1480,7 +1493,7 @@ void BuildWetland(FStrip& WaterStrip, double Start, double End)
             const FVector B=Frame.Point(Span.Min,ApexWetland::SurfaceZ);
             const FVector C=Frame.Point(Span.Max,ApexWetland::SurfaceZ);
             if (Last.HasWater() || Span.HasWater())
-                WaterStrip.AddQuad(A,B,C,D,Color,FVector::UpVector);
+                WaterStrip.AddWaterQuad(A,B,C,D,Color);
             A=B; D=C; Last=Span;
         }
     }
@@ -1682,7 +1695,7 @@ void BuildWorldTerrainTile(FStrip& Terrain, FStrip& WaterStrip, int32 TileX, int
         {
             const int32 A = (Y + 1) * HN + X + 1, D = A + HN;
             if (Wet[A] && Wet[A + 1] && Wet[D + 1] && Wet[D])
-                WaterStrip.AddQuad(WaterPoint(A), WaterPoint(A + 1), WaterPoint(D + 1), WaterPoint(D), Color, FVector::UpVector);
+                WaterStrip.AddWaterQuad(WaterPoint(A), WaterPoint(A + 1), WaterPoint(D + 1), WaterPoint(D), Color);
         }
     }
 }
@@ -3017,6 +3030,15 @@ AApexRoad::AApexRoad()
     Sun->ContactShadowLength=14.f;
     Sun->ContactShadowNonCastingIntensity=.45f;
 
+    // Cool night fill for the manual time-of-day slider; stays off (intensity 0) at all other times.
+    Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
+    Moon->SetupAttachment(RootComponent);
+    Moon->SetMobility(EComponentMobility::Movable);
+    Moon->SetIntensity(0.0f);
+    Moon->SetLightColor(FLinearColor(0.55f, 0.68f, 0.95f));
+    Moon->SetAtmosphereSunLight(false);
+    Moon->SetCastShadows(false);
+    Moon->SetVisibility(false);
     Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
     Atmosphere->SetupAttachment(RootComponent);
 
@@ -3044,6 +3066,9 @@ AApexRoad::AApexRoad()
     PostProcess->SetupAttachment(RootComponent);
     PostProcess->bUnbound = true;
     PostProcess->BlendWeight = 1.f;
+
+    Cloud = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("VolumetricClouds"));
+    Cloud->SetupAttachment(RootComponent);
 }
 
 FVector AApexRoad::RoadPointAt(double S, double Lat)
@@ -3345,6 +3370,17 @@ void AApexRoad::BeginPlay()
         HorizonMaterial=UMaterialInstanceDynamic::Create(Mat,this);
         Horizon->SetMaterial(0,HorizonMaterial);
     }
+    if (Cloud)
+    {
+        UMaterialInterface* CloudBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"));
+        if (CloudBase)
+        {
+            CloudMaterial = UMaterialInstanceDynamic::Create(CloudBase, this);
+            if (CloudMaterial) Cloud->SetMaterial(CloudMaterial);
+        }
+        if (!CloudMaterial) UE_LOG(LogTemp, Warning, TEXT("ApexLighting: volumetric cloud material unavailable; cloud layer disabled."));
+    }
+    ApplyLightingSettings();
     bStarted = true;
     Cell = MIN_int32;
     ApexSnowPeaks::Build(*this);
@@ -3380,6 +3416,37 @@ void AApexRoad::UpdateAtmosphere(double FocusX)
     for (int32 I = 0; I < 5; ++I) SkyW[I] = WA[I] + (WB[I] - WA[I]) * float(B.T);
     const double Sand = FMath::Lerp(ZoneDefs[B.A].Biome == 2 ? 1.0 : 0.0, ZoneDefs[B.B].Biome == 2 ? 1.0 : 0.0, B.T);
     const FAtmosLook L = BlendAtmos(B);
+    const FApexLightingPreferences& Light = GetDefault<UApexPreferences>()->Lighting;
+    // Manual time of day (physical-sky mode only). A simple equinox sun at 35N:
+    // sunrise 06:00, sunset 18:00, solar noon altitude 55 deg. Time never advances
+    // by itself: Light.TimeOfDay only changes when the player moves the slider.
+    const bool bManualTime = Light.bManualTime && Light.SkyMode == 0;
+    double SunEl = L.SunElevation;
+    double SunAz = L.SunAzimuth;
+    float DayF = 1.f; // direct sunlight factor
+    float SkyF = 1.f; // skylight / fog daylight factor
+    FLinearColor SunColor = L.SunColor;
+    FLinearColor FogColor = L.FogColor;
+    if (bManualTime)
+    {
+        const double Hours = FMath::Clamp(double(Light.TimeOfDay), 0.0, 24.0);
+        const double HourAngle = 15.0 * (Hours - 12.0);
+        const double Lat = FMath::DegreesToRadians(35.0);
+        const double SinEl = FMath::Cos(Lat) * FMath::Cos(FMath::DegreesToRadians(HourAngle)); // declination 0
+        SunEl = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(SinEl, -1.0, 1.0)));
+        SunAz = 180.0 + HourAngle; // 06:00 east, 12:00 south, 18:00 west
+        DayF = float(FMath::SmoothStep(0.0, 10.0, SunEl));
+        SkyF = float(FMath::SmoothStep(-6.0, 8.0, SunEl));
+        const float Warmth = float(FMath::Clamp(SunEl / 30.0, 0.0, 1.0));
+        // Warm orange near the horizon, near-neutral white high in the sky.
+        SunColor = LerpColor(FLinearColor(1.0f, 0.55f, 0.30f, 1.f), FLinearColor(1.0f, 0.97f, 0.92f, 1.f), Warmth);
+        // Daytime haze drifts toward pale sky light; at night it becomes dark blue-grey.
+        const float DayMix = float(FMath::Clamp(SunEl / 40.0, 0.0, 1.0)) * 0.35f;
+        const FLinearColor DayFog = LerpColor(L.FogColor, FLinearColor(0.62f, 0.70f, 0.80f, 1.f), DayMix);
+        FogColor = LerpColor(FLinearColor(0.02f, 0.035f, 0.06f, 1.f), DayFog, SkyF);
+    }
+    // Per-channel tint: the palette colours are linear and must keep their luminance when tinted.
+    auto Tint = [](const FLinearColor& C, const FLinearColor& T) { return FLinearColor(C.R * T.R, C.G * T.G, C.B * T.B, C.A); };
     double YawSum = 0.0, WSum = 0.0;
     for (int32 I = 0; I < 5; ++I)
     {
@@ -3402,39 +3469,81 @@ void AApexRoad::UpdateAtmosphere(double FocusX)
     AtmosSeason = Season;
     // Directional light points down from the seasonal sun. A lower angle models
     // the car panels and gives roadside silhouettes longer shadows.
-    Sun->SetRelativeRotation(FRotator(4.0 - L.SunElevation, L.SunAzimuth + 180.0, 0.0));
-    Sun->SetIntensity(float(L.SunIntensity * .94));
-    Sun->SetLightColor(L.SunColor);
+    Sun->SetRelativeRotation(FRotator(4.0 - SunEl - Light.SunElevationOffset, SunAz + 180.0 + Light.SunAzimuthOffset, 0.0));
+    Sun->SetVisibility(SunEl > -0.5);
+    Sun->SetIntensity(float(L.SunIntensity * .94) * FMath::Clamp(Light.SunIntensityScale, 0.05f, 10.f) * DayF);
+    Sun->SetLightColor(Tint(SunColor, Light.SunTint));
+    // Manual time only: a dim cool moon fill rises as the sky darkens so dusk and night stay drivable.
+    if (Moon)
+    {
+        // Fades in while the sun is still 18 deg up, so golden hour / dusk stay readable instead of dipping to black.
+        const float NightUp = bManualTime ? float(FMath::Clamp((18.0f - float(SunEl)) / 18.0f, 0.0f, 1.0f)) : 0.f;
+        Moon->SetVisibility(NightUp > 0.01f);
+        Moon->SetIntensity(0.60f * NightUp);
+        Moon->SetRelativeRotation(FRotator(-32.0f, float(SunAz) + 35.0f + float(Light.SunAzimuthOffset), 0.0f));
+    }
     // The captured sky already carries the colour of the season. Keep a neutral fill
     // on the car's dark side and blend the reflected ground light across biome seams.
-    SkyLightComp->SetIntensity(float(L.HemiIntensity * 1.88));
-    SkyLightComp->SetLightColor(LerpColor(L.HemiSky, Hex(0xfff1de), .28 + .24 * Autumn + .38 * Sand));
-    SkyLightComp->SetLowerHemisphereColor(LerpColor(MulColor(L.HemiGround, .52), MulColor(Hex(0xffba80), .46), Sand));
+    SkyLightComp->SetIntensity(float(L.HemiIntensity * 1.88) * FMath::Clamp(Light.SkyLightIntensityScale, 0.05f, 10.f) * SkyF);
+    SkyLightComp->SetLightColor(Tint(LerpColor(L.HemiSky, Hex(0xfff1de), .28 + .24 * Autumn + .38 * Sand), Light.SkyLightTint));
+    SkyLightComp->SetLowerHemisphereColor(MulColor(LerpColor(MulColor(L.HemiGround, .52), MulColor(Hex(0xffba80), .46), Sand), SkyF));
     // Real-time sky capture is already time-sliced by the renderer.
-    Fog->SetFogDensity(float(FMath::Clamp(L.FogDensity * (1.65 + Sand * .4 + Jungle * 1.85), .0022, .025)));
-    Fog->SetFogHeightFalloff(.15f+.18f*Jungle);
-    Fog->SetStartDistance(1800.f-1350.f*Jungle);
-    Fog->SetVolumetricFogExtinctionScale(1.5f+Jungle);
-    Fog->SetFogInscatteringColor(L.FogColor);
-    Fog->SetDirectionalInscatteringColor(MulColor(L.SunColor, 0.92));
+    Fog->SetFogDensity(FMath::Clamp(float(FMath::Clamp(L.FogDensity * (1.65 + Sand * .4 + Jungle * 1.85), .0022, .025)) * FMath::Clamp(Light.FogDensityScale, 0.f, 5.f), 0.0001f, 0.1f));
+    Fog->SetFogHeightFalloff(FMath::Clamp((.15f + .18f * Jungle) * FMath::Clamp(Light.FogHeightFalloffScale, 0.05f, 5.f), 0.005f, 3.f));
+    Fog->SetStartDistance(FMath::Clamp((1800.f - 1350.f * Jungle) * FMath::Clamp(Light.FogStartDistanceScale, 0.f, 3.f), 0.f, 30000.f));
+    Fog->SetFogMaxOpacity(FMath::Clamp(Light.FogMaxOpacity, 0.f, 1.f));
+    Fog->SetDirectionalInscatteringExponent(FMath::Clamp(Light.DirectionalInscatteringExponent, 1.f, 64.f));
+    Fog->SetDirectionalInscatteringStartDistance(FMath::Clamp(Light.DirectionalInscatteringStartDistance, 0.f, 50000.f));
+    Fog->SetVolumetricFogScatteringDistribution(FMath::Clamp(Light.VolumetricFogScatteringDistribution, 0.f, 1.f));
+    Fog->SetVolumetricFogExtinctionScale((1.5f + Jungle) * FMath::Clamp(Light.VolumetricFogExtinctionScale, 0.f, 5.f));
+    Fog->SetVolumetricFogDistance(FMath::Clamp(Light.VolumetricFogDistance, 0.f, 60000.f));
+    Fog->SetVolumetricFog(Light.bVolumetricFog);
+    Fog->SetFogInscatteringColor(Tint(FogColor, Light.FogInscatteringTint));
+    Fog->SetDirectionalInscatteringColor(MulColor(Tint(SunColor, Light.SunTint), 0.92 * DayF));
     if (PostProcess)
     {
         FPostProcessSettings& S = PostProcess->Settings;
         const float WhiteTemp = 6650.f+290.f*Autumn-650.f*Snow;
         S.bOverride_WhiteTemp = true;
-        S.WhiteTemp = FMath::Lerp(WhiteTemp,6100.f,float(Sand));
+        S.WhiteTemp = FMath::Clamp(FMath::Lerp(WhiteTemp,6100.f,float(Sand)) + Light.WhiteTempOffset, 1500.f, 15000.f);
         S.bOverride_WhiteTint = true;
-        S.WhiteTint = 0.06f*Autumn-.04f*Snow;
+        S.WhiteTint = FMath::Clamp(0.06f*Autumn-.04f*Snow + Light.WhiteTintOffset, -1.f, 1.f);
         S.bOverride_BloomIntensity = true;
-        S.BloomIntensity = .28f + .12f * float(Sand);
+        S.BloomIntensity = FMath::Max(0.f, (.28f + .12f * float(Sand)) * FMath::Clamp(Light.BloomIntensityScale, 0.f, 5.f));
+        S.bOverride_BloomThreshold = true;
+        S.BloomThreshold = FMath::Clamp(Light.BloomThreshold, -1.f, 10.f);
         S.bOverride_ColorSaturation = true;
-        const float Sat = .99f-.07f*Snow;
+        const float Sat = (.99f-.07f*Snow) * FMath::Clamp(Light.SaturationScale, 0.f, 3.f);
         S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+        S.bOverride_AutoExposureBias = true;
+        S.AutoExposureBias = FMath::Clamp(Light.ExposureBias, -8.f, 8.f);
+        S.bOverride_VignetteIntensity = true;
+        S.VignetteIntensity = FMath::Clamp(Light.VignetteIntensity, 0.f, 1.f);
+        S.bOverride_AmbientOcclusionIntensity = true;
+        S.AmbientOcclusionIntensity = FMath::Clamp(Light.AmbientOcclusionIntensity, 0.f, 1.f);
+        S.bOverride_AmbientOcclusionRadius = true;
+        S.AmbientOcclusionRadius = FMath::Clamp(Light.AmbientOcclusionRadius, 1.f, 500.f);
+        S.bOverride_Sharpen = true;
+        S.Sharpen = FMath::Clamp(Light.Sharpness, 0.f, 1.f);
     }
     if (WaterMaterial)
     {
+        WaterMaterial->SetVectorParameterValue(TEXT("WaterColor"), Light.WaterColor);
         WaterMaterial->SetScalarParameterValue(TEXT("Winter"), Snow);
         WaterMaterial->SetScalarParameterValue(TEXT("Autumn"), Autumn);
+        WaterMaterial->SetScalarParameterValue(TEXT("WaterRoughness"), FMath::Clamp(Light.WaterRoughness, 0.005f, 1.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaterSpecular"), FMath::Clamp(Light.WaterSpecular, 0.f, 1.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaveStrength"), FMath::Clamp(Light.WaveStrength, 0.f, 5.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaveScale"), FMath::Clamp(Light.WaveScale, 0.05f, 5.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaveSpeed"), FMath::Clamp(Light.WaveSpeed, 0.f, 5.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("RippleStrength"), FMath::Clamp(Light.RippleStrength, 0.f, 5.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("RippleScale"), FMath::Clamp(Light.RippleScale, 0.05f, 5.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaterFresnelPower"), FMath::Clamp(Light.WaterFresnelPower, 0.5f, 12.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("WaterOpacity"), FMath::Clamp(Light.WaterOpacity, 0.f, 1.f));
+        WaterMaterial->SetScalarParameterValue(TEXT("DepthFadeDistance"), FMath::Clamp(Light.DepthFadeDistance, 1.f, 5000.f));
+        // The refraction pin consumes an IOR; strength 0 collapses it to vacuum (no bending).
+        const float EffectiveIOR = 1.f + (FMath::Clamp(Light.WaterIOR, 1.f, 2.f) - 1.f) * FMath::Clamp(Light.RefractionStrength, 0.f, 2.f);
+        WaterMaterial->SetScalarParameterValue(TEXT("WaterIOR"), EffectiveIOR);
     }
     if (AsphaltMaterial)
     {
@@ -3451,11 +3560,85 @@ void AApexRoad::UpdateAtmosphere(double FocusX)
 
 void AApexRoad::ConfigureLighting(int32 Quality, bool bShadows, bool bRayLighting)
 {
-    Sun->SetCastShadows(bShadows);
-    Sun->SetCastRaytracedShadows(bRayLighting ? ECastRayTracedShadow::Enabled : ECastRayTracedShadow::Disabled);
-    Sun->SetDynamicShadowDistanceMovableLight(Quality==3 ? 20000.f : Quality==2 ? 14500.f : 9000.f);
-    Sun->SetDynamicShadowCascades(Quality);
-    Fog->SetVolumetricFog(Quality>=2);
+    const FApexLightingPreferences& Light = GetDefault<UApexPreferences>()->Lighting;
+    if (Sun)
+    {
+        Sun->SetCastShadows(bShadows);
+        Sun->SetCastRaytracedShadows(bRayLighting ? ECastRayTracedShadow::Enabled : ECastRayTracedShadow::Disabled);
+        Sun->SetDynamicShadowDistanceMovableLight(FMath::Clamp(Light.ShadowDistance, 1000.f, 40000.f));
+        Sun->SetDynamicShadowCascades(FMath::Clamp(Light.ShadowCascades, 1, 4));
+    }
+    if (Cloud)
+    {
+        const float QualityScale = Quality >= 3 ? 1.5f : Quality == 2 ? 1.f : 0.6f;
+        const float Scale = FMath::Clamp(QualityScale * FMath::Clamp(Light.CloudSampleScale, 0.1f, 4.f), 0.1f, 6.f);
+        Cloud->SetViewSampleCountScale(Scale);
+        Cloud->SetReflectionViewSampleCountScale(Scale);
+        Cloud->SetShadowViewSampleCountScale(Scale);
+        Cloud->SetShadowReflectionViewSampleCountScale(Scale);
+    }
+    if (Fog) Fog->SetVolumetricFog(Light.bVolumetricFog);
+}
+
+void AApexRoad::ApplyLightingSettings()
+{
+    const FApexLightingPreferences& Light = GetDefault<UApexPreferences>()->Lighting;
+    // SkyMode 0: physical sky atmosphere + volumetric cloud layer. SkyMode 1: original HDRI backdrop on top of the physical atmosphere.
+    const bool bPhysicalOnly = Light.SkyMode == 0;
+    if (Horizon) Horizon->SetVisibility(!bPhysicalOnly);
+    const bool bClouds = bPhysicalOnly && Light.bVolumetricClouds && CloudMaterial != nullptr;
+    if (Cloud)
+    {
+        Cloud->SetVisibility(bClouds);
+        Cloud->SetHiddenInGame(!bClouds);
+        Cloud->SetLayerBottomAltitude(FMath::Clamp(Light.CloudLayerBottomAltitude, 0.5f, 60.f));
+        Cloud->SetLayerHeight(FMath::Clamp(Light.CloudLayerHeight, 0.5f, 40.f));
+    }
+    if (Atmosphere)
+    {
+        Atmosphere->SetRayleighScatteringScale(FMath::Clamp(Light.RayleighScatteringScale, 0.f, 1.f));
+        Atmosphere->SetRayleighExponentialDistribution(FMath::Clamp(Light.RayleighExponentialDistribution, 0.5f, 40.f));
+        Atmosphere->SetMieScatteringScale(FMath::Clamp(Light.MieScatteringScale, 0.f, 1.f));
+        Atmosphere->SetMieAbsorptionScale(FMath::Clamp(Light.MieAbsorptionScale, 0.f, 1.f));
+        Atmosphere->SetMieExponentialDistribution(FMath::Clamp(Light.MieExponentialDistribution, 0.5f, 40.f));
+        Atmosphere->SetMieAnisotropy(FMath::Clamp(Light.MieAnisotropy, -0.99f, 0.99f));
+        Atmosphere->SetOtherAbsorptionScale(FMath::Clamp(Light.OtherAbsorptionScale, 0.f, 1.f));
+        Atmosphere->SetMultiScatteringFactor(FMath::Clamp(Light.MultiScatteringFactor, 0.f, 10.f));
+        Atmosphere->SetSkyLuminanceFactor(FLinearColor(FMath::Max(0.f, Light.SkyLuminanceTint.R), FMath::Max(0.f, Light.SkyLuminanceTint.G), FMath::Max(0.f, Light.SkyLuminanceTint.B), 1.f));
+        Atmosphere->SetAerialPespectiveViewDistanceScale(FMath::Clamp(Light.AerialPerspectiveViewDistanceScale, 0.f, 10.f));
+        Atmosphere->SetHeightFogContribution(FMath::Clamp(Light.HeightFogContribution, 0.f, 4.f));
+    }
+    if (SkyLightComp) SkyLightComp->SetRealTimeCapture(Light.bSkyLightRealTimeCapture);
+    if (Sun)
+    {
+        Sun->SetLightSourceAngle(FMath::Clamp(Light.SunSourceAngle, 0.05f, 5.f));
+        Sun->ContactShadowLength = FMath::Clamp(Light.ContactShadowLength, 0.f, 100.f);
+        Sun->ContactShadowNonCastingIntensity = FMath::Clamp(Light.ContactShadowIntensity, 0.f, 1.f);
+        const float CloudShadow = FMath::Clamp(Light.CloudShadowStrength, 0.f, 1.f);
+        Sun->bCastCloudShadows = CloudShadow > 0.f;
+        Sun->CloudShadowStrength = CloudShadow;
+        Sun->MarkRenderStateDirty();
+    }
+    if (CloudMaterial)
+    {
+        CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), -1.f + 2.f * FMath::Clamp(Light.CloudCoverage, 0.f, 1.f));
+        CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), FMath::Clamp(Light.CloudDensity, 0.0001f, 0.1f));
+        CloudMaterial->SetVectorParameterValue(TEXT("Cloud_AlbedoColor"), FLinearColor(FMath::Max(0.f, Light.CloudAlbedo.R), FMath::Max(0.f, Light.CloudAlbedo.G), FMath::Max(0.f, Light.CloudAlbedo.B), 0.5f));
+        const float WindRad = FMath::DegreesToRadians(Light.CloudWindDirection);
+        CloudMaterial->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(FMath::Cos(WindRad), FMath::Sin(WindRad), FMath::Clamp(Light.CloudWindSpeed, 0.f, 5.f), 0.3333f));
+        CloudMaterial->SetVectorParameterValue(TEXT("Multiscatter_Controls"), FLinearColor(FMath::Clamp(Light.CloudScatterContribution, 0.f, 1.f), 0.25f, 0.18f, 1.f));
+        CloudMaterial->SetVectorParameterValue(TEXT("Phase_Controls"), FLinearColor(FMath::Clamp(Light.CloudPhaseBlend, 0.f, 1.f), 0.1667f, 0.575f, 1.f));
+        CloudMaterial->SetVectorParameterValue(TEXT("Noise_Strength"), FLinearColor(FMath::Clamp(Light.CloudDetailStrength, 0.f, 1.f), 0.08f, 0.03f, 2.5f));
+    }
+}
+
+void AApexRoad::RefreshLighting(bool bForce)
+{
+    if (!bForce) return;
+    ApplyLightingSettings();
+    if (!bStarted) return;
+    AtmosSeason = -1;
+    UpdateAtmosphere(LastFocusS);
 }
 
 void AApexRoad::GetChapelInstances(TArray<FTransform>& OutTransforms, const UStaticMesh*& OutMesh) const

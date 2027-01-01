@@ -1340,7 +1340,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
 
     auto Tabs=SNew(SHorizontalBox);
     auto Pages=SNew(SVerticalBox);
-    const TCHAR* Labels[]={TEXT("画面"),TEXT("音频"),TEXT("控制"),TEXT("驾驶")};
+    const TCHAR* Labels[]={TEXT("画面"),TEXT("音频"),TEXT("控制"),TEXT("驾驶"),TEXT("光照")};
     for(int32 I=0;I<UE_ARRAY_COUNT(Labels);++I)
         Tabs->AddSlot().AutoWidth().Padding(0,0,8,0)
             [MakeTogglePill(Labels[I],[this,I]{ return SettingsPage==I; },[this,I]{
@@ -1376,7 +1376,8 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
                     ? TEXT("光追反射和间接光照。开启动态阴影后，阳光会投下柔和的光追阴影。")
                     : TEXT("光追反射和间接光照。当前图形模式不支持光追阴影，动态阴影使用阴影贴图。"));
                 case 1: return FText::FromString(TEXT("车漆能映出屏幕外的景物，适合高速驾驶。"));
-                default: return FText::FromString(TEXT("使用屏幕空间反射和天空环境光，优先保持帧率。"));
+                case 0: return FText::FromString(TEXT("硬件光追已关闭。可在光照页调整屏幕空间效果。"));
+                default: return FText::FromString(TEXT("正在使用光照页的自定义组合。"));
                 }
             })]);
     AddPage(1,SNew(SVerticalBox)
@@ -1386,6 +1387,7 @@ TSharedRef<SWidget> SApexMenuOverlay::BuildSettingsModal()
     AddPage(3,SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("视角"),CamRow)]
         +SVerticalBox::Slot().AutoHeight()[MakeSettingRow(TEXT("智驾"),AssistRow)]);
+    AddPage(4,BuildLightingPage());
 
     const auto Rows = SNew(SVerticalBox)
         + SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f) [ Tabs ]
@@ -1483,4 +1485,243 @@ TSharedRef<SWidget> SApexMenuOverlay::MakeTogglePill(const FString& Label, TFunc
                 })
             ]
         ];
+}
+TSharedRef<SWidget> SApexMenuOverlay::BuildLightingPage()
+{
+    using L = FApexLightingPreferences;
+    auto Apply=[this]{ if(AApexPlayerController* PC=Controller.Get()) PC->ApplyLightingSettings(); };
+    auto Save=[this]{ if(AApexPlayerController* PC=Controller.Get()) PC->SaveLightingSettings(); };
+
+    auto Float=[this,Apply,Save](const TCHAR* Label, float L::*Field, float Min, float Max, float Step, int32 Decimals)
+    {
+        auto Value=[Field]{ return GetDefault<UApexPreferences>()->Lighting.*Field; };
+        auto Set=[Apply,Field,Min,Max](float V){
+            GetMutableDefault<UApexPreferences>()->Lighting.*Field=FMath::Clamp(V,Min,Max); Apply(); };
+        return MakeSettingRow(Label, SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                [ SNew(SBox).WidthOverride(216.f)
+                    [ SNew(SSlider).Value_Lambda(Value).MinValue(Min).MaxValue(Max).StepSize(Step)
+                        .SliderHandleColor(ColAccent).OnValueChanged_Lambda(Set)
+                        .OnMouseCaptureEnd_Lambda(Save).OnControllerCaptureEnd_Lambda(Save) ] ]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f,0.f,0.f,0.f)
+                [ SNew(SBox).WidthOverride(56.f).HAlign(HAlign_Right)
+                    [ SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColTextMain)
+                        .Text_Lambda([Value,Decimals]{ return FText::FromString(FString::Printf(TEXT("%.*f"),Decimals,Value())); }) ] ]);
+    };
+    auto Int=[this,Apply,Save](const TCHAR* Label, int32 L::*Field, int32 Min, int32 Max)
+    {
+        auto Value=[Field]{ return float(GetDefault<UApexPreferences>()->Lighting.*Field); };
+        auto Set=[Apply,Field,Min,Max](float V){
+            GetMutableDefault<UApexPreferences>()->Lighting.*Field=FMath::Clamp(FMath::RoundToInt(V),Min,Max); Apply(); };
+        return MakeSettingRow(Label, SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                [ SNew(SBox).WidthOverride(216.f)
+                    [ SNew(SSlider).Value_Lambda(Value).MinValue(float(Min)).MaxValue(float(Max)).StepSize(1.f)
+                        .SliderHandleColor(ColAccent).OnValueChanged_Lambda(Set)
+                        .OnMouseCaptureEnd_Lambda(Save).OnControllerCaptureEnd_Lambda(Save) ] ]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f,0.f,0.f,0.f)
+                [ SNew(SBox).WidthOverride(56.f).HAlign(HAlign_Right)
+                    [ SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColTextMain)
+                        .Text_Lambda([Value]{ return FText::FromString(FString::Printf(TEXT("%d"),FMath::RoundToInt(Value()))); }) ] ]);
+    };
+    auto Color=[this,Apply,Save](const TCHAR* Label, FLinearColor L::*Field, float Max, float Step, int32 Decimals)
+    {
+        auto Row=SNew(SHorizontalBox);
+        const TCHAR* ChannelNames[3]={TEXT("R"),TEXT("G"),TEXT("B")};
+        for(int32 C=0;C<3;++C)
+        {
+            auto Get=[Field,C]{ const FLinearColor Col=GetDefault<UApexPreferences>()->Lighting.*Field;
+                return C==0?Col.R:C==1?Col.G:Col.B; };
+            auto Set=[Apply,Field,Max,C](float V){ FLinearColor& Col=GetMutableDefault<UApexPreferences>()->Lighting.*Field;
+                float* Parts[3]={&Col.R,&Col.G,&Col.B}; *Parts[C]=FMath::Clamp(V,0.f,Max); Apply(); };
+            Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(C==0?0.f:5.f,0.f,0.f,0.f)
+                [ SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                        [ SNew(STextBlock).Font(FontBold(9)).ColorAndOpacity(ColTextSub).Text(FText::FromString(ChannelNames[C])) ]
+                    + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(2.f,0.f,0.f,0.f)
+                        [ SNew(SBox).WidthOverride(52.f)
+                            [ SNew(SSlider).Value_Lambda(Get).MinValue(0.f).MaxValue(Max).StepSize(Step)
+                                .SliderHandleColor(ColAccent).OnValueChanged_Lambda(Set)
+                                .OnMouseCaptureEnd_Lambda(Save).OnControllerCaptureEnd_Lambda(Save) ] ]
+                    + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(2.f,0.f,0.f,0.f)
+                        [ SNew(SBox).WidthOverride(34.f).HAlign(HAlign_Right)
+                            [ SNew(STextBlock).Font(FontBold(9)).ColorAndOpacity(ColTextMain)
+                                .Text_Lambda([Get,Decimals]{ return FText::FromString(FString::Printf(TEXT("%.*f"),Decimals,Get())); }) ] ] ];
+        }
+        return MakeSettingRow(Label, Row);
+    };
+    auto Bool=[this,Apply,Save](const TCHAR* Label, bool L::*Field)
+    {
+        auto IsOn=[Field]{ return GetDefault<UApexPreferences>()->Lighting.*Field; };
+        auto Change=[Apply,Save,Field](bool bOn){
+            GetMutableDefault<UApexPreferences>()->Lighting.*Field=bOn; Apply(); Save(); };
+        return MakeSettingRow(Label, SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth()[MakeTogglePill(TEXT("关"),[IsOn]{ return !IsOn(); },[Change]{ Change(false); })]
+            + SHorizontalBox::Slot().AutoWidth().Padding(6.f,0.f,0.f,0.f)[MakeTogglePill(TEXT("开"),IsOn,[Change]{ Change(true); })]);
+    };
+    auto Choice=[this,Apply,Save](const TArray<FString>& Names, int32 L::*Field)
+    {
+        auto Row=SNew(SHorizontalBox);
+        for(int32 Index=0;Index<Names.Num();++Index)
+            Row->AddSlot().AutoWidth().Padding(Index==0?0.f:5.f,0.f,0.f,0.f)
+                [ MakeTogglePill(Names[Index],[Field,Index]{ return GetDefault<UApexPreferences>()->Lighting.*Field==Index; },
+                    [Apply,Save,Field,Index]{ GetMutableDefault<UApexPreferences>()->Lighting.*Field=Index; Apply(); Save(); }) ];
+        return Row;
+    };
+    auto Hint=[this](const TCHAR* Text)
+    {
+        return SNew(STextBlock).Font(FontRegular(10)).ColorAndOpacity(ColTextSub).AutoWrapText(true).Text(FText::FromString(Text));
+    };
+
+    auto SubTabs=SNew(SHorizontalBox);
+    const TCHAR* SubLabels[]={TEXT("天空"),TEXT("大气"),TEXT("云"),TEXT("雾"),TEXT("后期"),TEXT("水面"),TEXT("渲染")};
+    for(int32 I=0;I<UE_ARRAY_COUNT(SubLabels);++I)
+        SubTabs->AddSlot().AutoWidth().Padding(0.f,0.f,5.f,0.f)
+            [ MakeTogglePill(SubLabels[I],[this,I]{ return LightingSubPage==I; },[this,I]{ LightingSubPage=I; }) ];
+    auto Body=SNew(SVerticalBox);
+    auto SubPage=[this,&Body](int32 Index)
+    {
+        auto Rows=SNew(SVerticalBox);
+        Body->AddSlot().AutoHeight()
+            [ SNew(SBox).Visibility_Lambda([this,Index]{
+                return LightingSubPage==Index?EVisibility::Visible:EVisibility::Collapsed; })[Rows] ];
+        return Rows;
+    };
+
+    // 0 - sky, sun and sky light
+    {
+        auto P=SubPage(0);
+        P->AddSlot().AutoHeight()[Bool(TEXT("手动时间"),&L::bManualTime)];
+        P->AddSlot().AutoHeight()[MakeSettingRow(TEXT("时间"), SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                [ SNew(SBox).WidthOverride(216.f)
+                    [ SNew(SSlider).Value_Lambda([]{ return GetDefault<UApexPreferences>()->Lighting.TimeOfDay; })
+                        .MinValue(0.f).MaxValue(24.f).StepSize(0.25f).SliderHandleColor(ColAccent)
+                        .OnValueChanged_Lambda([Apply](float V){ GetMutableDefault<UApexPreferences>()->Lighting.TimeOfDay=FMath::Clamp(V,0.f,24.f); Apply(); })
+                        .OnMouseCaptureEnd_Lambda(Save).OnControllerCaptureEnd_Lambda(Save) ] ]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f,0.f,0.f,0.f)
+                [ SNew(SBox).WidthOverride(56.f).HAlign(HAlign_Right)
+                    [ SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColTextMain)
+                        .Text_Lambda([]{ const int32 M=FMath::RoundToInt(GetDefault<UApexPreferences>()->Lighting.TimeOfDay*60.f); return FText::FromString(FString::Printf(TEXT("%02d:%02d"),(M/60)%24,M%60)); }) ] ])];
+        P->AddSlot().AutoHeight()[SNew(SBox).Padding(0.f,2.f,0.f,4.f)[Hint(TEXT("手动拖动，不会自动流逝；仅“物理天空 + 体积云”模式生效。"))]];
+        P->AddSlot().AutoHeight()[Bool(TEXT("体积云层"),&L::bVolumetricClouds)];
+        P->AddSlot().AutoHeight()[Float(TEXT("太阳强度"),&L::SunIntensityScale,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Color(TEXT("太阳色偏"),&L::SunTint,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("太阳方位偏移"),&L::SunAzimuthOffset,-180.f,180.f,1.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("太阳高度偏移"),&L::SunElevationOffset,-45.f,45.f,.5f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("太阳视直径"),&L::SunSourceAngle,.1f,5.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("天光强度"),&L::SkyLightIntensityScale,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Color(TEXT("天光染色"),&L::SkyLightTint,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Bool(TEXT("天光实时捕获"),&L::bSkyLightRealTimeCapture)];
+        P->AddSlot().AutoHeight()[Float(TEXT("接触阴影长度 cm"),&L::ContactShadowLength,0.f,100.f,1.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("接触阴影强度"),&L::ContactShadowIntensity,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[SNew(SBox).Padding(0.f,6.f,0.f,0.f)[Hint(TEXT("天空模式在“渲染”页切换：物理天空 + 体积云（默认），或保底方案物理天空 + HDRI 天球。"))]];
+    }
+    // 1 - atmosphere
+    {
+        auto P=SubPage(1);
+        P->AddSlot().AutoHeight()[Float(TEXT("瑞利散射强度"),&L::RayleighScatteringScale,0.f,.2f,.001f,3)];
+        P->AddSlot().AutoHeight()[Float(TEXT("瑞利标高衰减"),&L::RayleighExponentialDistribution,1.f,20.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("米氏散射强度"),&L::MieScatteringScale,0.f,.02f,.0001f,4)];
+        P->AddSlot().AutoHeight()[Float(TEXT("米氏吸收强度"),&L::MieAbsorptionScale,0.f,.01f,.0001f,4)];
+        P->AddSlot().AutoHeight()[Float(TEXT("米氏各向异性"),&L::MieAnisotropy,-.5f,.99f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("米氏标高衰减"),&L::MieExponentialDistribution,.5f,10.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("其他吸收强度"),&L::OtherAbsorptionScale,0.f,.01f,.0001f,4)];
+        P->AddSlot().AutoHeight()[Float(TEXT("多重散射倍率"),&L::MultiScatteringFactor,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Color(TEXT("天空亮度因子"),&L::SkyLuminanceTint,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("空气透视距离"),&L::AerialPerspectiveViewDistanceScale,0.f,5.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("高度雾贡献"),&L::HeightFogContribution,0.f,4.f,.01f,2)];
+    }
+    // 2 - volumetric clouds
+    {
+        auto P=SubPage(2);
+        P->AddSlot().AutoHeight()[Float(TEXT("云量覆盖"),&L::CloudCoverage,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云密度"),&L::CloudDensity,0.f,.05f,.0005f,4)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云层底部高度 km"),&L::CloudLayerBottomAltitude,1.f,15.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云层厚度 km"),&L::CloudLayerHeight,1.f,30.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("风向角 度"),&L::CloudWindDirection,0.f,360.f,1.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("风速"),&L::CloudWindSpeed,0.f,5.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云细节强度"),&L::CloudDetailStrength,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("多次散射贡献"),&L::CloudScatterContribution,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云相位混合"),&L::CloudPhaseBlend,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Color(TEXT("云反照率颜色"),&L::CloudAlbedo,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云影强度"),&L::CloudShadowStrength,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("云采样倍率"),&L::CloudSampleScale,.2f,3.f,.01f,2)];
+    }
+    // 3 - fog
+    {
+        auto P=SubPage(3);
+        P->AddSlot().AutoHeight()[Bool(TEXT("体积雾"),&L::bVolumetricFog)];
+        P->AddSlot().AutoHeight()[Float(TEXT("雾密度倍率"),&L::FogDensityScale,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("雾高度衰减倍率"),&L::FogHeightFalloffScale,.05f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("雾起始距离倍率"),&L::FogStartDistanceScale,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("雾最大不透明度"),&L::FogMaxOpacity,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Color(TEXT("雾内散射染色"),&L::FogInscatteringTint,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("方向散射指数"),&L::DirectionalInscatteringExponent,1.f,32.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("方向散射起始距离"),&L::DirectionalInscatteringStartDistance,0.f,20000.f,50.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("体积雾散射分布"),&L::VolumetricFogScatteringDistribution,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("体积雾消光倍率"),&L::VolumetricFogExtinctionScale,0.f,5.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("体积雾距离"),&L::VolumetricFogDistance,1000.f,40000.f,50.f,0)];
+    }
+    // 4 - post process
+    {
+        auto P=SubPage(4);
+        P->AddSlot().AutoHeight()[Float(TEXT("曝光补偿"),&L::ExposureBias,-4.f,4.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("白平衡色温偏移"),&L::WhiteTempOffset,-3000.f,3000.f,10.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("白平衡色调偏移"),&L::WhiteTintOffset,-.5f,.5f,.005f,3)];
+        P->AddSlot().AutoHeight()[Float(TEXT("泛光强度倍率"),&L::BloomIntensityScale,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("泛光阈值"),&L::BloomThreshold,-1.f,5.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("饱和度倍率"),&L::SaturationScale,0.f,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("暗角强度"),&L::VignetteIntensity,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("环境光遮蔽强度"),&L::AmbientOcclusionIntensity,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("环境光遮蔽半径"),&L::AmbientOcclusionRadius,1.f,300.f,1.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("锐化"),&L::Sharpness,0.f,1.f,.01f,2)];
+    }
+    // 5 - water
+    {
+        auto P=SubPage(5);
+        P->AddSlot().AutoHeight()[Color(TEXT("水体颜色"),&L::WaterColor,.5f,.002f,3)];
+        P->AddSlot().AutoHeight()[Float(TEXT("水体不透明度"),&L::WaterOpacity,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("浅水过渡距离 cm"),&L::DepthFadeDistance,1.f,1000.f,1.f,0)];
+        P->AddSlot().AutoHeight()[Float(TEXT("水面粗糙度"),&L::WaterRoughness,0.f,.5f,.005f,3)];
+        P->AddSlot().AutoHeight()[Float(TEXT("水面高光"),&L::WaterSpecular,0.f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("折射率 IOR"),&L::WaterIOR,1.f,2.f,.001f,3)];
+        P->AddSlot().AutoHeight()[Float(TEXT("折射强度"),&L::RefractionStrength,0.f,2.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("菲涅尔指数"),&L::WaterFresnelPower,.5f,10.f,.1f,1)];
+        P->AddSlot().AutoHeight()[Float(TEXT("波浪强度"),&L::WaveStrength,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("波浪尺度"),&L::WaveScale,.1f,4.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("波浪速度"),&L::WaveSpeed,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("细波强度"),&L::RippleStrength,0.f,3.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("细波尺度"),&L::RippleScale,.1f,4.f,.01f,2)];
+    }
+    // 6 - rendering backends and shadows
+    {
+        auto P=SubPage(6);
+        P->AddSlot().AutoHeight()[MakeSettingRow(TEXT("天空模式"), Choice({TEXT("物理天空 + 体积云"),TEXT("物理天空 + HDRI 保底")},&L::SkyMode))];
+        P->AddSlot().AutoHeight()[MakeSettingRow(TEXT("全局光照"), Choice({TEXT("关闭"),TEXT("SSGI (SM5)"),TEXT("Lumen")},&L::GiMethod))];
+        P->AddSlot().AutoHeight()[Int(TEXT("SSGI 质量 1-4"),&L::GiQuality,1,4)];
+        P->AddSlot().AutoHeight()[MakeSettingRow(TEXT("反射"), Choice({TEXT("SSR 屏幕空间"),TEXT("Lumen 光追"),TEXT("关闭")},&L::ReflectionMethod))];
+        P->AddSlot().AutoHeight()[Float(TEXT("SSR 强度"),&L::SsrIntensity,0.f,100.f,.5f,0)];
+        P->AddSlot().AutoHeight()[Int(TEXT("SSR 质量 1-4"),&L::SsrQuality,1,4)];
+        P->AddSlot().AutoHeight()[Float(TEXT("SSR 最大粗糙度"),&L::SsrMaxRoughness,.01f,1.f,.01f,2)];
+        P->AddSlot().AutoHeight()[Float(TEXT("阴影距离"),&L::ShadowDistance,1000.f,40000.f,100.f,0)];
+        P->AddSlot().AutoHeight()[Int(TEXT("阴影级联数"),&L::ShadowCascades,1,4)];
+        P->AddSlot().AutoHeight()[SNew(SBox).Padding(0.f,6.f,.0f,0.f)[Hint(TEXT("SSGI 与 SSR 需要 SM5 且非前向渲染；Lumen 需要 SM6 或 Vulkan/Metal SM5，不支持时自动回退。"))]];
+    }
+
+    return SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight()[SubTabs]
+        + SVerticalBox::Slot().AutoHeight().Padding(0.f,8.f,0.f,0.f)
+            [ SNew(SBox).MaxDesiredHeight(300.f)[ SNew(SScrollBox) + SScrollBox::Slot()[Body] ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0.f,8.f,0.f,0.f)
+            [ SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+                    [ Hint(TEXT("改动实时生效并自动保存。")) ]
+                + SHorizontalBox::Slot().AutoWidth()
+                    [ SNew(SButton).ButtonStyle(SwatchButtonStyle.Get()).ContentPadding(FMargin(0.f))
+                        .OnClicked_Lambda([this]{
+                            if(AApexPlayerController* PC=Controller.Get()) PC->ResetLightingDefaults();
+                            return FReply::Handled(); })
+                        [ SNew(SBorder).Padding(FMargin(13.f,8.f)).BorderImage(&PillButtonStyle->Normal)
+                            [ SNew(STextBlock).Font(FontBold(10)).ColorAndOpacity(ColTextMain).Text(FText::FromString(TEXT("恢复全部光照默认"))) ] ] ] ];
 }

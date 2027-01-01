@@ -120,6 +120,12 @@ public:
     void SetRayTracingMode(int32 Mode);
     bool CanRayTrace() const;
     bool CanTraceSunShadows() const;
+    /** Re-reads UApexPreferences::Lighting and pushes every lighting / water / atmosphere setting to the world (no disk write). */
+    void ApplyLightingSettings();
+    /** Persists the current Lighting struct to GameUserSettings.ini. */
+    void SaveLightingSettings();
+    /** Resets every Lighting field to its default, re-applies and saves. */
+    void ResetLightingDefaults();
     void ApplyKeyBindings();
     void ApplyMasterVolume();
     void ToggleMute();

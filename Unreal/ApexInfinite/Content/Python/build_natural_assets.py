@@ -613,6 +613,9 @@ def make_rock():
 
 
 def make_water():
+    # The lighting pack ships an authored translucent water graph. Keep it on reimport.
+    if editor.does_asset_exist("/Game/World/Materials/M_ApexWater"):
+        return
     mat = fresh_material("M_ApexWater", "/Game/World/Materials")
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("two_sided", True)

@@ -23,6 +23,8 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 
 按 **C** 切进座舱，实体仪表显示速度、转速、挡位和换挡灯，挡风玻璃右侧显示半透明路线、弯向和距离。车外视角左上角显示小地图和总里程，右下角显示转速与车速表。按 **F** 开启巡航后，点击仪表上的 **AI** 按钮可在绿色巡航与橙色高速漂移之间切换。
 
+在车库或暂停菜单打开 **设置 → 光照 → 天空**，拖动时间滑块就能改变阳光方向。物理天空默认停在中午，关闭「手动时间」后使用路段和季节的光照。
+
 [完整操作与光追设置](Unreal/ApexInfinite/README.md) · [四区指南与素材出处](docs/four-regions.md)
 
 ## English
@@ -37,6 +39,8 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 **Looking for the snow peaks?** Choose **雪路** (Snow Pass) to start facing the mountains at km 2.85. Press **Esc** during a drive to jump to another region in the same car.
 
 Press **C** for the cockpit view. The physical instruments show speed, RPM, gear and shift lights, while the windshield projects the upcoming route and turn cue. Press **F** to cruise, then click the **AI** badge on the gauge or cockpit cluster to toggle high-speed drifting.
+
+Open **设置 → 光照 → 天空** (Settings → Lighting → Sky) in the garage or pause menu. Drag the time slider to move the sun. Physical sky starts at noon. Turn off **手动时间** (Manual time) to follow the region and season.
 
 [Controls and ray tracing settings](Unreal/ApexInfinite/README.md) · [Route guide and asset sources](docs/four-regions.md) (both in Chinese)
 
