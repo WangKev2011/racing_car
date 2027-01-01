@@ -67,7 +67,6 @@ public:
     static double DisplayStationCm(double StationCm);
     static double RegionEntryCm(int32 Region);
     bool IsSmartDriveEnabled() const;
-    bool IsScenicView() const { return bScenicView; }
     AApexCar* GetActiveCar() const;
 
     const TArray<FApexCarInfo>& GetCatalog() const { return Catalog; }
@@ -113,11 +112,6 @@ public:
     bool IsVehiclePreview() const { return bVehiclePreview; }
     void SetCameraView(int32 CameraIndex);
     void SelectRegion(int32 Region);
-    bool HasFavorite() const;
-    bool IsAtFavorite() const;
-    void SaveFavorite();
-    void ClearFavorite();
-    void VisitFavorite();
     void SetSmartDrive(bool bEnabled);
     void SetQualityLevel(int32 Level);
     void SetSunShadows(bool bEnable);
@@ -126,6 +120,12 @@ public:
     void SetRayTracingMode(int32 Mode);
     bool CanRayTrace() const;
     bool CanTraceSunShadows() const;
+    /** Re-reads UApexPreferences::Lighting and pushes every lighting / water / atmosphere setting to the world (no disk write). */
+    void ApplyLightingSettings();
+    /** Persists the current Lighting struct to GameUserSettings.ini. */
+    void SaveLightingSettings();
+    /** Resets every Lighting field to its default, re-applies and saves. */
+    void ResetLightingDefaults();
     void ApplyKeyBindings();
     void ApplyMasterVolume();
     void ToggleMute();
@@ -133,7 +133,6 @@ public:
     void QuitGame();
 
 private:
-    void SelectStation(double StationCm);
     FDynamicForceFeedbackHandle DriftRumble=0;
     void UpdateDriftRumble(float Strength);
     void BuildCatalog();
@@ -166,7 +165,6 @@ private:
     void UpdateShowcaseCamera(float DeltaTime, bool bSnap);
     void ApplyUIInputMode();
     void ApplyDrivingInputMode();
-    void ToggleScenicView();
 
     TArray<FApexCarInfo> Catalog;
     EApexPlayState PlayState = EApexPlayState::Garage;
@@ -175,8 +173,6 @@ private:
     int32 QualityLevel = 2;
     bool bCustomQuality = false;
     bool bMuted = false;
-    bool bScenicView = false;
-    bool bScenicWasAssisted = false;
     bool bGarageInitialized = false;
     double ShowcaseTime = 0.0;
     double ShowcaseYaw = 34., ShowcaseHeight = 148., ShowcaseBlend = 0.;

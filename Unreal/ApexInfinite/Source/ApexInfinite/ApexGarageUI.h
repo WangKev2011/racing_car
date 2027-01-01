@@ -40,7 +40,6 @@ private:
     TSharedRef<SWidget> BuildGarageLayer();
     TSharedRef<SWidget> BuildCarSelector();
     TSharedRef<SWidget> BuildRegionSelector(bool bPauseRail);
-    TSharedRef<SWidget> BuildFavoriteRow(bool bPauseRail);
     TSharedRef<SWidget> BuildPaintSwatches();
     TSharedRef<SWidget> BuildHoverKeyGuide();
     TSharedRef<SWidget> BuildPauseLayer();
@@ -58,6 +57,8 @@ private:
     TSharedRef<SWidget> BuildAudioSliders();
     TSharedRef<SWidget> BuildBindingRows();
     int32 SettingsPage=0;
+    TSharedRef<SWidget> BuildLightingPage();
+    int32 LightingSubPage=0;
     FName ListeningFor=NAME_None;
     FString BindingMessage;
     TSharedRef<SWidget> MakeModal(EApexMenuModal Modal, float Width, const TCHAR* Title,

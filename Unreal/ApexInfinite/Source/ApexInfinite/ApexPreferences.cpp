@@ -15,11 +15,25 @@ void UApexPreferences::PostInitProperties()
 void UApexPreferences::LoadRayTracingPreference(const FConfigFile& Config)
 {
     const FString Section=GetClass()->GetPathName();
-    bRayReflections=true;
+    // The lighting struct is authoritative once saved. Translate only older profiles.
+    Lighting = FApexLightingPreferences();
+    FString StoredLighting;
+    if (Config.GetString(*Section, TEXT("Lighting"), StoredLighting))
+    {
+        FApexLightingPreferences::StaticStruct()->ImportText(*StoredLighting, &Lighting, this, PPF_None, nullptr, TEXT("Lighting"));
+        bRayReflections = Lighting.ReflectionMethod == 1;
+        bRayLighting = Lighting.GiMethod == 2;
+        return;
+    }
+    bRayReflections=false;
     const bool bHasReflections=Config.GetBool(*Section,TEXT("bRayReflections"),bRayReflections);
-    // Only new profiles default to GI. Never infer GI from a legacy opt-in to reflections.
-    if(!Config.GetBool(*Section,TEXT("bRayLighting"),bRayLighting))
-        bRayLighting=!bHasReflections;
+    bRayLighting=false;
+    const bool bHasLighting=Config.GetBool(*Section,TEXT("bRayLighting"),bRayLighting);
+    if (bHasReflections || bHasLighting)
+    {
+        Lighting.ReflectionMethod = bRayReflections ? 1 : 0;
+        Lighting.GiMethod = bRayReflections && bRayLighting ? 2 : 0;
+    }
 }
 
 TConstArrayView<FApexBinding> UApexPreferences::Bindings()
@@ -30,7 +44,6 @@ TConstArrayView<FApexBinding> UApexPreferences::Bindings()
         {"Handbrake",TEXT("手刹"),EKeys::SpaceBar,true},{"Boost",TEXT("高速油门"),EKeys::LeftShift,true},
         {"Camera",TEXT("切换视角"),EKeys::C,false},{"NextCar",TEXT("切换车型"),EKeys::Tab,false},
         {"AutoDrive",TEXT("智能驾驶"),EKeys::F,false},{"ResetCar",TEXT("复位车辆"),EKeys::R,false},
-        {"PilotMode",TEXT("切换智驾模式"),EKeys::G,false},{"ScenicView",TEXT("隐藏 / 显示界面"),EKeys::H,false},
         {"ToggleMute",TEXT("静音"),EKeys::M,false},{"PauseMenu",TEXT("暂停 / 继续"),EKeys::Escape,false}};
     return MakeArrayView(Keys);
 }
@@ -42,9 +55,6 @@ FKey UApexPreferences::KeyFor(FName Name) const
     {
         if(Binding.Name!=Name) continue;
         if(const FKey* Key=KeyOverrides.Find(Name); Key && Key->IsValid()) return *Key;
-        // A previous profile may already use a newly introduced default key.
-        for(const auto& Other : Bindings())
-            if(const FKey* Key=KeyOverrides.Find(Other.Name); Key && *Key==Binding.DefaultKey) return EKeys::Invalid;
         return Binding.DefaultKey;
     }
     return EKeys::Invalid;
@@ -53,7 +63,6 @@ FKey UApexPreferences::KeyFor(FName Name) const
 FString UApexPreferences::KeyLabel(FName Name) const
 {
     const auto Key=KeyFor(Name);
-    if(!Key.IsValid()) return TEXT("未绑定");
     if(Key==EKeys::Escape) return TEXT("Esc");
     if(Key==EKeys::SpaceBar) return TEXT("Space");
     if(Key==EKeys::LeftShift) return TEXT("L Shift");
@@ -62,8 +71,7 @@ FString UApexPreferences::KeyLabel(FName Name) const
 
 bool UApexPreferences::AssignKey(FName Name,FKey Key,FString& Error)
 {
-    if(!Bindings().ContainsByPredicate([Name](const FApexBinding& B){return B.Name==Name;}) ||
-        !Key.IsValid() || Key.IsGamepadKey() || Key.IsMouseButton() ||
+    if(!KeyFor(Name).IsValid() || !Key.IsValid() || Key.IsGamepadKey() || Key.IsMouseButton() ||
         Key.IsAnalog() || Key==EKeys::Enter || Key==EKeys::Tilde || Key==EKeys::F11 ||
         (Key==EKeys::Escape && Name!=TEXT("PauseMenu")))
     {
@@ -103,7 +111,6 @@ void UApexPreferences::ApplyKeys(UPlayerInput* Input) const
     for(const auto& Binding : Bindings())
     {
         const FKey Desired=KeyFor(Binding.Name);
-        if(!Desired.IsValid()) continue;
         if(Binding.bAxis) Input->AddAxisMapping(FInputAxisKeyMapping(Binding.Name,Desired,1.f));
         else Input->AddActionMapping(FInputActionKeyMapping(Binding.Name,Desired));
     }

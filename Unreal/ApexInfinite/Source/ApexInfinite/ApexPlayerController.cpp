@@ -2,6 +2,7 @@
 #include "ApexRegions.h"
 #include "ApexPreferences.h"
 #include "ApexRoad.h"
+#include "ApexLightingDemo.h"
 #include "EngineUtils.h"
 #include "ApexCar.h"
 #include "ApexGarageUI.h"
@@ -176,7 +177,6 @@ void AApexPlayerController::SetupInputComponent()
 
     FInputActionBinding& PauseBinding = InputComponent->BindAction(TEXT("PauseMenu"), IE_Pressed, this, &AApexPlayerController::HandlePauseOrBack);
     PauseBinding.bExecuteWhenPaused = true;
-    InputComponent->BindAction(TEXT("ScenicView"), IE_Pressed, this, &AApexPlayerController::ToggleScenicView);
 
     FInputActionBinding& MuteBinding = InputComponent->BindAction(TEXT("ToggleMute"), IE_Pressed, this, &AApexPlayerController::ToggleMute);
     MuteBinding.bExecuteWhenPaused = true;
@@ -203,12 +203,14 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
         {
             // AutoDrive is bound on the pawn. Only switch capture when its state
             // changes, so clicks and camera keys keep reaching the viewport.
-            // Show the controls again whenever the driver hands over or takes back control.
-            if (bScenicView && bScenicWasAssisted != Car->IsAssisted()) bScenicView = false;
-            if (bShowMouseCursor != (Car->IsAssisted() && !bScenicView)) ApplyDrivingInputMode();
+            if (bShowMouseCursor != Car->IsAssisted()) ApplyDrivingInputMode();
             UpdateDriftRumble(.40f * Car->DriftFeedback());
         }
     }
+
+#if WITH_DEV_AUTOMATION_TESTS
+    if (bGarageInitialized) TickLightingDemo(*this);
+#endif
 }
 
 void AApexPlayerController::UpdateDriftRumble(float Strength)
@@ -325,7 +327,6 @@ void AApexPlayerController::EnterGarage(bool bBlendCamera)
     UpdateDriftRumble(0.f);
     ActiveModal = EApexMenuModal::None;
     PlayState = EApexPlayState::Garage;
-    bScenicView = false;
     ResetShowcase();
     SetPause(false);
 
@@ -498,53 +499,12 @@ double AApexPlayerController::RegionEntryCm(int32 Region)
 
 void AApexPlayerController::SelectRegion(int32 Region)
 {
-    if (Region >= 0 && Region < ApexRegions::Count) SelectStation(RegionEntryCm(Region));
-}
-
-bool AApexPlayerController::HasFavorite() const
-{
-    const double Station = GetDefault<UApexPreferences>()->FavoriteStationCm;
-    return Station >= 0. && Station < ApexPath::CycleLengthCm;
-}
-
-bool AApexPlayerController::IsAtFavorite() const
-{
-    const AApexCar* Car = GetActiveCar();
-    if (!Car || !HasFavorite()) return false;
-    const double Delta = FMath::Abs(ApexPath::NormalizeStation(Car->RoadStation()) - GetDefault<UApexPreferences>()->FavoriteStationCm);
-    return FMath::Min(Delta, ApexPath::CycleLengthCm - Delta) < 1.;
-}
-
-void AApexPlayerController::SaveFavorite()
-{
-    const AApexCar* Car = GetActiveCar();
-    if (!Car || PlayState != EApexPlayState::Paused || ActiveModal != EApexMenuModal::None) return;
-    auto* Prefs = GetMutableDefault<UApexPreferences>();
-    Prefs->FavoriteStationCm = ApexPath::NormalizeStation(Car->RoadStation());
-    Prefs->SaveConfig();
-}
-
-void AApexPlayerController::ClearFavorite()
-{
-    if (ActiveModal != EApexMenuModal::None || PlayState == EApexPlayState::Driving) return;
-    auto* Prefs = GetMutableDefault<UApexPreferences>();
-    Prefs->FavoriteStationCm = -1.;
-    Prefs->SaveConfig();
-}
-
-void AApexPlayerController::VisitFavorite()
-{
-    if (HasFavorite()) SelectStation(GetDefault<UApexPreferences>()->FavoriteStationCm);
-}
-
-void AApexPlayerController::SelectStation(double StationCm)
-{
-    if (ActiveModal != EApexMenuModal::None ||
+    if (Region < 0 || Region >= ApexRegions::Count || ActiveModal != EApexMenuModal::None ||
         (PlayState != EApexPlayState::Garage && PlayState != EApexPlayState::Paused)) return;
     AApexCar* Car = GetActiveCar();
     if (!Car) return;
 
-    Car->ResetAtStation(StationCm);
+    Car->ResetAtStation(RegionEntryCm(Region));
     // Do not reproject the old landscape across a multi-kilometre teleport.
     if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
     if (PlayState == EApexPlayState::Paused) ResumeDriving();
@@ -584,41 +544,61 @@ void AApexPlayerController::ApplyLightingQuality()
 {
     auto* Car=GetActiveCar();
     const auto* Prefs=GetDefault<UApexPreferences>();
-    const int32 Mode=GetRayTracingMode();
-    const bool bTrace=Mode>0, bGlobal=Mode==2;
+    const FApexLightingPreferences& L=Prefs->Lighting;
     const bool bEpic=QualityLevel==3;
-    const bool bRaySun=bGlobal && CanTraceSunShadows();
-    // Scalability presets can veto a camera's explicit Lumen request. Never toggle the
-    // project hardware backend here (doing so recreates every component's render state).
+    // Scalability presets can veto a camera's explicit request. Never toggle the project
+    // hardware backend here (doing so recreates every component's render state).
     auto Set=[](const TCHAR* Name, int32 Value)
     {
         if(auto* Var=IConsoleManager::Get().FindConsoleVariable(Name); Var && Var->GetInt()!=Value)
             Var->Set(Value,ECVF_SetByGameOverride);
     };
-    Set(TEXT("r.Lumen.Reflections.Allow"), bTrace);
-    Set(TEXT("r.Lumen.DiffuseIndirect.Allow"), bGlobal);
-    Set(TEXT("r.Lumen.HardwareRayTracing.HitLighting.Allowed"), bTrace);
+    const bool bLumenSupported=DoesPlatformSupportLumenGI(GMaxRHIShaderPlatform);
+    const bool bHardwareRT=IsRayTracingEnabled() && bLumenSupported && CanUseRayTracingShaders(GMaxRHIShaderPlatform);
+    // Effective global illumination: 0 off, 1 screen space GI (SM5 friendly), 2 Lumen.
+    int32 Gi=FMath::Clamp(int32(L.GiMethod),0,2);
+    if(Gi==2 && !bLumenSupported) Gi=1;
+    if(Gi==1 && (IsForwardShadingEnabled(GMaxRHIShaderPlatform) || !IsFeatureLevelSupported(GMaxRHIShaderPlatform,ERHIFeatureLevel::SM5))) Gi=0;
+    // Effective reflections: 0 screen space (SSR), 1 Lumen, 2 off.
+    int32 Refl=FMath::Clamp(int32(L.ReflectionMethod),0,2);
+    if(Refl==1 && !bLumenSupported) Refl=0;
+    const bool bLumenGi=Gi==2, bSsgi=Gi==1;
+    const bool bLumenRefl=Refl==1, bSsr=Refl==0;
+    const bool bRaySun=bLumenGi && CanTraceSunShadows() && Prefs->bSunShadows;
+    Set(TEXT("r.SSR.Quality"), bSsr ? FMath::Clamp(int32(L.SsrQuality),1,4) : 0);
+    Set(TEXT("r.SSGI.Quality"), bSsgi ? FMath::Clamp(int32(L.GiQuality),1,4) : 0);
+    Set(TEXT("r.Lumen.Reflections.Allow"), bLumenRefl);
+    Set(TEXT("r.Lumen.DiffuseIndirect.Allow"), bLumenGi);
+    Set(TEXT("r.Lumen.HardwareRayTracing.HitLighting.Allowed"), bLumenRefl && bHardwareRT);
     // At 16 samples the spring HDR sun bleeds into neighbouring probe directions
     // and washes out the asphalt. Keep the finer angular resolution for full GI.
-    Set(TEXT("r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution"), bGlobal || bEpic ? 32 : 16);
-    Set(TEXT("r.VolumetricFog"), QualityLevel>=2);
+    Set(TEXT("r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution"), bLumenGi || bEpic ? 32 : 16);
+    Set(TEXT("r.VolumetricFog"), L.bVolumetricFog ? 1 : 0);
     // VSM resolves the wheel and tree silhouettes that the broad cascades miss.
     // Avoid coarse pages for the non-Nanite foliage. Unsupported RHIs use the cascades.
     Set(TEXT("r.Shadow.Virtual.NonNanite.IncludeInCoarsePages"), 0);
     Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), bEpic ? -1 : 0);
     Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), bEpic ? -1 : 0);
     Set(TEXT("r.Shadow.Virtual.Enable"), QualityLevel>=2 && !bRaySun);
-    for(TActorIterator<AApexRoad> It(GetWorld());It;++It)
-        It->ConfigureLighting(QualityLevel,Prefs->bSunShadows,bRaySun);
+    int32 Roads=0;
+    if(UWorld* World=GetWorld())
+    {
+        for(TActorIterator<AApexRoad> It(World);It;++It,++Roads)
+        {
+            It->ConfigureLighting(QualityLevel,Prefs->bSunShadows,bRaySun);
+            It->RefreshLighting(true);
+        }
+    }
     for(auto* Camera : {Car ? Car->FindComponentByClass<UCameraComponent>() : nullptr,
                         ShowcaseCamera ? ShowcaseCamera->GetCameraComponent() : nullptr})
     {
         if(!Camera) continue;
         auto& Post=Camera->PostProcessSettings;
         Post.bOverride_ReflectionMethod=true;
-        Post.ReflectionMethod=bTrace ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+        Post.ReflectionMethod=bLumenRefl ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
         Post.bOverride_DynamicGlobalIlluminationMethod=true;
-        Post.DynamicGlobalIlluminationMethod=bGlobal ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
+        Post.DynamicGlobalIlluminationMethod=bLumenGi ? EDynamicGlobalIlluminationMethod::Lumen
+            : bSsgi ? EDynamicGlobalIlluminationMethod::ScreenSpace : EDynamicGlobalIlluminationMethod::None;
         // Road tiles are procedural meshes without Lumen surface cards. Shade reflection
         // hits at the actual intersection so a road seen in clear coat isn't a black void.
         Post.bOverride_LumenRayLightingMode=true;
@@ -640,14 +620,15 @@ void AApexPlayerController::ApplyLightingQuality()
         Post.bOverride_LumenDiffuseColorBoost=true;
         Post.LumenDiffuseColorBoost=1.32f;
         Post.bOverride_ScreenSpaceReflectionIntensity=true;
-        Post.ScreenSpaceReflectionIntensity=78.f;
+        Post.ScreenSpaceReflectionIntensity=bSsr ? FMath::Clamp(L.SsrIntensity,0.f,100.f) : 0.f;
         Post.bOverride_ScreenSpaceReflectionQuality=true;
-        Post.ScreenSpaceReflectionQuality=QualityLevel>=2 ? 70.f : 40.f;
+        Post.ScreenSpaceReflectionQuality=FMath::Clamp(L.SsrQuality,1,4)*25.f;
         Post.bOverride_ScreenSpaceReflectionMaxRoughness=true;
-        Post.ScreenSpaceReflectionMaxRoughness=.43f;
+        Post.ScreenSpaceReflectionMaxRoughness=FMath::Clamp(L.SsrMaxRoughness,0.01f,1.f);
     }
-    UE_LOG(LogTemp,Display,TEXT("ApexLighting: preset=%d mode=%d sun=%d raySun=%d cameras=%d"),
-        QualityLevel,Mode,Prefs->bSunShadows,bRaySun && Prefs->bSunShadows,int32(Car!=nullptr)+int32(ShowcaseCamera!=nullptr));
+    UE_LOG(LogTemp,Display,TEXT("ApexLighting: preset=%d gi=%d refl=%d ssgiQ=%d ssrQ=%d sun=%d raySun=%d roads=%d cameras=%d"),
+        QualityLevel,Gi,Refl,int32(L.GiQuality),int32(L.SsrQuality),Prefs->bSunShadows,int32(bRaySun),Roads,
+        int32(Car!=nullptr)+int32(ShowcaseCamera!=nullptr));
 }
 
 bool AApexPlayerController::CanRayTrace() const
@@ -665,9 +646,10 @@ bool AApexPlayerController::CanTraceSunShadows() const
 
 int32 AApexPlayerController::GetRayTracingMode() const
 {
-    const auto* Prefs=GetDefault<UApexPreferences>();
-    if(!CanRayTrace() || !Prefs->bRayReflections) return 0;
-    return Prefs->bRayLighting ? 2 : 1;
+    const auto& Lighting = GetDefault<UApexPreferences>()->Lighting;
+    if (!CanRayTrace()) return 0;
+    if (Lighting.ReflectionMethod == 1) return Lighting.GiMethod == 2 ? 2 : 1;
+    return Lighting.GiMethod == 2 ? INDEX_NONE : 0;
 }
 
 static void SaveLightingPreferences(UApexPreferences* Prefs)
@@ -678,6 +660,8 @@ static void SaveLightingPreferences(UApexPreferences* Prefs)
     if(!GConfig->GetInt(TEXT("/Script/Engine.GameUserSettings"),TEXT("Version"),Version,GGameUserSettingsIni))
         if (UGameUserSettings* Settings=GEngine ? GEngine->GetGameUserSettings() : nullptr)
             Settings->SaveSettings();
+    Prefs->bRayReflections = Prefs->Lighting.ReflectionMethod == 1;
+    Prefs->bRayLighting = Prefs->Lighting.GiMethod == 2;
     Prefs->SaveConfig();
 }
 
@@ -685,8 +669,8 @@ void AApexPlayerController::SetRayTracingMode(int32 Mode)
 {
     if(!CanRayTrace()) return;
     auto* Prefs=GetMutableDefault<UApexPreferences>();
-    Prefs->bRayReflections=Mode>0;
-    Prefs->bRayLighting=Mode>=2;
+    Prefs->Lighting.ReflectionMethod = Mode > 0 ? 1 : 0;
+    Prefs->Lighting.GiMethod = Mode >= 2 ? 2 : 0;
     ApplyLightingQuality();
     SaveLightingPreferences(Prefs);
 }
@@ -695,6 +679,24 @@ void AApexPlayerController::SetSunShadows(bool bEnable)
 {
     auto* Prefs=GetMutableDefault<UApexPreferences>();
     Prefs->bSunShadows=bEnable;
+    ApplyLightingQuality();
+    SaveLightingPreferences(Prefs);
+}
+
+void AApexPlayerController::ApplyLightingSettings()
+{
+    ApplyLightingQuality();
+}
+
+void AApexPlayerController::SaveLightingSettings()
+{
+    SaveLightingPreferences(GetMutableDefault<UApexPreferences>());
+}
+
+void AApexPlayerController::ResetLightingDefaults()
+{
+    auto* Prefs=GetMutableDefault<UApexPreferences>();
+    Prefs->ResetLightingDefaults();
     ApplyLightingQuality();
     SaveLightingPreferences(Prefs);
 }
@@ -810,17 +812,9 @@ void AApexPlayerController::ApplyUIInputMode()
     bEnableMouseOverEvents = true;
 }
 
-void AApexPlayerController::ToggleScenicView()
-{
-    if (PlayState != EApexPlayState::Driving) return;
-    bScenicView = !bScenicView;
-    bScenicWasAssisted = IsSmartDriveEnabled();
-    if (bScenicWasAssisted) ApplyDrivingInputMode();
-}
-
 void AApexPlayerController::ApplyDrivingInputMode()
 {
-    const bool bPilot = IsSmartDriveEnabled() && !bScenicView;
+    const bool bPilot = IsSmartDriveEnabled();
     if (bPilot)
     {
         FInputModeGameAndUI Mode;

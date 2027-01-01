@@ -17,13 +17,13 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 1. 下载并完整解压工程，安装 **Unreal Engine 5.9.0**。如果从 GitHub 下载源码，还需要 Visual Studio 2022 的「使用 C++ 的游戏开发」工作负载和 Windows SDK。
 2. 源码版请右键 [ApexInfinite.uproject](Unreal/ApexInfinite/ApexInfinite.uproject) 生成 Visual Studio 项目文件，编译 `ApexInfiniteEditor Win64 Development`。已有匹配的编辑器模块时可跳过这一步。
 3. 双击 `.uproject`，在默认的 **Entry** 关卡点击「播放」。道路和车辆会在游戏启动时生成。首次打开可能需要等待着色器编译。
-4. 在车库拖动鼠标环绕看车，按 **Tab** 换车。选好右上角的「出发地」，点「直接上路」或按 **Shift+Enter**。想先调车可按 **Enter** 打开「出发前调校」，调好后点「进入驾驶」。
+4. 在车库拖动鼠标环绕看车，点击车型卡片或用 **WASD / 方向键** 换车。选好右上角的「出发地」，点「开始驾驶」或按 **Enter** 打开出发前调校，确认后点「进入驾驶」。
 
 **想先看雪山？** 选「雪路」，车会停在 2.85 公里处，正对远处的山峰。驾驶中按 **Esc** 也能换路段，保留当前车型。
 
-**只想看风景？** 上路按 **F** 巡航，再按 **H** 隐藏界面，沿途按 **C** 换视角。再按 **H** 或接管车辆即可恢复显示。座舱里的实体仪表始终保留。
+按 **C** 切进座舱，实体仪表显示速度、转速、挡位和换挡灯，挡风玻璃右侧显示半透明路线、弯向和距离。车外视角左上角显示小地图和总里程，右下角显示转速与车速表。按 **F** 开启巡航后，点击仪表上的 **AI** 按钮可在绿色巡航与橙色高速漂移之间切换。
 
-按 **C** 切进座舱，仪表显示速度、转速、挡位和换挡灯。挡风玻璃同步显示车速、路线、弯型和距离。车外视角的弯道提示在屏幕上方中央。左上角小地图下方分别显示环线位置和实际行驶里程。急弯和发卡弯会按车速提前约 3 秒高亮，低速时至少提前 60 米。
+在车库或暂停菜单打开 **设置 → 光照 → 天空**，拖动时间滑块就能改变阳光方向。物理天空默认停在中午，关闭「手动时间」后使用路段和季节的光照。
 
 [完整操作与光追设置](Unreal/ApexInfinite/README.md) · [四区指南与素材出处](docs/four-regions.md)
 
@@ -34,13 +34,13 @@ Start beneath the cherry blossoms on Mount Akina, cross a snowy pass and the des
 1. Extract the entire project and install **Unreal Engine 5.9.0**. To build from GitHub, install Visual Studio 2022 with the **Game development with C++** workload and the Windows SDK.
 2. For a source build, right-click [ApexInfinite.uproject](Unreal/ApexInfinite/ApexInfinite.uproject), generate Visual Studio project files, and build `ApexInfiniteEditor Win64 Development`. Skip this step if your copy includes a matching editor module.
 3. Open the `.uproject` and click **Play** in the default **Entry** level. The road and cars appear when the game starts. Shader compilation can take a while on first launch.
-4. Drag in the garage to orbit the car and press **Tab** to switch cars. Choose a starting point under **出发地** in the upper right. Click **直接上路** (Drive now) or press **Shift+Enter**. To adjust handling first, press **Enter** for **出发前调校** (Pre-drive setup), then select **进入驾驶** (Drive).
+4. Drag in the garage to orbit the car and click a car tile or use **WASD / Arrow keys** to switch models. Choose a starting point under **出发地** in the upper right, then click **开始驾驶** (Start driving) or press **Enter** to open pre-drive setup and select **进入驾驶** (Drive).
 
 **Looking for the snow peaks?** Choose **雪路** (Snow Pass) to start facing the mountains at km 2.85. Press **Esc** during a drive to jump to another region in the same car.
 
-**Just here for the scenery?** Press **F** to cruise, **H** to hide the overlay and **C** to cycle cameras. Press **H** again or take over to bring the overlay back. The physical instruments remain visible in the cockpit.
+Press **C** for the cockpit view. The physical instruments show speed, RPM, gear and shift lights, while the windshield projects the upcoming route and turn cue. Press **F** to cruise, then click the **AI** badge on the gauge or cockpit cluster to toggle high-speed drifting.
 
-Press **C** for the cockpit view. The instruments show speed, RPM, gear and shift lights. The windshield shows speed, route, turn type and distance. Outside the car, turn cues appear at the top center. Under the minimap, the first reading is your position on the loop and the second is distance driven. The turn arrow highlights tight bends and hairpins about three seconds in advance, with at least 60 m of warning at low speeds.
+Open **设置 → 光照 → 天空** (Settings → Lighting → Sky) in the garage or pause menu. Drag the time slider to move the sun. Physical sky starts at noon. Turn off **手动时间** (Manual time) to follow the region and season.
 
 [Controls and ray tracing settings](Unreal/ApexInfinite/README.md) · [Route guide and asset sources](docs/four-regions.md) (both in Chinese)
 
@@ -52,31 +52,19 @@ Press **C** for the cockpit view. The instruments show speed, RPM, gear and shif
 | **A / D** | 左转 / 右转 | Steer left / right |
 | **Space** | 手刹 | Handbrake |
 | **Shift** | 高速加速 | Boost |
-| **F** | 按一次进入巡航，再按一次接管 | Press once to cruise, again to take over |
-| **G** / **AI** | 智驾中切换巡航和高速漂移 | Switch between cruise and high-speed drifting while assisted |
-| **H** | 隐藏或显示驾驶界面 | Hide or show the driving overlay |
+| **F** | 按一次进入巡航，再按一次或拉手刹接管 | Press once to cruise, again or pull handbrake to take over |
+| **点击 AI** | 智驾中切换绿色巡航和橙色高速漂移 | Click the AI badge to toggle cruise and high-speed drifting |
 | **C** | 切换视角 | Cycle cameras |
-| **Shift+Enter / Enter** | 车库直接上路 / 出发前调校 | Drive now / open pre-drive setup in the garage |
-| **Tab / Shift+Tab** | 车库下一辆 / 上一辆 | Next / previous car in the garage |
+| **Tab** | 驾驶中切换车型 | Switch cars while driving |
 | **R** | 回到路面 | Reset to the road |
-| **Esc** | 暂停、收藏位置、换路段或返回车库 | Pause, save a spot, change region or return to the garage |
+| **Esc** | 暂停、换路段或返回车库 | Pause, change region or return to the garage |
 | **M** | 静音或恢复声音 | Toggle sound |
 
-**手柄**　左摇杆转向，松杆后回正。右扳机给油，左扳机制动。下方、左方、上方的面键分别为手刹、智驾、换视角。十字键上切换智驾模式，下隐藏或恢复界面。菜单键暂停。车库里按 Enter 或确认键会优先选择当前聚焦的按钮。
+### 漂移实时完美度 · Real-time drift rating
 
-**Gamepad**　Steer with the left stick and release to center. Use the right trigger for throttle and the left for braking. The bottom, left and top face buttons control the handbrake, assisted driving and camera respectively. D-pad up changes AI mode, down toggles the overlay. Menu pauses. In the garage, Enter or confirm activates the focused button first.
+手动漂移时，右下角的**完美度**按角度、路线、回正和保速实时打分，满分 100，并配有随分数增长的刻度弧与结算脉冲动效（95 分以上或刷新本次最佳时触发金色火花）。缓弯不用大甩尾。累计积分另算，有效侧滑满 0.70 秒才起分。智能驾驶不参与评分。
 
-**智能驾驶时踩刹车**会立即接管。按住 **S** 可刹停并保持静止，松开再按才会倒车。
-
-**Braking takes over from either AI mode.** Hold **S** to stop and stay still, then release and press it again to reverse.
-
-### 练一个弯 · Practice a corner
-
-1. 在入弯前留一段加速距离，按 **Esc → 收藏这里**。想再试一次，选「回到收藏」。也可以在车库选「收藏起点」，换辆车再出发。只保存一个位置，暂停时可替换，回车库可取消。
-2. 手动漂移时，右下角的**完美度**按角度、路线、回正和保速实时打分，满分 100。缓弯不用大甩尾。收稳后显示提示，暂停可看上一次和本次驾驶最佳。累计积分另算，有效侧滑满 0.70 秒才起分。智能驾驶不参与评分。
-
-1. Leave room to accelerate before the bend. Press **Esc** and choose **收藏这里** (Save this spot). Use **回到收藏** to try again, or choose **收藏起点** in the garage to practice with another car. You can replace the single saved spot while paused or remove it in the garage.
-2. During a manual drift, the lower-right dial rates angle control, road position, exit alignment and speed retention out of 100. A gentle bend rewards a smaller angle. Pause to compare your last drift with your best this drive. Cumulative points start at 0.70 seconds of sustained slip. AI drifts earn neither ratings nor points.
+During a manual drift, the lower-right dial rates angle control, road position, exit alignment and speed retention out of 100 with a live radial arc and settlement animation (golden sparks at 95+ or a new session best). A gentle bend rewards a smaller angle. Cumulative points start at 0.70 seconds of sustained slip. AI drifts earn neither ratings nor points.
 
 ## 四区环线 · The 9 km loop
 
